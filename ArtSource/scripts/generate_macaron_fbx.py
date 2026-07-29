@@ -29,8 +29,9 @@ REPO_ROOT = ART_ROOT.parent
 FBX_PATH = ART_ROOT / "Sweets" / "Sweet_T01_Macaron_ascii.fbx"
 PREVIEW_PATH = Path("/private/tmp/Sweet_T01_Macaron_preview.svg")
 
-PINK = (0.97, 0.62, 0.75)
-CREAM = (1.00, 0.92, 0.76)
+PINK = (0.93, 0.50, 0.63)
+PINK_DEEP = (0.82, 0.38, 0.53)  # ピエ（下部の畝）用の濃色
+CREAM = (1.00, 0.92, 0.75)
 
 
 @dataclass
@@ -86,6 +87,7 @@ def add_lathed_component(
     material_index: int,
     component_center_z: float,
     ruffle_z_range: tuple[float, float] | None = None,
+    ruffle_material_index: int | None = None,
 ):
     """Revolve a closed axis-to-axis profile around Z."""
     rings: list[list[int]] = []
@@ -114,7 +116,7 @@ def add_lathed_component(
             )
         rings.append(ring)
 
-    for current, following in zip(rings, rings[1:]):
+    for pair_index, (current, following) in enumerate(zip(rings, rings[1:])):
         if len(current) == 1 and len(following) == segments:
             pole = current[0]
             candidates = [
@@ -134,9 +136,18 @@ def add_lathed_component(
                 candidates.append((current[i], following[i], following[j]))
                 candidates.append((current[i], following[j], current[j]))
 
+        # 材質はリング遷移の単位で決める（三角形単位だとギザギザ模様になる）
+        chosen = material_index
+        if ruffle_z_range and ruffle_material_index is not None:
+            pair_z = abs(
+                (profile[pair_index][1] + profile[pair_index + 1][1]) / 2.0
+            )
+            if ruffle_z_range[0] <= pair_z <= ruffle_z_range[1]:
+                chosen = ruffle_material_index
+
         for candidate in candidates:
             mesh.faces.append(orient_outward(mesh, candidate, component_center_z))
-            mesh.face_materials.append(material_index)
+            mesh.face_materials.append(chosen)
 
 
 def build_macaron() -> Mesh:
@@ -180,6 +191,7 @@ def build_macaron() -> Mesh:
         material_index=0,
         component_center_z=0.245,
         ruffle_z_range=(0.080, 0.125),
+        ruffle_material_index=2,
     )
     add_lathed_component(
         mesh,
@@ -188,6 +200,7 @@ def build_macaron() -> Mesh:
         material_index=0,
         component_center_z=-0.245,
         ruffle_z_range=(0.080, 0.125),
+        ruffle_material_index=2,
     )
     add_lathed_component(
         mesh,
@@ -247,6 +260,7 @@ def write_fbx(mesh: Mesh, output_path: Path):
     model_id = 200001
     pink_material_id = 300001
     cream_material_id = 300002
+    deep_material_id = 300003
 
     lines = [
         "; FBX 7.4.0 project file",
@@ -289,7 +303,7 @@ def write_fbx(mesh: Mesh, output_path: Path):
         "    Count: 4",
         '    ObjectType: "Geometry" { Count: 1 }',
         '    ObjectType: "Model" { Count: 1 }',
-        '    ObjectType: "Material" { Count: 2 }',
+        '    ObjectType: "Material" { Count: 3 }',
         "}",
         "Objects:  {",
         f'    Geometry: {geometry_id}, "Geometry::Sweet_T01_Macaron", "Mesh" {{',
@@ -365,6 +379,7 @@ def write_fbx(mesh: Mesh, output_path: Path):
 
     text += material_block(pink_material_id, "MacaronPink", PINK, 38.0)
     text += material_block(cream_material_id, "MacaronCream", CREAM, 18.0)
+    text += material_block(deep_material_id, "MacaronPinkDeep", PINK_DEEP, 38.0)
     text += (
         "}\n"
         "Connections:  {\n"
@@ -372,6 +387,7 @@ def write_fbx(mesh: Mesh, output_path: Path):
         f'    C: "OO",{model_id},0\n'
         f'    C: "OO",{pink_material_id},{model_id}\n'
         f'    C: "OO",{cream_material_id},{model_id}\n'
+        f'    C: "OO",{deep_material_id},{model_id}\n'
         "}\n"
         "Takes:  {\n"
         '    Current: ""\n'
@@ -411,7 +427,7 @@ def write_preview_svg(mesh: Mesh, output_path: Path):
     sortable_faces.sort(reverse=True)
 
     def color_for(material_index, normal):
-        base = PINK if material_index == 0 else CREAM
+        base = (PINK, CREAM, PINK_DEEP)[material_index]
         brightness = 0.67 + 0.33 * max(0.0, dot(normal, light))
         rgb = [max(0, min(255, round(channel * brightness * 255))) for channel in base]
         return f"rgb({rgb[0]},{rgb[1]},{rgb[2]})"

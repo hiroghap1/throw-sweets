@@ -127,6 +127,7 @@ public static class Phase1SceneSetup
                 GameObject visual = Object.Instantiate(model, temp.transform);
                 visual.name = "Model";
                 visual.transform.localPosition = Vector3.zero;
+                RemapModelMaterials(visual);
                 col = temp.AddComponent<SphereCollider>();
             }
             else
@@ -165,6 +166,41 @@ public static class Phase1SceneSetup
             data.prefab = prefab;
             EditorUtility.SetDirty(data);
         }
+    }
+
+    // FBX 埋め込みマテリアルを、つや設定済みの URP マテリアルアセットに置き換える
+    // （色は FBX 側の値を毎回同期するので、生成スクリプトの色変更がそのまま反映される）
+    private static void RemapModelMaterials(GameObject visual)
+    {
+        foreach (var r in visual.GetComponentsInChildren<Renderer>())
+        {
+            var mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null) continue;
+                string matName = mats[i].name;
+                string path = $"Assets/Materials/Sweets/Model_{matName}.mat";
+                var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (m == null)
+                {
+                    m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                    AssetDatabase.CreateAsset(m, path);
+                }
+                m.color = mats[i].color;
+                m.SetFloat("_Smoothness", SmoothnessFor(matName));
+                EditorUtility.SetDirty(m);
+                mats[i] = m;
+            }
+            r.sharedMaterials = mats;
+        }
+    }
+
+    private static float SmoothnessFor(string materialName)
+    {
+        if (materialName.Contains("Choco")) return 0.7f;                                    // チョコがけ: つやつや
+        if (materialName.Contains("Pink") || materialName.Contains("Macaron")) return 0.62f; // シェル: 陶器風
+        if (materialName.Contains("Cream") || materialName.Contains("Whip")) return 0.5f;    // クリーム: 半つや
+        return 0.42f;
     }
 
     private static Material GetOrCreateMaterial(string path, string shaderName, Color color)
@@ -240,8 +276,13 @@ public static class Phase1SceneSetup
             if (l.type != LightType.Directional) continue;
             // ほぼ真上からの光。保持中スイーツの影が真下に落ち、高さと狙い位置の手がかりになる
             l.transform.rotation = Quaternion.Euler(75f, 15f, 0f);
+            l.color = new Color(1.0f, 0.96f, 0.90f); // 暖色（パティスリーの室内光）
             break;
         }
+
+        // 環境光も暖色のフラットにして、色が白飛びしすぎない範囲で明るさを確保
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight = new Color(0.60f, 0.55f, 0.52f);
     }
 
     private static SweetSpawner BuildLauncher(SweetData[] tiers)

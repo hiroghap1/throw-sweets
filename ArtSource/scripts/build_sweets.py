@@ -178,6 +178,7 @@ def build_t01_macaron_hq():
     bpy.context.collection.objects.link(obj)
     obj.data.materials.append(make_material("MacaronPink", macaron_gen.PINK))
     obj.data.materials.append(make_material("MacaronCream", macaron_gen.CREAM, roughness=0.6))
+    obj.data.materials.append(make_material("MacaronPinkDeep", macaron_gen.PINK_DEEP))
     for poly, mat_index in zip(mesh.polygons, src.face_materials):
         poly.material_index = mat_index
         poly.use_smooth = True
