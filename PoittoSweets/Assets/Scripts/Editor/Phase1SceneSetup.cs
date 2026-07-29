@@ -127,6 +127,9 @@ public static class Phase1SceneSetup
                 GameObject visual = Object.Instantiate(model, temp.transform);
                 visual.name = "Model";
                 visual.transform.localPosition = Vector3.zero;
+                // カメラ（俯角 34°）から「ほぼ真横」に見えるよう奥へ傾ける。
+                // 物理は球コライダー + 回転フリーズなので見た目だけの調整
+                visual.transform.localRotation = Quaternion.Euler(18f, 0f, 0f);
                 RemapModelMaterials(visual);
                 col = temp.AddComponent<SphereCollider>();
             }
@@ -280,9 +283,9 @@ public static class Phase1SceneSetup
             break;
         }
 
-        // 環境光も暖色のフラットにして、色が白飛びしすぎない範囲で明るさを確保
+        // 環境光は暖色フラット。強すぎると色が白飛びしてのっぺりするので控えめに
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(0.60f, 0.55f, 0.52f);
+        RenderSettings.ambientLight = new Color(0.52f, 0.47f, 0.45f);
     }
 
     private static SweetSpawner BuildLauncher(SweetData[] tiers)
