@@ -10,8 +10,12 @@
 """
 import math
 import os
+import sys
 
 import bpy
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import generate_macaron_fbx as macaron_gen  # 高品質マカロンのメッシュ定義を再利用
 
 ART_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # ArtSource/
 REPO_ROOT = os.path.dirname(ART_ROOT)
@@ -160,7 +164,30 @@ def build_t04_rollcake():
     export("Sweet_T04_RollCake")
 
 
-# T1 マカロンは ArtSource/scripts/generate_macaron_fbx.py で生成（こちらが正）
+def build_t01_macaron_hq():
+    """generate_macaron_fbx.py のメッシュ定義をバイナリ FBX に焼く（Unity 用の正）。"""
+    clear_scene()
+    src = macaron_gen.build_macaron()
+
+    mesh = bpy.data.meshes.new("Sweet_T01_Macaron")
+    mesh.from_pydata(src.vertices, [], src.faces)
+    mesh.validate()
+    mesh.update()
+
+    obj = bpy.data.objects.new("Sweet_T01_Macaron", mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(make_material("MacaronPink", macaron_gen.PINK))
+    obj.data.materials.append(make_material("MacaronCream", macaron_gen.CREAM, roughness=0.6))
+    for poly, mat_index in zip(mesh.polygons, src.face_materials):
+        poly.material_index = mat_index
+        poly.use_smooth = True
+
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    export("Sweet_T01_Macaron")
+
+
+build_t01_macaron_hq()
 build_t02_choux()
 build_t03_cupcake()
 build_t04_rollcake()

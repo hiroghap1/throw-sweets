@@ -22,14 +22,11 @@ from pathlib import Path
 SCRIPT_DIR = Path(__file__).resolve().parent
 ART_ROOT = SCRIPT_DIR.parent
 REPO_ROOT = ART_ROOT.parent
-FBX_PATH = (
-    REPO_ROOT
-    / "PoittoSweets"
-    / "Assets"
-    / "Models"
-    / "Sweets"
-    / "Sweet_T01_Macaron.fbx"
-)
+# 注意: このスクリプトが書く FBX は ASCII 形式で、Unity / Blender のインポータは
+# ASCII FBX を読めない（Unity では import worker がクラッシュする）。
+# Unity 用のバイナリ FBX は build_sweets.py の build_t01_macaron_hq() が
+# 本モジュールの build_macaron() を使って Blender 経由で出力する。
+FBX_PATH = ART_ROOT / "Sweets" / "Sweet_T01_Macaron_ascii.fbx"
 PREVIEW_PATH = Path("/private/tmp/Sweet_T01_Macaron_preview.svg")
 
 PINK = (0.97, 0.62, 0.75)
