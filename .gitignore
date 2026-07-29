@@ -39,3 +39,4 @@ mono_crash.*
 *.aab
 *.unitypackage
 *.app
+__pycache__/
