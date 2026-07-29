@@ -99,6 +99,10 @@ def export(name):
 
 
 def build_t01_macaron():
+    """【非推奨】T1 マカロンは generate_macaron_fbx.py（高品質版）が正。
+
+    このビルダーは参考として残すが、呼び出すと FBX を上書きするので注意。
+    """
     clear_scene()
     pink = make_material("MacaronPink", (0.93, 0.52, 0.62))
     cream = make_material("MacaronCream", (0.99, 0.95, 0.88), roughness=0.6)
@@ -156,7 +160,7 @@ def build_t04_rollcake():
     export("Sweet_T04_RollCake")
 
 
-build_t01_macaron()
+# T1 マカロンは ArtSource/scripts/generate_macaron_fbx.py で生成（こちらが正）
 build_t02_choux()
 build_t03_cupcake()
 build_t04_rollcake()
