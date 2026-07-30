@@ -29,9 +29,8 @@ REPO_ROOT = ART_ROOT.parent
 FBX_PATH = ART_ROOT / "Sweets" / "Sweet_T01_Macaron_ascii.fbx"
 PREVIEW_PATH = Path("/private/tmp/Sweet_T01_Macaron_preview.svg")
 
-# 【検証用】反映確認のため一時的に真っ赤にしている。確認後コーラルピンクに戻す
-PINK = (0.80, 0.06, 0.08)
-PINK_DEEP = (0.55, 0.02, 0.05)
+PINK = (0.90, 0.42, 0.50)       # SVG プレビュー用（ゲーム内の色は Macaron_Albedo.png が持つ）
+PINK_DEEP = (0.78, 0.30, 0.40)
 CREAM = (1.00, 0.90, 0.72)
 
 
@@ -40,6 +39,10 @@ class Mesh:
     vertices: list[tuple[float, float, float]] = field(default_factory=list)
     faces: list[tuple[int, int, int]] = field(default_factory=list)
     face_materials: list[int] = field(default_factory=list)
+    # 面コーナーごとの UV（faces と同順・各 3 コーナー）
+    uv_faces: list[tuple] = field(default_factory=list)
+    # 頂点 index → (u or None, v)。u=None は極（後で隣接コーナーの平均を使う）
+    vertex_uv: dict = field(default_factory=dict)
 
 
 def sub(a, b):
@@ -89,14 +92,25 @@ def add_lathed_component(
     component_center_z: float,
     ruffle_z_range: tuple[float, float] | None = None,
     ruffle_material_index: int | None = None,
+    uv_v_range: tuple[float, float] = (0.0, 1.0),
 ):
     """Revolve a closed axis-to-axis profile around Z."""
     rings: list[list[int]] = []
 
+    # プロファイルの弧長で UV の v を割り当てる
+    arc = [0.0]
+    for (r1, z1), (r2, z2) in zip(profile, profile[1:]):
+        arc.append(arc[-1] + math.hypot(r2 - r1, z2 - z1))
+    total_arc = arc[-1] or 1.0
+    v_start, v_end = uv_v_range
+    ring_v = [v_start + (v_end - v_start) * (a / total_arc) for a in arc]
+
     for ring_index, (radius, z_value) in enumerate(profile):
         if abs(radius) < 1.0e-9:
-            rings.append([len(mesh.vertices)])
+            index = len(mesh.vertices)
+            rings.append([index])
             mesh.vertices.append((0.0, 0.0, z_value))
+            mesh.vertex_uv[index] = (None, ring_v[ring_index])
             continue
 
         ring = []
@@ -107,7 +121,8 @@ def add_lathed_component(
                 # A very small six-lobed variation suggests the macaron's pied
                 # without turning it into noisy high-frequency geometry.
                 adjusted_radius *= 1.0 + 0.014 * math.sin(6.0 * angle + ring_index * 0.8)
-            ring.append(len(mesh.vertices))
+            index = len(mesh.vertices)
+            ring.append(index)
             mesh.vertices.append(
                 (
                     adjusted_radius * math.cos(angle),
@@ -115,6 +130,7 @@ def add_lathed_component(
                     z_value,
                 )
             )
+            mesh.vertex_uv[index] = (segment / segments, ring_v[ring_index])
         rings.append(ring)
 
     for pair_index, (current, following) in enumerate(zip(rings, rings[1:])):
@@ -147,8 +163,26 @@ def add_lathed_component(
                 chosen = ruffle_material_index
 
         for candidate in candidates:
-            mesh.faces.append(orient_outward(mesh, candidate, component_center_z))
+            face = orient_outward(mesh, candidate, component_center_z)
+            mesh.faces.append(face)
             mesh.face_materials.append(chosen)
+            mesh.uv_faces.append(face_corner_uvs(mesh, face))
+
+
+def face_corner_uvs(mesh: Mesh, face):
+    """面コーナーの UV を返す。経度の巻き戻し（u=0/1 の継ぎ目）と極を処理する。"""
+    corners = [list(mesh.vertex_uv[i]) for i in face]
+    known = [c[0] for c in corners if c[0] is not None]
+    if known and max(known) - min(known) > 0.5:
+        for c in corners:
+            if c[0] is not None and c[0] < 0.5:
+                c[0] += 1.0
+        known = [c[0] for c in corners if c[0] is not None]
+    average_u = sum(known) / len(known) if known else 0.0
+    for c in corners:
+        if c[0] is None:
+            c[0] = average_u
+    return tuple((c[0], c[1]) for c in corners)
 
 
 def build_macaron() -> Mesh:
@@ -185,6 +219,8 @@ def build_macaron() -> Mesh:
         (0.000, -0.060),
     ]
 
+    # UV の v: シェルは頂点(1.0) → ピエ側(0.30)、クリームは 0.25 → 0.02
+    # （テクスチャ側のレイアウトは generate_macaron_texture.py を参照）
     add_lathed_component(
         mesh,
         top_profile,
@@ -193,6 +229,7 @@ def build_macaron() -> Mesh:
         component_center_z=0.245,
         ruffle_z_range=(0.080, 0.125),
         ruffle_material_index=2,
+        uv_v_range=(1.0, 0.30),
     )
     add_lathed_component(
         mesh,
@@ -202,6 +239,7 @@ def build_macaron() -> Mesh:
         component_center_z=-0.245,
         ruffle_z_range=(0.080, 0.125),
         ruffle_material_index=2,
+        uv_v_range=(1.0, 0.30),
     )
     add_lathed_component(
         mesh,
@@ -209,6 +247,7 @@ def build_macaron() -> Mesh:
         segments,
         material_index=1,
         component_center_z=0.0,
+        uv_v_range=(0.25, 0.02),
     )
     return mesh
 
@@ -476,6 +515,7 @@ def validate(mesh: Mesh):
     assert abs(dimensions[1] - 1.0) < 1.0e-6
     assert all(abs(value) < 1.0e-6 for value in center)
     assert len(mesh.face_materials) == len(mesh.faces)
+    assert len(mesh.uv_faces) == len(mesh.faces)
     return dimensions, center
 
 

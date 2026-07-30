@@ -190,9 +190,13 @@ public static class Phase1SceneSetup
                     AssetDatabase.CreateAsset(m, path);
                 }
                 m.color = mats[i].color;
+                if (mats[i].mainTexture != null)
+                    m.mainTexture = mats[i].mainTexture;
+                else if (matName == "MacaronBody")
+                    m.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Macaron_Albedo.png");
                 m.SetFloat("_Smoothness", SmoothnessFor(matName));
                 EditorUtility.SetDirty(m);
-                Debug.Log($"[Phase1] マテリアル同期: {matName} → {m.color}");
+                Debug.Log($"[Phase1] マテリアル同期: {matName} → {m.color} tex={(m.mainTexture ? m.mainTexture.name : "なし")}");
                 mats[i] = m;
             }
             r.sharedMaterials = mats;
@@ -287,6 +291,17 @@ public static class Phase1SceneSetup
         // 環境光は暖色フラット。強すぎると色が白飛びしてのっぺりするので控えめに
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
         RenderSettings.ambientLight = new Color(0.52f, 0.47f, 0.45f);
+
+        // 正面からの暖色フィルライト（モックの手前からの回り込み光を再現。影は落とさない）
+        GameObject fillGo = GameObject.Find("FillLight");
+        if (fillGo == null) fillGo = new GameObject("FillLight");
+        Light fill = fillGo.GetComponent<Light>();
+        if (fill == null) fill = fillGo.AddComponent<Light>();
+        fill.type = LightType.Directional;
+        fill.intensity = 0.35f;
+        fill.color = new Color(1f, 0.86f, 0.82f);
+        fill.shadows = LightShadows.None;
+        fillGo.transform.rotation = Quaternion.Euler(28f, 205f, 0f);
     }
 
     private static SweetSpawner BuildLauncher(SweetData[] tiers)

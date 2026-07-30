@@ -164,6 +164,16 @@ def build_t04_rollcake():
     export("Sweet_T04_RollCake")
 
 
+def make_textured_material(name, image_path, roughness=0.45):
+    mat = make_material(name, (1.0, 1.0, 1.0), roughness=roughness)
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(image_path, check_existing=True)
+    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    return mat
+
+
 def build_t01_macaron_hq():
     """generate_macaron_fbx.py のメッシュ定義をバイナリ FBX に焼く（Unity 用の正）。"""
     clear_scene()
@@ -176,12 +186,20 @@ def build_t01_macaron_hq():
 
     obj = bpy.data.objects.new("Sweet_T01_Macaron", mesh)
     bpy.context.collection.objects.link(obj)
-    obj.data.materials.append(make_material("MacaronPink", macaron_gen.PINK))
-    obj.data.materials.append(make_material("MacaronCream", macaron_gen.CREAM, roughness=0.6))
-    obj.data.materials.append(make_material("MacaronPinkDeep", macaron_gen.PINK_DEEP))
-    for poly, mat_index in zip(mesh.polygons, src.face_materials):
-        poly.material_index = mat_index
+
+    # 色は Macaron_Albedo.png（グラデーション + 粒状ノイズ）が持つ。単一マテリアル
+    albedo = os.path.join(
+        REPO_ROOT, "PoittoSweets", "Assets", "Textures", "Macaron_Albedo.png"
+    )
+    obj.data.materials.append(make_textured_material("MacaronBody", albedo))
+    for poly in mesh.polygons:
+        poly.material_index = 0
         poly.use_smooth = True
+
+    uv_layer = mesh.uv_layers.new(name="UVMap")
+    for poly in mesh.polygons:
+        for corner, loop_index in enumerate(poly.loop_indices):
+            uv_layer.data[loop_index].uv = src.uv_faces[poly.index][corner]
 
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
