@@ -192,6 +192,7 @@ public static class Phase1SceneSetup
                 m.color = mats[i].color;
                 m.SetFloat("_Smoothness", SmoothnessFor(matName));
                 EditorUtility.SetDirty(m);
+                Debug.Log($"[Phase1] マテリアル同期: {matName} → {m.color}");
                 mats[i] = m;
             }
             r.sharedMaterials = mats;

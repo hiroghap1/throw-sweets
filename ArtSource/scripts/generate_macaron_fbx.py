@@ -29,8 +29,9 @@ REPO_ROOT = ART_ROOT.parent
 FBX_PATH = ART_ROOT / "Sweets" / "Sweet_T01_Macaron_ascii.fbx"
 PREVIEW_PATH = Path("/private/tmp/Sweet_T01_Macaron_preview.svg")
 
-PINK = (0.90, 0.42, 0.50)       # モックのコーラルピンク（ライトで明るくなる分を差し引いた値）
-PINK_DEEP = (0.78, 0.30, 0.40)  # ピエ（下部の畝）用の濃色
+# 【検証用】反映確認のため一時的に真っ赤にしている。確認後コーラルピンクに戻す
+PINK = (0.80, 0.06, 0.08)
+PINK_DEEP = (0.55, 0.02, 0.05)
 CREAM = (1.00, 0.90, 0.72)
 
 
