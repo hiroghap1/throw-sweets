@@ -2,7 +2,6 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
-using UnityEngine.UI;
 
 public class GameManager : MonoBehaviour
 {
@@ -26,7 +25,7 @@ public class GameManager : MonoBehaviour
     public TextMeshProUGUI scoreText;
     public TextMeshProUGUI comboText;
     public TextMeshProUGUI gameOverText;
-    public Image nextImage;
+    public NextPreview nextPreview;
 
     public bool IsGameOver { get; private set; }
 
@@ -59,8 +58,7 @@ public class GameManager : MonoBehaviour
 
     public void ShowNext(SweetData next)
     {
-        var rend = next.prefab.GetComponentInChildren<Renderer>();
-        if (rend != null) nextImage.color = rend.sharedMaterial.color;
+        if (nextPreview != null) nextPreview.Show(next);
     }
 
     private void Update()

@@ -16,11 +16,11 @@ OUT_PATH = REPO_ROOT / "PoittoSweets" / "Assets" / "Textures" / "Macaron_Albedo.
 
 W = H = 512
 
-DEEP = (0.70, 0.27, 0.35)
-CORAL = (0.91, 0.44, 0.51)
-LIGHT = (0.97, 0.60, 0.64)
-CREAM = (0.99, 0.90, 0.72)
-CREAM_SHADE = (0.92, 0.80, 0.60)
+DEEP = (0.84, 0.40, 0.46)
+CORAL = (0.97, 0.58, 0.63)
+LIGHT = (0.99, 0.70, 0.74)
+CREAM = (0.99, 0.94, 0.84)
+CREAM_SHADE = (0.94, 0.86, 0.72)
 
 
 def lerp(a, b, t):
