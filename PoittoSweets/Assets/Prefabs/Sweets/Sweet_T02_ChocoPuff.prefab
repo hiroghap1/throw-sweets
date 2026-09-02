@@ -29,7 +29,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: -0.52}
-  m_LocalScale: {x: 0.55, y: 0.55, z: 0.55}
+  m_LocalScale: {x: 0.72, y: 0.72, z: 0.72}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 668948826020241304}
@@ -102,6 +102,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0dd3f4aa5a8c4ae4b4fbc43c3d5d298, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SweetFace
+  targetCamera: {fileID: 0}
   blinkIntervalMin: 2
   blinkIntervalMax: 5
   blinkDuration: 0.12
@@ -132,7 +133,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 100551353195975448}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
+  m_LocalRotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 100, y: 100, z: 100}
   m_ConstrainProportionsScale: 0
@@ -172,8 +173,8 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: -5940393606370988629, guid: e419a2ce366eb47adad18006f91f4cfe, type: 3}
-  - {fileID: 6801710814984120050, guid: e419a2ce366eb47adad18006f91f4cfe, type: 3}
+  - {fileID: 2100000, guid: 644911068b4c74f3f846b84fe42fb6fd, type: 2}
+  - {fileID: 2100000, guid: d86f8d56ef0c24934856f6ba47d11757, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
