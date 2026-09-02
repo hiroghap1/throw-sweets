@@ -3,6 +3,7 @@ using UnityEngine;
 /// <summary>
 /// スイーツの表情。顔クアッド（自身）を常にカメラ側の表面に貼り付け、
 /// 状態に応じて顔アトラス（2x2）の表示セルを切り替える。
+/// マテリアルはインスタンス化せず MaterialPropertyBlock で UV を差し替える。
 /// </summary>
 public class SweetFace : MonoBehaviour
 {
@@ -17,6 +18,11 @@ public class SweetFace : MonoBehaviour
         new(0.5f, 0f),
     };
 
+    private static readonly int BaseMapST = Shader.PropertyToID("_BaseMap_ST");
+
+    [Tooltip("未設定なら Camera.main を向く（NEXT プレビューなど別カメラ用）")]
+    public Camera targetCamera;
+
     [Header("瞬き")]
     public float blinkIntervalMin = 2f;
     public float blinkIntervalMax = 5f;
@@ -24,21 +30,25 @@ public class SweetFace : MonoBehaviour
 
     public float squintDuration = 0.3f;
 
-    private Material mat;
-    private Camera cam;
+    private Renderer rend;
+    private MaterialPropertyBlock mpb;
     private Expression current = Expression.Normal;
     private Expression baseExpression = Expression.Normal;
     private float blinkTimer;
     private float squintUntil;
 
+    private void Awake() => Init();
+
     private void Start()
     {
-        // 個体ごとに表情を切り替えるためインスタンス化
-        mat = GetComponent<Renderer>().material;
-        mat.mainTextureScale = new Vector2(0.5f, 0.5f);
-        cam = Camera.main;
         ResetBlinkTimer();
         Apply(Expression.Normal);
+    }
+
+    private void Init()
+    {
+        if (rend == null) rend = GetComponent<Renderer>();
+        mpb ??= new MaterialPropertyBlock();
     }
 
     public void SetSurprised(bool on) => baseExpression = on ? Expression.Surprised : Expression.Normal;
@@ -47,18 +57,9 @@ public class SweetFace : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (cam == null)
-        {
-            cam = Camera.main;
-            if (cam == null) return;
-        }
-
-        // 転がりに追従せず、常にカメラ側の表面に位置させる
-        Transform body = transform.parent;
-        float r = body.lossyScale.x * 0.5f;
-        Vector3 dir = (cam.transform.position - body.position).normalized;
-        transform.position = body.position + dir * (r * 1.02f);
-        transform.rotation = Quaternion.LookRotation(-dir);
+        Camera cam = targetCamera != null ? targetCamera : Camera.main;
+        if (cam == null) return;
+        Place(cam);
 
         Expression target;
         if (Time.time < squintUntil)
@@ -79,11 +80,40 @@ public class SweetFace : MonoBehaviour
         if (target != current) Apply(target);
     }
 
+    /// <summary>転がりに追従せず、常にカメラ側の表面に位置させる</summary>
+    public void Place(Camera cam)
+    {
+        Transform body = transform.parent;
+        if (body == null) return;
+        float r = body.lossyScale.x * 0.5f;
+        Vector3 dir = (cam.transform.position - body.position).normalized;
+        transform.position = body.position + dir * (r * 1.02f);
+        transform.rotation = Quaternion.LookRotation(-dir);
+    }
+
     private void ResetBlinkTimer() => blinkTimer = Random.Range(blinkIntervalMin, blinkIntervalMax);
 
     private void Apply(Expression e)
     {
+        Init();
         current = e;
-        mat.mainTextureOffset = CellOffset[(int)e];
+        Vector2 off = CellOffset[(int)e];
+        rend.GetPropertyBlock(mpb);
+        mpb.SetVector(BaseMapST, new Vector4(0.5f, 0.5f, off.x, off.y));
+        rend.SetPropertyBlock(mpb);
+    }
+
+    /// <summary>
+    /// エディタ（非 Play）でも顔が正しい位置・セルで表示されるよう、全ての顔を更新する。
+    /// ルック確認ショット（BeautyShot）用。
+    /// </summary>
+    public static void RefreshAll(Camera cam)
+    {
+        foreach (var f in FindObjectsByType<SweetFace>(FindObjectsSortMode.None))
+        {
+            f.Init();
+            f.Place(f.targetCamera != null ? f.targetCamera : cam);
+            f.Apply(Expression.Normal);
+        }
     }
 }
