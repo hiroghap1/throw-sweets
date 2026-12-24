@@ -4,6 +4,8 @@ using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
@@ -90,7 +92,7 @@ public static class Phase1SceneSetup
         CreateSweetPrefabs(tiers);
 
         // 再実行できるよう、生成済みオブジェクトは一度削除する
-        foreach (string name in new[] { "Stage", "Launcher", "GameManager", "HUD", "FillLight", "NextPreviewRig" })
+        foreach (string name in new[] { "Stage", "Launcher", "GameManager", "HUD", "FillLight", "NextPreviewRig", "EventSystem", "MergeEffect" })
         {
             GameObject old = GameObject.Find(name);
             if (old != null) UnityEngine.Object.DestroyImmediate(old);
@@ -103,6 +105,7 @@ public static class Phase1SceneSetup
         BuildLauncher(tiers);
         NextPreview preview = BuildNextPreview();
         BuildGameManagerAndHud(tiers, preview);
+        BuildMergeEffect();
 
         AssetDatabase.SaveAssets();
         EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
@@ -176,7 +179,8 @@ public static class Phase1SceneSetup
                 ti.maxTextureSize = 1024;
                 ti.textureCompression = TextureImporterCompression.CompressedHQ;
             });
-        foreach (string path in new[] { "Assets/Textures/Environment/SoftShadow.png", "Assets/Textures/Environment/LaunchLine.png", "Assets/Textures/Environment/GuideGlow.png", "Assets/Textures/Environment/GuideRing.png" })
+        foreach (string path in new[] { "Assets/Textures/Environment/SoftShadow.png", "Assets/Textures/Environment/LaunchLine.png", "Assets/Textures/Environment/GuideGlow.png", "Assets/Textures/Environment/GuideRing.png",
+                     "Assets/Textures/Effects/Star.png", "Assets/Textures/Effects/Glow.png", "Assets/Textures/Effects/Flash.png" })
             ConfigureTexture(path, ti =>
             {
                 ti.textureType = TextureImporterType.Default;
@@ -186,6 +190,7 @@ public static class Phase1SceneSetup
                 ti.textureCompression = TextureImporterCompression.Uncompressed;
             });
         ConfigureSprite("Assets/UI/PauseButton.png", Vector4.zero);
+        ConfigureSprite("Assets/UI/MenuButton.png", new Vector4(62, 62, 62, 62));
         ConfigureSprite("Assets/UI/CardFrame.png", new Vector4(40, 40, 40, 40));
         ConfigureSprite("Assets/UI/CardInner.png", new Vector4(30, 30, 30, 30));
     }
@@ -777,7 +782,7 @@ public static class Phase1SceneSetup
         gm.comboText.gameObject.SetActive(false);
 
         // ポーズボタン（左上のピンク丸）
-        CreateImage(hud.transform, "PauseButton", "Assets/UI/PauseButton.png",
+        Image pauseImage = CreateImage(hud.transform, "PauseButton", "Assets/UI/PauseButton.png",
             anchor: new Vector2(0f, 1f), pos: new Vector2(35, -45), size: new Vector2(135, 135), Image.Type.Simple);
 
         // NEXT カード（右上）
@@ -800,9 +805,110 @@ public static class Phase1SceneSetup
         gm.gameOverText = CreateText(hud.transform, "GameOverText", "GAME OVER\nTAP TO RETRY", 96,
             anchor: new Vector2(0.5f, 0.5f), pos: Vector2.zero, size: new Vector2(900, 400), HudPink, scoreFont);
         gm.gameOverText.gameObject.SetActive(false);
+
+        BuildPauseMenu(hud, pauseImage, scoreFont, labelFont);
     }
 
     // TMP 既定フォントのマテリアルを複製し、縁取り付きにする
+    // 一時停止メニュー: 暗幕の上に NEXT カードと同じ見た目のカードを出す
+    private static void BuildPauseMenu(GameObject hud, Image pauseImage, Material scoreFont, Material labelFont)
+    {
+        var center = new Vector2(0.5f, 0.5f);
+        Image veil = CreateImage(hud.transform, "PausePanel", null, center, Vector2.zero, Vector2.zero, Image.Type.Simple);
+        veil.color = new Color(0.29f, 0.16f, 0.09f, 0.55f);
+        veil.raycastTarget = true;
+        veil.rectTransform.anchorMin = Vector2.zero;
+        veil.rectTransform.anchorMax = Vector2.one;
+
+        Image card = CreateImage(veil.transform, "Card", "Assets/UI/CardFrame.png", center, Vector2.zero, new Vector2(680, 640), Image.Type.Sliced);
+        card.pixelsPerUnitMultiplier = 0.55f;
+        CreateText(card.transform, "Title", "PAUSE", 104, new Vector2(0.5f, 1f), new Vector2(0, -34), new Vector2(600, 130), HudCream, scoreFont)
+            .fontStyle = FontStyles.Bold;
+        Image inner = CreateImage(card.transform, "Inner", "Assets/UI/CardInner.png", new Vector2(0.5f, 0f), new Vector2(0, 44), new Vector2(592, 420), Image.Type.Sliced);
+        inner.pixelsPerUnitMultiplier = 0.55f;
+
+        var menu = hud.AddComponent<PauseMenu>();
+        menu.panel = veil.gameObject;
+        menu.pauseButton = pauseImage.rectTransform;
+        AddButton(pauseImage, menu.Pause);
+        AddButton(CreateMenuButton(inner.transform, "ResumeButton", "RESUME", 88, HudPink, labelFont), menu.Resume);
+        AddButton(CreateMenuButton(inner.transform, "RetryButton", "RETRY", -88, new Color(0.47f, 0.74f, 0.58f), labelFont), menu.Retry);
+        veil.gameObject.SetActive(false);
+
+        var events = new GameObject("EventSystem");
+        events.AddComponent<EventSystem>();
+        events.AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
+    }
+
+    private static Image CreateMenuButton(Transform parent, string name, string label, float y, Color color, Material font)
+    {
+        Image image = CreateImage(parent, name, "Assets/UI/MenuButton.png", new Vector2(0.5f, 0.5f), new Vector2(0, y), new Vector2(470, 140), Image.Type.Sliced);
+        image.color = color;
+        CreateText(image.transform, "Label", label, 66, new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(440, 100), HudCream, font)
+            .fontStyle = FontStyles.Bold;
+        return image;
+    }
+
+    private static void AddButton(Image image, UnityEngine.Events.UnityAction onClick)
+    {
+        image.raycastTarget = true;
+        var button = image.gameObject.AddComponent<Button>();
+        button.targetGraphic = image;
+        var nav = button.navigation;
+        nav.mode = Navigation.Mode.None;
+        button.navigation = nav;
+        UnityEditor.Events.UnityEventTools.AddPersistentListener(button.onClick, onClick);
+    }
+
+    // 合成のキラキラ
+    private static void BuildMergeEffect()
+    {
+        var go = new GameObject("MergeEffect");
+        var fx = go.AddComponent<MergeEffect>();
+        fx.flash = CreateParticles(go.transform, "Flash", "Flash", AnimationCurve.EaseInOut(0f, 0.35f, 1f, 1f), 0f, 20);
+        fx.glows = CreateParticles(go.transform, "Glows", "Glow", AnimationCurve.EaseInOut(0f, 1f, 1f, 0.2f), 0.10f, 21);
+        fx.stars = CreateParticles(go.transform, "Stars", "Star", new AnimationCurve(new Keyframe(0f, 0.3f), new Keyframe(0.25f, 1f), new Keyframe(1f, 0f)), 0.22f, 22);
+    }
+
+    private static ParticleSystem CreateParticles(Transform parent, string name, string texture, AnimationCurve size, float gravity, int queueOffset)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        var ps = go.AddComponent<ParticleSystem>();
+        var main = ps.main;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.playOnAwake = true;
+        main.loop = true; // 発生はスクリプトからの Emit だけ。止まらないよう動かし続ける
+        main.maxParticles = 400;
+        main.gravityModifier = gravity;
+        var emission = ps.emission;
+        emission.enabled = false;
+        var shape = ps.shape;
+        shape.enabled = false;
+        var sizeOver = ps.sizeOverLifetime;
+        sizeOver.enabled = true;
+        sizeOver.size = new ParticleSystem.MinMaxCurve(1f, size);
+        var drag = ps.limitVelocityOverLifetime;
+        drag.enabled = name != "Flash";
+        drag.drag = 1.6f;
+        var color = ps.colorOverLifetime;
+        color.enabled = true;
+        var gradient = new Gradient();
+        gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+            new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, name == "Flash" ? 0.1f : 0.55f), new GradientAlphaKey(0f, 1f) });
+        color.color = gradient;
+
+        Material mat = GetOrCreateMaterial($"Assets/Materials/Effect{texture}.mat", "Universal Render Pipeline/Particles/Unlit", Color.white);
+        mat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Textures/Effects/{texture}.png");
+        MakeTransparentUnlit(mat, queueOffset);
+        var rend = go.GetComponent<ParticleSystemRenderer>();
+        rend.sharedMaterial = mat;
+        rend.shadowCastingMode = ShadowCastingMode.Off;
+        rend.receiveShadows = false;
+        rend.maxParticleSize = 3f;
+        return ps;
+    }
+
     private static Material CreateOutlineFontMaterial(string path, float outlineWidth, float dilate)
     {
         TMP_FontAsset font = TMP_Settings.defaultFontAsset;

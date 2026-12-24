@@ -237,7 +237,9 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 - [ ] 実機での手触りの確認
 - [x] T5 ショートケーキ、T6 デコレーションケーキ、T7 ホールケーキ（モックの部品から組み立て: `python3 ArtSource/scripts/generate_cake_sprites.py`）
 - [x] スコアと連続合成の倍率の縁取り
-- [ ] ポーズボタンの動作
+- [x] ポーズボタン（再開 / リトライ）
+- [x] 合成のキラキラ
+- [ ] 効果音 / BGM
 
 ---
 

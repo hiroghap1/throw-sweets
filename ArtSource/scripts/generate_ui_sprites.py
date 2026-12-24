@@ -4,6 +4,7 @@
 出力: PoittoSweets/Assets/UI/
   PauseButton.png : ピンクの丸ボタン（|| 付き）256x256
   CardFrame.png   : 角丸カード（サーモンピンク + クリーム縁）。9-slice 用 128x128
+  MenuButton.png  : メニュー用の丸ボタン（白。Unity 側で色を付ける）。9-slice 用 128x128
   CardInner.png   : 角丸の内側パネル（クリーム）。9-slice 用 128x128
 """
 from pathlib import Path
@@ -68,6 +69,7 @@ def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     pause_button()
     rounded(128, 28, PINK, border=CREAM, border_w=6).save(OUT_DIR / "CardFrame.png")
+    rounded(128, 62, (255, 255, 255, 255)).save(OUT_DIR / "MenuButton.png")
     rounded(128, 20, CREAM).save(OUT_DIR / "CardInner.png")
     print(f"[ui] {OUT_DIR}")
 

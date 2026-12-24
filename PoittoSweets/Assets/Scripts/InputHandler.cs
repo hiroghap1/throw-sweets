@@ -39,10 +39,16 @@ public class InputHandler : MonoBehaviour
             ShowGuide(spawner.Current.transform.position, spawner.Current.data.radius, Camera.main);
         }
 
+        if (PauseMenu.IsPaused)
+        {
+            dragging = false;
+            return;
+        }
+
         var pointer = Pointer.current;
         if (pointer == null || !hasSweet) return;
 
-        if (pointer.press.wasPressedThisFrame) dragging = true;
+        if (pointer.press.wasPressedThisFrame) dragging = !PauseMenu.IsOverPauseButton(pointer.position.ReadValue());
 
         if (dragging && pointer.press.isPressed)
         {

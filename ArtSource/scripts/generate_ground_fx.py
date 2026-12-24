@@ -1,4 +1,4 @@
-"""カウンター上に描く影、発射ライン、弾道ガイドのテクスチャ。実行: python3 ArtSource/scripts/generate_ground_fx.py"""
+"""カウンター上に描く影、発射ライン、弾道ガイドと、合成のキラキラのテクスチャ。実行: python3 ArtSource/scripts/generate_ground_fx.py"""
 from pathlib import Path
 
 import cv2
@@ -50,7 +50,29 @@ def make_guide(n=128):
     cv2.imwrite(str(OUT / "GuideRing.png"), rgba(*glow_profile(d, 0.24, 0.12, 0.38)))
 
 
+def make_effects(n=128):
+    """合成のキラキラ: 角の丸い星、光の粒、広がる光の輪（色は Unity 側で付ける）"""
+    fx = OUT.parent / "Effects"
+    fx.mkdir(exist_ok=True)
+    k = 8
+    t = np.radians(np.arange(10) * 36 - 90)
+    r = np.where(np.arange(10) % 2 == 0, .62, .34) * n * k / 2
+    star = np.zeros((n * k, n * k), np.uint8)
+    pts = np.stack([n * k / 2 + r * np.cos(t), n * k / 2 + r * np.sin(t)], 1).round().astype(np.int32)
+    cv2.fillPoly(star, [pts], 255)
+    cv2.polylines(star, [pts], True, 255, int(n * k * .11), cv2.LINE_AA)  # 太い丸線で角を丸める
+    star = cv2.resize(star, (n, n), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
+    halo = cv2.GaussianBlur(star, (0, 0), n * .05) * .45
+    cv2.imwrite(str(fx / "Star.png"), rgba((255, 255, 255), np.maximum(star, halo)))
+    y, x = np.mgrid[0:n, 0:n] / (n - 1) * 2 - 1
+    d = np.hypot(x, y)
+    fade = np.clip((1 - d) / .2, 0, 1)
+    cv2.imwrite(str(fx / "Glow.png"), rgba((255, 255, 255), np.maximum(np.clip((.45 - d) / .1 + .5, 0, 1), np.exp(-(d / .55) ** 2) * .6) * fade))
+    cv2.imwrite(str(fx / "Flash.png"), rgba((255, 255, 255), (np.exp(-((d - .72) / .07) ** 2) * .9 + np.exp(-(d / .5) ** 2) * .35) * fade))
+
+
 if __name__ == "__main__":
+    make_effects()
     make_guide()
     make_shadow()
     make_line()

@@ -42,6 +42,8 @@ public static class Playtest
             Time.captureDeltaTime = 1f / 60f;
             var input = FindFirstObjectByType<InputHandler>();
             var spawner = input.spawner;
+            yield return CheckPause(dir);
+            yield return CheckEffect(dir);
             int merges = 0, offscreen = 0, fell = 0, thrown = 0;
             float maxZ = -99f;
             for (int i = 0; i < 24 && !GameManager.Instance.IsGameOver; i++)
@@ -74,8 +76,78 @@ public static class Playtest
             }
             yield return Shot(Path.Combine(dir, "play_end.png"), 1080, 1920);
             yield return Shot(Path.Combine(dir, "play_end_iphone.png"), 1179, 2556);
-            Debug.Log($"[Playtest] 投げた数={thrown} 残り={SweetController.All.Count} 最大ティア={merges} スコア={GameManager.Instance.scoreText.text} 画面外={offscreen} 落下={fell} 最奥z={maxZ:0.00} ゲームオーバー={GameManager.Instance.IsGameOver}");
+            string summary = $"[Playtest] 投げた数={thrown} 残り={SweetController.All.Count} 最大ティア={merges} スコア={GameManager.Instance.scoreText.text} 画面外={offscreen} 落下={fell} 最奥z={maxZ:0.00} ゲームオーバー={GameManager.Instance.IsGameOver}";
+            Debug.Log(summary);
+
+            // リトライ: シーンを読み直し、時間が動いた状態で最初から始まること
+            DontDestroyOnLoad(gameObject);
+            yield return Click("PauseButton");
+            yield return Click("RetryButton");
+            for (int i = 0; i < 10; i++) yield return null;
+            Debug.Log($"[Playtest] リトライ={!PauseMenu.IsPaused && Time.timeScale == 1f && GameManager.Instance.scoreText.text == "0" && SweetController.All.Count == 1}");
             EditorApplication.Exit(0);
+        }
+
+        // ポーズ中は時間が止まり、再開で戻ること。ボタンは本物のクリックと同じ経路で押す
+        private static IEnumerator CheckPause(string dir)
+        {
+            yield return Shot(Path.Combine(dir, "start.png"), 1080, 1920);
+            yield return Click("PauseButton");
+            yield return null;
+            float t0 = Time.time;
+            yield return Shot(Path.Combine(dir, "pause.png"), 1080, 1920);
+            for (int i = 0; i < 10; i++) yield return null;
+            if (!PauseMenu.IsPaused) yield break;
+            bool stopped = PauseMenu.IsPaused && Mathf.Approximately(Time.time, t0);
+            yield return Click("ResumeButton");
+            yield return null;
+            yield return null;
+            Debug.Log($"[Playtest] ポーズで停止={stopped} 再開={!PauseMenu.IsPaused && Time.time > t0}");
+        }
+
+        // 画面を出さない実行では Overlay の Canvas が描かれず当たり判定も作られないので、カメラ描画に切り替えて押す
+        private static IEnumerator Click(string name)
+        {
+            Camera cam = Camera.main;
+            var canvas = FindFirstObjectByType<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = cam;
+            canvas.planeDistance = 1f;
+            yield return null;
+            cam.Render();
+            yield return null;
+            var events = UnityEngine.EventSystems.EventSystem.current;
+            var rt = (RectTransform)GameObject.Find(name).transform;
+            Vector2 at = RectTransformUtility.WorldToScreenPoint(cam, rt.TransformPoint(rt.rect.center));
+            var data = new UnityEngine.EventSystems.PointerEventData(events) { position = at };
+            var hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+            canvas.GetComponent<UnityEngine.UI.GraphicRaycaster>().Raycast(data, hits);
+            string top = hits.Count > 0 ? hits[0].gameObject.name : "なし";
+            if (top != name) Debug.LogError($"[Playtest] {name} を押せない（一番手前: {top}）");
+            else UnityEngine.EventSystems.ExecuteEvents.Execute(hits[0].gameObject, data, UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+            Debug.Log($"[Playtest] {name} の上は投げる操作にしない={PauseMenu.IsOverPauseButton(at)}");
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        }
+
+        // 同じお菓子を 2 つ重ねて合成させ、キラキラを写す
+        private static IEnumerator CheckEffect(string dir)
+        {
+            var tiers = MergeSystem.Instance.tiers;
+            foreach (int tier in new[] { 1, 3, 7 })
+            {
+                SweetData d = tiers[tier - 1];
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    var p = new Vector3(s * d.radius * 0.8f, InputHandler.SurfaceY(4f) + d.radius, 4f);
+                    Instantiate(d.prefab, p, Quaternion.identity).GetComponent<SweetController>().OnLaunched();
+                }
+                for (int f = 0; f < 14; f++) yield return null;
+                yield return Shot(Path.Combine(dir, $"merge_{tier + 1}.png"), 1080, 1920);
+                for (int f = 0; f < 80; f++) yield return null;
+                Debug.Log($"[Playtest] 合成 {tier}→{tier + 1}: {SweetController.All.Any(s => s.Launched && s.data.tier == tier + 1)}");
+                foreach (var s in SweetController.All.Where(s => s.Launched).ToArray()) Destroy(s.gameObject);
+                yield return null;
+            }
         }
 
         private static IEnumerator Shot(string path, int w, int h)
