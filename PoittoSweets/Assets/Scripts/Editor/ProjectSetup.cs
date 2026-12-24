@@ -7,15 +7,17 @@ public static class ProjectSetup
     // 半径は T8 直径がフィールド幅 3.6 の約 52% に収まるスケール（モックの奥の大ケーキと同等比率）
     private static readonly (int tier, string assetName, string display, float radius, float mass, int score, float weight)[] Tiers =
     {
-        (1, "Sweet_T01_MacaronMint", "ミントマカロン", 0.27f, 0.85f, 0, 4f),
+        (1, "Sweet_T01_MacaronMint", "ミントマカロン", 0.27f, 0.85f, 0, 3f),
         (2, "Sweet_T02_MacaronPink", "ピンクマカロン", 0.34f, 1.1f, 5, 3f),
-        (3, "Sweet_T03_ChocoPuff", "チョコシュー", 0.42f, 1.5f, 10, 2f),
-        (4, "Sweet_T04_Cupcake", "カップケーキ", 0.52f, 2.2f, 20, 1f),
-        (5, "Sweet_T05_RollCake", "ロールケーキ", 0.66f, 3.3f, 40, 0f),
-        (6, "Sweet_T06_Shortcake", "ショートケーキ", 0.86f, 5f, 80, 0f),
-        (7, "Sweet_T07_DecorationCake", "デコレーションケーキ", 1.11f, 7.5f, 160, 0f),
-        (8, "Sweet_T08_WholeCake", "ホールケーキ", 1.45f, 11f, 320, 0f),
-        (9, "Sweet_T09_GrandCake", "グランドいちごケーキ", 1.88f, 17f, 1000, 0f),
+        (3, "Sweet_T03_ChocoPuff", "チョコシュー", 0.42f, 1.5f, 10, 2.5f),
+        (4, "Sweet_T04_CupcakePink", "ピンクカップケーキ", 0.5f, 2.1f, 20, 2f),
+        (5, "Sweet_T05_CupcakeChoco", "チョコカップケーキ", 0.59f, 2.8f, 30, 1.5f),
+        (6, "Sweet_T06_RollCakePink", "ピンクロールケーキ", 0.69f, 3.6f, 50, 0f),
+        (7, "Sweet_T07_RollCakeChoco", "チョコロールケーキ", 0.8f, 4.5f, 70, 0f),
+        (8, "Sweet_T08_Shortcake", "ショートケーキ", 0.94f, 5.8f, 100, 0f),
+        (9, "Sweet_T09_DecorationCake", "デコレーションケーキ", 1.14f, 7.8f, 180, 0f),
+        (10, "Sweet_T10_WholeCake", "ホールケーキ", 1.45f, 11f, 320, 0f),
+        (11, "Sweet_T11_GrandCake", "グランドいちごケーキ", 1.88f, 17f, 1000, 0f),
     };
 
     [MenuItem("PoittoSweets/プロジェクト初期セットアップ")]

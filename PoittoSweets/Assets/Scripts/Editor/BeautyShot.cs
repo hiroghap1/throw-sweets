@@ -21,36 +21,36 @@ public static class BeautyShot
     // モデル確認用: 手前に一列（-shotLayout lineup）
     private static readonly (int tier, float x, float z)[] Lineup =
     {
-        (1, -1.35f, 0.4f), (3, -0.55f, 0.6f), (4, 0.45f, 0.8f), (5, 1.3f, 1.2f),
-        (2, -0.9f, 2.6f), (3, 0.1f, 2.8f), (4, 1.0f, 3.2f),
+        (1, -1.35f, 0.4f), (3, -0.55f, 0.6f), (4, 0.45f, 0.8f), (6, 1.3f, 1.2f),
+        (2, -0.9f, 2.6f), (3, 0.1f, 2.8f), (5, 1.0f, 3.2f),
     };
 
     private static readonly (int tier, float x, float z)[] Layout =
     {
-        (3, -1.15f, 5.2f), (4, -1.35f, 3.9f), (1, -0.35f, 4.4f), (2, 0.55f, 4.2f), (4, 1.25f, 4.9f),
-        (3, -0.25f, 2.9f), (5, 1.05f, 3.2f),
-        (5, -1.05f, 1.9f), (1, 0.45f, 1.9f), (3, 1.25f, 1.4f),
+        (3, -1.15f, 5.2f), (4, -1.35f, 3.9f), (1, -0.35f, 4.4f), (2, 0.55f, 4.2f), (5, 1.25f, 4.9f),
+        (3, -0.25f, 2.9f), (7, 1.05f, 3.2f),
+        (6, -1.05f, 1.9f), (1, 0.45f, 1.9f), (3, 1.25f, 1.4f),
         (2, 1.15f, 0.2f),
     };
 
     // 2D 化が済んだティアだけの配置（-shotLayout sprites）。色ちがいは並び順に割り当てる
     private static readonly (int tier, float x, float z)[] Sprites =
     {
-        (1, -0.72f, 5.6f), (2, 0.85f, 5.5f), (4, 1.55f, 6.4f), (4, -1.75f, 4.7f),
-        (5, -1.35f, 0.6f), (5, 1.75f, 3.2f), (3, -0.75f, 3.2f), (1, 0.62f, 2.0f), (3, 1.45f, 1.0f),
+        (1, -0.72f, 5.6f), (2, 0.85f, 5.5f), (4, 1.55f, 6.4f), (5, -1.75f, 4.7f),
+        (7, -1.35f, 0.6f), (6, 1.75f, 3.2f), (3, -0.75f, 3.2f), (1, 0.62f, 2.0f), (3, 1.45f, 1.0f),
         (2, 1.35f, -0.1f),
     };
 
-    // T6〜T8 の確認（-shotLayout cakes）
+    // T8〜T10 の確認（-shotLayout cakes）
     private static readonly (int tier, float x, float z)[] Cakes =
     {
-        (8, 0.75f, 5.6f), (7, -1.15f, 3.2f), (6, 1.2f, 2.0f), (5, -1.0f, 0.4f), (4, 0.35f, 0.3f),
+        (10, 0.75f, 5.6f), (9, -1.15f, 3.2f), (8, 1.2f, 2.0f), (7, -1.0f, 0.4f), (4, 0.35f, 0.3f),
     };
 
     // 最終ティアの確認（-shotLayout grand）
     private static readonly (int tier, float x, float z)[] Grand =
     {
-        (9, 0f, 5.2f), (5, -1.6f, 2.0f), (5, 1.6f, 1.8f), (4, -0.8f, -0.2f), (4, 0.8f, -0.3f),
+        (11, 0f, 5.2f), (6, -1.6f, 2.0f), (7, 1.6f, 1.8f), (5, -0.8f, -0.2f), (4, 0.8f, -0.3f),
     };
 
     [MenuItem("PoittoSweets/ルック確認ショットを書き出し")]
@@ -121,7 +121,7 @@ public static class BeautyShot
 
             // NEXT プレビュー（モックと同じくチョコシュー。grand では背の高いカップケーキの収まりを見る）
             var preview = UnityEngine.Object.FindFirstObjectByType<NextPreview>();
-            if (preview != null) { if (layout == Grand) preview.Show(tiers[3]); else preview.Show(tiers[2]); }
+            if (preview != null) { if (layout == Grand) preview.Show(tiers[4]); else preview.Show(tiers[2]); }
             var gm = UnityEngine.Object.FindFirstObjectByType<GameManager>();
             if (gm != null)
             {

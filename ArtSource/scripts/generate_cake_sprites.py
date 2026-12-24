@@ -1,4 +1,4 @@
-"""モックに絵が無いケーキ（T6 ショート / T7 デコレーション / T8 ホール）を、モックの絵の部品から組み立てる。
+"""モックに絵が無いケーキ（T8 ショート / T9 デコレーション / T10 ホール）を、モックの絵の部品から組み立てる。
 
 実行: python3 ArtSource/scripts/generate_cake_sprites.py   （macOS。generate_sweet_sprites.py と同じ環境）
 
@@ -158,7 +158,7 @@ def move(spec, dy, **kw):
 
 
 def decoration(parts, cake, mask, spec):
-    """T7: チョコがけの 2 段ケーキ"""
+    """T9: チョコがけの 2 段ケーキ"""
     berry, side, swirl, _ = parts
     dy = 330
     size = (1260, 1300)
@@ -188,7 +188,7 @@ def erase_cheeks(cake, spec):
 
 
 def whole(parts, cake, mask, spec):
-    """T8: 白いクリームに苺を山盛りにしたホールケーキ"""
+    """T10: 白いクリームに苺を山盛りにしたホールケーキ"""
     berry, side, swirl, _ = parts
     dy = 90
     size = (1260, 1120)
@@ -209,7 +209,7 @@ def whole(parts, cake, mask, spec):
 
 
 def shortcake(parts):
-    """T6: 三角に切ったショートケーキ。断面を描き、上にロールケーキの苺とクリームをのせる"""
+    """T8: 三角に切ったショートケーキ。断面を描き、上にロールケーキの苺とクリームをのせる"""
     w, h = 1100, 1120
     c = [np.zeros((h, w, 3), np.float32), np.zeros((h, w), np.float32)]
     rng = np.random.default_rng(5)
@@ -288,10 +288,10 @@ if __name__ == "__main__":
         tmp = Path(t)
         tool = tmp / "mask"
         subprocess.run(["swiftc", str(HERE / "foreground_mask.swift"), "-o", str(tool)], check=True)
-        spec = SPRITES["T09_GrandCake"]
+        spec = SPRITES["T11_GrandCake"]
         cake, mask = cut(spec["crop"], False, tool, tmp)
-        roll, roll_mask = cut(SPRITES["T05_RollCake_Pink"]["crop"], False, tool, tmp)
+        roll, roll_mask = cut(SPRITES["T06_RollCake_Pink"]["crop"], False, tool, tmp)
         parts = cake_parts(cake, mask, roll, roll_mask)
-        save("T06_Shortcake", *shortcake(parts))
-        save("T07_DecorationCake", *decoration(parts, cake, mask, spec))
-        save("T08_WholeCake", *whole(parts, cake, mask, spec))
+        save("T08_Shortcake", *shortcake(parts))
+        save("T09_DecorationCake", *decoration(parts, cake, mask, spec))
+        save("T10_WholeCake", *whole(parts, cake, mask, spec))

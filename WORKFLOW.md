@@ -242,7 +242,7 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 - [x] ポーズボタン（再開 / リトライ）
 - [x] 合成のキラキラ
 - [x] 効果音（投げ / 着地 / 合成 / ゲームオーバー。`python3 ArtSource/scripts/generate_sounds.py`）
-- [x] 9 段階化: ミントとピンクのマカロンを別の段階にする（T1 ミント → T2 ピンク → T3 シュー …）。旧 3D 資産（ArtSource/Sweets、Assets/Models）の番号は旧 8 段階のまま
+- [x] 11 段階化: 色ちがいを別の段階にする（T1 ミントマカロン → T2 ピンクマカロン → T3 シュー → T4 ピンクカップ → T5 チョコカップ → T6 ピンクロール → T7 チョコロール → T8 ショート → T9 デコ → T10 ホール → T11 グランド）。最初から出るのは T1〜T5。旧 3D 資産（ArtSource/Sweets、Assets/Models）の番号は旧 8 段階のまま
 - [x] ピンクのカップケーキを高解像度で描き起こす（`python3 ArtSource/scripts/generate_cupcake_sprite.py`）
 - [x] 投げ方: 上下で「すべる〜高く飛ぶ」、左右は端に寄せるほど外向き
 - [ ] BGM

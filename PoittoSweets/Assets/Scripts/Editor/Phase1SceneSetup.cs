@@ -26,12 +26,14 @@ public static class Phase1SceneSetup
         new(0.66f, 0.87f, 0.70f), // T1 マカロン: ミント
         new(0.97f, 0.62f, 0.75f), // T2 マカロン: ピンク
         new(0.55f, 0.35f, 0.24f), // T3 チョコシュー: 茶
-        new(0.96f, 0.82f, 0.53f), // T4 カップケーキ: クリーム
-        new(0.79f, 0.89f, 0.65f), // T5 ロールケーキ: 抹茶
-        new(1.00f, 0.95f, 0.88f), // T6 ショートケーキ: 白
-        new(0.76f, 0.61f, 0.83f), // T7 デコレーション: 紫
-        new(0.95f, 0.58f, 0.54f), // T8 ホールケーキ: サーモン
-        new(0.91f, 0.30f, 0.24f), // T9 グランドいちご: 赤
+        new(0.98f, 0.80f, 0.80f), // T4 カップケーキ: ピンク
+        new(0.96f, 0.82f, 0.53f), // T5 カップケーキ: チョコチップ
+        new(0.96f, 0.66f, 0.70f), // T6 ロールケーキ: ピンク
+        new(0.45f, 0.28f, 0.20f), // T7 ロールケーキ: チョコ
+        new(1.00f, 0.95f, 0.88f), // T8 ショートケーキ: 白
+        new(0.76f, 0.61f, 0.83f), // T9 デコレーション: 紫
+        new(0.95f, 0.58f, 0.54f), // T10 ホールケーキ: サーモン
+        new(0.91f, 0.30f, 0.24f), // T11 グランドいちご: 赤
     };
 
     // ---- ルック用の定数（モック準拠）----
@@ -49,12 +51,14 @@ public static class Phase1SceneSetup
         { 1, (new[] { "T01_Macaron_Mint" }, 1f / 0.92f, 0.47f, 1f) },
         { 2, (new[] { "T02_Macaron_Pink" }, 1f / 0.92f, 0.47f, 1f) },
         { 3, (new[] { "T03_ChocoPuff" }, 1f / 0.92f, 0.47f, 1f) },
-        { 4, (new[] { "T04_Cupcake_Pink", "T04_Cupcake_Choco" }, 1.6f, 0.67f, 0.85f) },
-        { 5, (new[] { "T05_RollCake_Choco", "T05_RollCake_Pink" }, 1.35f, 0.64f, 0.95f) },
-        { 6, (new[] { "T06_Shortcake" }, 1.2f, 0.47f, 0.95f) },
-        { 7, (new[] { "T07_DecorationCake" }, 1.36f, 0.49f, 1f) },
-        { 8, (new[] { "T08_WholeCake" }, 1.12f, 0.47f, 1f) },
-        { 9, (new[] { "T09_GrandCake" }, 1.08f, 0.47f, 1f) },
+        { 4, (new[] { "T04_Cupcake_Pink" }, 1.6f, 0.57f, 0.85f) },
+        { 5, (new[] { "T05_Cupcake_Choco" }, 1.6f, 0.67f, 0.85f) },
+        { 6, (new[] { "T06_RollCake_Pink" }, 1.35f, 0.64f, 0.95f) },
+        { 7, (new[] { "T07_RollCake_Choco" }, 1.35f, 0.64f, 0.95f) },
+        { 8, (new[] { "T08_Shortcake" }, 1.2f, 0.47f, 0.95f) },
+        { 9, (new[] { "T09_DecorationCake" }, 1.36f, 0.49f, 1f) },
+        { 10, (new[] { "T10_WholeCake" }, 1.12f, 0.47f, 1f) },
+        { 11, (new[] { "T11_GrandCake" }, 1.08f, 0.47f, 1f) },
     };
     private static string SweetSpritePath(string name) => $"Assets/Textures/Sweets/{name}.png";
 
@@ -872,7 +876,7 @@ public static class Phase1SceneSetup
         var sound = new GameObject("Sound").AddComponent<SoundPlayer>();
         sound.throwClip = LoadSound("Throw");
         sound.landClip = LoadSound("Land");
-        sound.mergeClips = Enumerable.Range(2, 8).Select(t => LoadSound($"Merge_{t}")).ToArray();
+        sound.mergeClips = Enumerable.Range(2, 10).Select(t => LoadSound($"Merge_{t}")).ToArray();
         sound.gameOverClip = LoadSound("GameOver");
     }
 

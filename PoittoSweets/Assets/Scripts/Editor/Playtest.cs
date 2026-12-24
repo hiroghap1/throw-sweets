@@ -175,7 +175,7 @@ public static class Playtest
         private static IEnumerator CheckEffect(string dir)
         {
             var tiers = MergeSystem.Instance.tiers;
-            foreach (int tier in new[] { 1, 2, 4, 8 })
+            foreach (int tier in new[] { 1, 2, 4, 6, 10 })
             {
                 SweetData d = tiers[tier - 1];
                 for (int s = -1; s <= 1; s += 2)

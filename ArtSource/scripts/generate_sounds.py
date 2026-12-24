@@ -3,7 +3,7 @@
 出力（PoittoSweets/Assets/Audio/、44.1kHz 16bit モノラル）:
   Throw.wav        投げ「ぽいっ」     : 音程がすっと上がる柔らかい音 + 風切り
   Land.wav         着地「ぽふっ」     : 低く丸い音 + ごく短い当たり
-  Merge_2..9.wav   合成（数字 = できあがるティア）: 木琴とベルの駆け上がり。大きいほど音数ときらめきが増える
+  Merge_2..11.wav   合成（数字 = できあがるティア）: 木琴とベルの駆け上がり。大きいほど音数ときらめきが増える
   GameOver.wav     ゲームオーバー     : やさしく下がる 4 音
 """
 import wave
@@ -100,8 +100,8 @@ SCALE = [0, 4, 7, 12, 16, 19, 24, 28]      # ドミソで駆け上がる
 
 
 def merge(tier):
-    tier -= 1                              # 以下は 1（ピンクマカロン）〜 8（最終の苺ケーキ）の段階で数える
-    base = 65 + (tier - 2)                 # できあがるお菓子が大きいほど少しずつ高く
+    base = 62 + tier               # できあがるお菓子が大きいほど少しずつ高く
+    tier = round(1 + (tier - 2) * 7 / 9)   # 以下の豪華さは 1（ピンクマカロン）〜 8（最終の苺ケーキ）で数える
     count = 2 + (tier - 1) // 2 + (tier >= 7) + (tier == 8)
     step = .075
     parts = [(i * step, marimba(note(base + SCALE[i]), level=.8 + .06 * i)) for i in range(count)]
@@ -129,6 +129,6 @@ def game_over():
 if __name__ == "__main__":
     save("Throw", throw(), .55)
     save("Land", land(), .60)
-    for tier in range(2, 10):
+    for tier in range(2, 12):
         save(f"Merge_{tier}", merge(tier), .60 + .02 * tier)
     save("GameOver", game_over(), .70)

@@ -10,12 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b0cd5b82336ff4bc596b2602b0e01324, type: 3}
-  m_Name: Sweet_T05_RollCake
+  m_Name: Sweet_T10_WholeCake
   m_EditorClassIdentifier: Assembly-CSharp::SweetData
-  tier: 5
-  displayName: "\u30ED\u30FC\u30EB\u30B1\u30FC\u30AD"
-  prefab: {fileID: 1106110223933508354, guid: c3af6c8b2c5d04e4aa43fa74225f77c0, type: 3}
-  radius: 0.66
-  mass: 3.3
-  scoreOnMerge: 40
+  tier: 10
+  displayName: "\u30DB\u30FC\u30EB\u30B1\u30FC\u30AD"
+  prefab: {fileID: 5071901552735640242, guid: 12d435823e9054bdd87ff02303cbb125, type: 3}
+  radius: 1.45
+  mass: 11
+  scoreOnMerge: 320
   dropWeight: 0

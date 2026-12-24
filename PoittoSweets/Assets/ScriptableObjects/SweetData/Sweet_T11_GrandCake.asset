@@ -10,9 +10,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b0cd5b82336ff4bc596b2602b0e01324, type: 3}
-  m_Name: Sweet_T09_GrandCake
+  m_Name: Sweet_T11_GrandCake
   m_EditorClassIdentifier: Assembly-CSharp::SweetData
-  tier: 9
+  tier: 11
   displayName: "\u30B0\u30E9\u30F3\u30C9\u3044\u3061\u3054\u30B1\u30FC\u30AD"
   prefab: {fileID: 8956460068876916967, guid: d8605856fb4b5441db013dd9664db15e, type: 3}
   radius: 1.88

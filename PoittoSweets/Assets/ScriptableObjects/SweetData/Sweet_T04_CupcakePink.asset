@@ -10,12 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b0cd5b82336ff4bc596b2602b0e01324, type: 3}
-  m_Name: Sweet_T07_DecorationCake
+  m_Name: Sweet_T04_CupcakePink
   m_EditorClassIdentifier: Assembly-CSharp::SweetData
-  tier: 7
-  displayName: "\u30C7\u30B3\u30EC\u30FC\u30B7\u30E7\u30F3\u30B1\u30FC\u30AD"
-  prefab: {fileID: 1991469851832872716, guid: 499c3ba941c14441d9f7b1b1c61eed4d, type: 3}
-  radius: 1.11
-  mass: 7.5
-  scoreOnMerge: 160
-  dropWeight: 0
+  tier: 4
+  displayName: "\u30D4\u30F3\u30AF\u30AB\u30C3\u30D7\u30B1\u30FC\u30AD"
+  prefab: {fileID: 2418207162076585360, guid: f3c11ccb48eaa4deaa65eb64cea98145, type: 3}
+  radius: 0.5
+  mass: 2.1
+  scoreOnMerge: 20
+  dropWeight: 2

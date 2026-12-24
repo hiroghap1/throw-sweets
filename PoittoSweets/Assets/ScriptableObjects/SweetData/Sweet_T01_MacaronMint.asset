@@ -18,4 +18,4 @@ MonoBehaviour:
   radius: 0.27
   mass: 0.85
   scoreOnMerge: 0
-  dropWeight: 4
+  dropWeight: 3

@@ -115,7 +115,7 @@ GameObject:
   - component: {fileID: 3903453006729421637}
   - component: {fileID: 4946432640144372806}
   m_Layer: 0
-  m_Name: Sweet_T05_RollCake
+  m_Name: Sweet_T06_RollCakePink
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -131,7 +131,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1.32, y: 1.32, z: 1.32}
+  m_LocalScale: {x: 1.38, y: 1.38, z: 1.38}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1466426150698108065}
@@ -167,7 +167,7 @@ Rigidbody:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1106110223933508354}
   serializedVersion: 5
-  m_Mass: 3.3
+  m_Mass: 3.6
   m_LinearDamping: 0
   m_AngularDamping: 0.05
   m_CenterOfMass: {x: 0, y: 0, z: 0}
@@ -304,7 +304,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SweetFace
   targetCamera: {fileID: 0}
   spriteVariants:
-  - {fileID: 2800000, guid: e6fcf4fe7c4d94a729d3efbe85086b1f, type: 3}
   - {fileID: 2800000, guid: 848974256336a4622b9c9aa322124078, type: 3}
   spriteTop: 0.64
   blinkIntervalMin: 2
