@@ -33,11 +33,19 @@ public class SweetController : MonoBehaviour
         if (transform.position.y < -5f) Destroy(gameObject);
     }
 
+    private void OnCollisionStay(Collision collision) => CalmDown();
+
+    // 着地したら通常顔に戻る。投げた瞬間はまだカウンターに触れているので、その接触は数えない
+    private void CalmDown()
+    {
+        if (Launched && face != null && TimeSinceLaunch > 0.15f) face.SetSurprised(false);
+    }
+
     private void OnCollisionEnter(Collision collision)
     {
         if (Launched && face != null)
         {
-            face.SetSurprised(false); // 着地したら通常顔に戻る
+            CalmDown();
             if (collision.relativeVelocity.magnitude > 1.5f) face.Impact(); // 強くぶつかるとギュッ
         }
 

@@ -10,9 +10,11 @@ public class SweetSpawner : MonoBehaviour
     public SweetController Current { get; private set; }
     public SweetData NextData { get; private set; }
 
+    private int nextVariant; // NEXT に見せた色ちがいを、そのまま次に出す
+
     private void Start()
     {
-        NextData = PickWeighted();
+        PickNext();
         SpawnHeld();
     }
 
@@ -20,6 +22,12 @@ public class SweetSpawner : MonoBehaviour
     {
         // 保持中のスイーツは発射位置に追従（カウンター面に接するよう半径分持ち上げる）
         if (Current != null) Current.transform.position = transform.position + Vector3.up * Current.data.radius;
+    }
+
+    private void PickNext()
+    {
+        NextData = PickWeighted();
+        nextVariant = Random.Range(0, 1000); // SweetFace 側で色数の余りを取る
     }
 
     private SweetData PickWeighted()
@@ -40,13 +48,16 @@ public class SweetSpawner : MonoBehaviour
         if (GameManager.Instance == null || GameManager.Instance.IsGameOver) return;
 
         SweetData data = NextData;
-        NextData = PickWeighted();
+        int variant = nextVariant;
+        PickNext();
 
         GameObject go = Instantiate(data.prefab, transform.position + Vector3.up * data.radius, Quaternion.identity);
         go.GetComponent<Rigidbody>().isKinematic = true;
         Current = go.GetComponent<SweetController>();
+        var face = go.GetComponentInChildren<SweetFace>();
+        if (face != null) face.SetVariant(variant);
 
-        GameManager.Instance.ShowNext(NextData);
+        GameManager.Instance.ShowNext(NextData, nextVariant);
     }
 
     public void Throw(Vector3 velocity)

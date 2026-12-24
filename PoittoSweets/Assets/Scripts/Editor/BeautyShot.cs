@@ -33,6 +33,20 @@ public static class BeautyShot
         (1, 1.15f, 0.2f),
     };
 
+    // 2D 化が済んだティアだけの配置（-shotLayout sprites）。色ちがいは並び順に割り当てる
+    private static readonly (int tier, float x, float z)[] Sprites =
+    {
+        (1, -0.72f, 5.6f), (1, 0.85f, 5.5f), (3, 1.55f, 6.4f), (3, -1.75f, 4.7f),
+        (4, -1.35f, 0.6f), (4, 1.75f, 3.2f), (2, -0.75f, 3.2f), (1, 0.62f, 2.0f), (2, 1.45f, 1.0f),
+        (1, 1.35f, -0.1f),
+    };
+
+    // 最終ティアの確認（-shotLayout grand）
+    private static readonly (int tier, float x, float z)[] Grand =
+    {
+        (8, 0f, 5.2f), (4, -1.6f, 2.0f), (4, 1.6f, 1.8f), (3, -0.8f, -0.2f), (3, 0.8f, -0.3f),
+    };
+
     [MenuItem("PoittoSweets/ルック確認ショットを書き出し")]
     public static void RenderFromMenu()
     {
@@ -60,7 +74,7 @@ public static class BeautyShot
         }
         if (string.IsNullOrEmpty(path))
             path = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Builds", "beauty.png");
-        RenderTo(path, layout == "lineup" ? Lineup : Layout);
+        RenderTo(path, layout == "lineup" ? Lineup : layout == "sprites" ? Sprites : layout == "grand" ? Grand : Layout);
     }
 
     private static void RenderTo(string path, (int tier, float x, float z)[] layout = null)
@@ -77,12 +91,15 @@ public static class BeautyShot
         var root = new GameObject("__BeautyShotSamples");
         try
         {
+            int sample = 0;
             foreach (var (tier, x, z) in layout)
             {
                 SweetData d = tiers[tier - 1];
                 if (d.prefab == null) continue;
                 var go = (GameObject)PrefabUtility.InstantiatePrefab(d.prefab, root.transform);
                 go.transform.position = new Vector3(x, SurfaceY(z) + d.radius, z);
+                var face = go.GetComponentInChildren<SweetFace>();
+                if (face != null) face.SetVariant(sample++);
             }
             // 発射ライン上の保持スイーツ（マカロン）
             {
@@ -93,10 +110,14 @@ public static class BeautyShot
             Camera cam = Camera.main;
             if (cam == null) throw new Exception("Main Camera が見つかりません");
 
-            // NEXT プレビュー（モックと同じくチョコシュー）
+            var input = UnityEngine.Object.FindFirstObjectByType<InputHandler>();
+            if (input != null) input.ShowGuide(new Vector3(0f, 0.14f + tiers[0].radius, -2.0f), tiers[0].radius, cam);
+
+            // NEXT プレビュー（モックと同じくチョコシュー。grand では背の高いカップケーキの収まりを見る）
             var preview = UnityEngine.Object.FindFirstObjectByType<NextPreview>();
-            if (preview != null) preview.Show(tiers[1]);
+            if (preview != null) { if (layout == Grand) preview.Show(tiers[2], 1); else preview.Show(tiers[1]); }
             SweetFace.RefreshAll(cam);
+            SweetShadow.RefreshAll();
             if (preview != null) preview.previewCamera.Render();
 
             // HUD を一緒に写すため一時的にカメラ描画へ切り替える（保存しないので元に戻す必要はないが念のため）
@@ -138,6 +159,5 @@ public static class BeautyShot
         }
     }
 
-    // カウンター天面の高さ（InputHandler.SurfaceY と同じ式）
-    private static float SurfaceY(float z) => 0.14f - (z + 2.0f) * Mathf.Tan(2f * Mathf.Deg2Rad);
+    private static float SurfaceY(float z) => InputHandler.SurfaceY(z);
 }

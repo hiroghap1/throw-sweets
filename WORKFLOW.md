@@ -222,6 +222,22 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
     5. スコア用の丸ゴシック系フォント（今は LiberationSans Bold + 縁取り）
     6. 背景は当面モック画像のビルボード。将来 3D 化する場合は Phase 3 Week 6 の手順へ
 
+### 2D スプライト方式（2026-12-24 切り替え）
+
+3D モデルの作り直しではモックの質感に届かなかったため、**お菓子は 2D の絵、物理は 3D（球コライダー）** に変更した。上の L1 / L2 / L4 のうち、カメラ・背景・ポスト・T1/T2 の見た目はこの節が正。
+
+- 素材: `generate_sweet_sprites.py`（4 表情アトラス。macOS の Vision で切り抜き）/ `generate_environment_textures.py --backdrop-only`（お菓子を消した背景）/ `generate_ground_fx.py`（影・発射ライン）
+- カウンターは背景の絵。3D 側は当たり判定だけで、カメラ（y 4.10 / z -5.12 / 俯角 31.26° / FOV 58）と壁を絵の遠近に合わせてある。**どれか 1 つだけ動かすとずれる**
+- 絵は色が仕上がっているので画面全体の色補正はかけない。無効化だけでは DefaultVolumeProfile の設定が効くため、「なし」を明示的に上書きする
+- ティアを 2D 化するには `SPRITES`（生成スクリプト）と `SweetSprites`（Phase1SceneSetup.cs）に 1 件ずつ足す。背の高いお菓子は両方の quad を同じ値にし、top は生成時に表示される値を書く
+- 自動テストプレイ: `Unity -batchmode -projectPath PoittoSweets -executeMethod Playtest.Run -playtestOut <dir>`（`-quit` なし。Unity Hub へのサインインが必要）
+- [x] T1 マカロン（ピンク / ミント）、T2 チョコシュー、背景、明るさ
+- [x] T3 カップケーキ（ピンク / チョコ）、T4 ロールケーキ（チョコ / ピンク）、T8 グランドいちごケーキ
+- [x] 自動テストプレイ（投げ・壁・合成・iPhone 比率の表示）
+- [ ] 実機での手触りの確認
+- [ ] T5〜T7 の 2D 化（モックに絵が無いので新規に用意する）
+- [ ] HUD（スコアの縁取り、ポーズボタンの動作）
+
 ---
 
 ## 5. Phase 4 — モバイル対応・リリース準備（2 週間）

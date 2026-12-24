@@ -14,7 +14,7 @@ public class NextPreview : MonoBehaviour
 
     private GameObject current;
 
-    public void Show(SweetData data)
+    public void Show(SweetData data, int variant = 0)
     {
         if (current != null) SafeDestroy(current);
         current = null;
@@ -22,13 +22,23 @@ public class NextPreview : MonoBehaviour
 
         current = Instantiate(data.prefab, anchor.position, Quaternion.identity, anchor);
         current.name = "NextPreview_" + data.name;
-        current.transform.localScale = Vector3.one * displayDiameter;
+        // 背の高いお菓子は、枠に収まるように縮めて中央へ下げる
+        var art = current.GetComponentInChildren<SweetFace>();
+        float top = art != null && art.IsSprite ? art.spriteTop : SweetFace.SpriteFoot;
+        float size = displayDiameter / Mathf.Max(1f, top + SweetFace.SpriteFoot);
+        current.transform.localScale = Vector3.one * size;
+        current.transform.position += Vector3.down * ((top - SweetFace.SpriteFoot) * 0.5f * size);
 
         // ゲーム側の処理（物理・合成・ゲームオーバー判定）から切り離す
         foreach (var c in current.GetComponentsInChildren<Collider>()) c.enabled = false;
         if (current.TryGetComponent(out Rigidbody rb)) rb.isKinematic = true;
         if (current.TryGetComponent(out SweetController sc)) SafeDestroy(sc);
-        foreach (var face in current.GetComponentsInChildren<SweetFace>()) face.targetCamera = previewCamera;
+        foreach (var shadow in current.GetComponentsInChildren<SweetShadow>()) SafeDestroy(shadow.gameObject); // カウンター用の影
+        foreach (var face in current.GetComponentsInChildren<SweetFace>())
+        {
+            face.targetCamera = previewCamera;
+            face.SetVariant(variant);
+        }
     }
 
     // エディタ（非 Play）から呼ばれた場合は即時破棄（ルック確認ショット用）

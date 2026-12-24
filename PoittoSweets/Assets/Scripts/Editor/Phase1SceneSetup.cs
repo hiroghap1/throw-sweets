@@ -39,6 +39,18 @@ public static class Phase1SceneSetup
     // 顔クアッドの直径比（ArtSource/scripts/generate_face_atlas.py の QUAD と一致させる）
     private const float FaceQuadScale = 0.72f;
 
+    // 2D スプライト化したティア（ArtSource/scripts/generate_sweet_sprites.py）。載っていないティアは従来の 3D 仮モデル
+    // quad = 絵を貼る板の大きさ、top = 絵の上端の高さ（どちらも直径比。生成スクリプトの値と一致させる）、shadow = 接地影の倍率
+    private static readonly System.Collections.Generic.Dictionary<int, (string[] names, float quad, float top, float shadow)> SweetSprites = new()
+    {
+        { 1, (new[] { "T01_Macaron_Pink", "T01_Macaron_Mint" }, 1f / 0.92f, 0.47f, 1f) },
+        { 2, (new[] { "T02_ChocoPuff" }, 1f / 0.92f, 0.47f, 1f) },
+        { 3, (new[] { "T03_Cupcake_Pink", "T03_Cupcake_Choco" }, 1.6f, 0.67f, 0.85f) },
+        { 4, (new[] { "T04_RollCake_Choco", "T04_RollCake_Pink" }, 1.35f, 0.64f, 0.95f) },
+        { 8, (new[] { "T08_GrandCake" }, 1.08f, 0.47f, 1f) },
+    };
+    private static string SweetSpritePath(string name) => $"Assets/Textures/Sweets/{name}.png";
+
     [MenuItem("PoittoSweets/Phase 1 シーンセットアップ")]
     public static void Run()
     {
@@ -117,7 +129,8 @@ public static class Phase1SceneSetup
             ti.sRGBTexture = true;
             ti.mipmapEnabled = false;
             ti.wrapMode = TextureWrapMode.Clamp;
-            ti.maxTextureSize = 2048;
+            ti.npotScale = TextureImporterNPOTScale.None;
+            ti.maxTextureSize = 4096;
         });
         ConfigureTexture("Assets/Textures/Environment/Marble_Albedo.png", ti =>
         {
@@ -148,14 +161,27 @@ public static class Phase1SceneSetup
             ti.wrapMode = TextureWrapMode.Clamp;
             ti.maxTextureSize = 1024;
         });
-        ConfigureTexture("Assets/UI/GuideDot.png", ti =>
-        {
-            ti.textureType = TextureImporterType.Default;
-            ti.alphaIsTransparency = true;
-            ti.mipmapEnabled = false;
-            ti.wrapModeU = TextureWrapMode.Repeat;
-            ti.wrapModeV = TextureWrapMode.Clamp;
-        });
+        foreach (string path in SweetSprites.Values.SelectMany(v => v.names).Select(SweetSpritePath))
+            ConfigureTexture(path, ti =>
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.alphaIsTransparency = false; // 透明部の色は生成スクリプト側で広げ済み
+                ti.mipmapEnabled = true;
+                ti.mipMapsPreserveCoverage = false;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.filterMode = FilterMode.Trilinear;
+                ti.maxTextureSize = 1024;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+            });
+        foreach (string path in new[] { "Assets/Textures/Environment/SoftShadow.png", "Assets/Textures/Environment/LaunchLine.png", "Assets/Textures/Environment/GuideGlow.png", "Assets/Textures/Environment/GuideRing.png" })
+            ConfigureTexture(path, ti =>
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.alphaIsTransparency = true;
+                ti.mipmapEnabled = true;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.textureCompression = TextureImporterCompression.Uncompressed;
+            });
         ConfigureSprite("Assets/UI/PauseButton.png", Vector4.zero);
         ConfigureSprite("Assets/UI/CardFrame.png", new Vector4(40, 40, 40, 40));
         ConfigureSprite("Assets/UI/CardInner.png", new Vector4(30, 30, 30, 30));
@@ -197,6 +223,7 @@ public static class Phase1SceneSetup
             so.FindProperty("m_SoftShadowsSupported").boolValue = true;
             so.FindProperty("m_MainLightShadowmapResolution").intValue = 2048;
             so.FindProperty("m_ShadowDistance").floatValue = 22f;
+            so.FindProperty("m_RenderScale").floatValue = 1f; // 2D の絵をぼかさない
             so.ApplyModifiedProperties();
             EditorUtility.SetDirty(asset);
         }
@@ -235,9 +262,18 @@ public static class Phase1SceneSetup
         if (faceTex == null)
             Debug.LogWarning("[Phase1] Assets/Textures/FaceAtlas.png が見つかりません。顔が表示されません");
 
+        Material spriteMat = GetOrCreateMaterial("Assets/Materials/SweetSprite.mat", "Universal Render Pipeline/Unlit", Color.white);
+        MakeTransparentUnlit(spriteMat);
+        Material shadowMat = GetOrCreateMaterial("Assets/Materials/SweetShadow.mat", "Universal Render Pipeline/Unlit", Color.white);
+        shadowMat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Environment/SoftShadow.png");
+        MakeTransparentUnlit(shadowMat, -50); // 影は必ずお菓子とガイドの下
+
         for (int i = 0; i < tiers.Length; i++)
         {
             SweetData data = tiers[i];
+            Texture2D[] sprites = SweetSprites.TryGetValue(data.tier, out var art)
+                ? art.names.Select(SweetSpritePath).Select(AssetDatabase.LoadAssetAtPath<Texture2D>).Where(t => t != null).ToArray()
+                : Array.Empty<Texture2D>();
             Material mat = GetOrCreateMaterial($"Assets/Materials/Sweets/{data.name}.mat", "Universal Render Pipeline/Lit", TierColors[i]);
             mat.SetFloat("_Smoothness", 0.55f);
 
@@ -245,7 +281,12 @@ public static class Phase1SceneSetup
             var model = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Models/Sweets/{data.name}.fbx");
             GameObject temp;
             SphereCollider col;
-            if (model != null)
+            if (sprites.Length > 0)
+            {
+                temp = new GameObject(data.name);
+                col = temp.AddComponent<SphereCollider>();
+            }
+            else if (model != null)
             {
                 temp = new GameObject(data.name);
                 GameObject visual = UnityEngine.Object.Instantiate(model, temp.transform);
@@ -281,12 +322,25 @@ public static class Phase1SceneSetup
             UnityEngine.Object.DestroyImmediate(faceGo.GetComponent<MeshCollider>());
             faceGo.transform.SetParent(temp.transform, false);
             faceGo.transform.localPosition = new Vector3(0, 0, -0.52f);
-            faceGo.transform.localScale = Vector3.one * FaceQuadScale;
+            faceGo.transform.localScale = Vector3.one * (sprites.Length > 0 ? art.quad : FaceQuadScale);
             var faceRend = faceGo.GetComponent<MeshRenderer>();
-            faceRend.sharedMaterial = faceMat;
+            faceRend.sharedMaterial = sprites.Length > 0 ? spriteMat : faceMat;
             faceRend.shadowCastingMode = ShadowCastingMode.Off;
             faceRend.receiveShadows = false;
-            faceGo.AddComponent<SweetFace>();
+            var face = faceGo.AddComponent<SweetFace>();
+            face.spriteVariants = sprites;
+            if (sprites.Length > 0) face.spriteTop = art.top;
+
+            var shadowGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            shadowGo.name = "Shadow";
+            UnityEngine.Object.DestroyImmediate(shadowGo.GetComponent<MeshCollider>());
+            shadowGo.transform.SetParent(temp.transform, false);
+            shadowGo.transform.localScale = new Vector3(1.30f, 0.98f, 1f) * (sprites.Length > 0 ? art.shadow : 1f);
+            var shadowRend = shadowGo.GetComponent<MeshRenderer>();
+            shadowRend.sharedMaterial = shadowMat;
+            shadowRend.shadowCastingMode = ShadowCastingMode.Off;
+            shadowRend.receiveShadows = false;
+            shadowGo.AddComponent<SweetShadow>();
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(temp, $"Assets/Prefabs/Sweets/{data.name}.prefab");
             UnityEngine.Object.DestroyImmediate(temp);
@@ -360,7 +414,7 @@ public static class Phase1SceneSetup
     }
 
     // URP Unlit をアルファブレンド（半透明）に切り替える
-    private static void MakeTransparentUnlit(Material mat)
+    private static void MakeTransparentUnlit(Material mat, int queueOffset = 0)
     {
         mat.SetFloat("_Surface", 1f);
         mat.SetFloat("_Blend", 0f);
@@ -369,7 +423,8 @@ public static class Phase1SceneSetup
         mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
         mat.SetOverrideTag("RenderType", "Transparent");
         mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-        mat.renderQueue = (int)RenderQueue.Transparent;
+        mat.SetFloat("_QueueOffset", queueOffset); // URP は再読み込み時にこの値から描画順を作り直す
+        mat.renderQueue = (int)RenderQueue.Transparent + queueOffset;
         EditorUtility.SetDirty(mat);
     }
 
@@ -381,30 +436,53 @@ public static class Phase1SceneSetup
     {
         var stage = new GameObject("Stage");
 
-        // 大理石カウンター（モックの暖色クリーム大理石）
-        Material counterMat = GetOrCreateMaterial("Assets/Materials/Counter.mat", "Universal Render Pipeline/Lit", Color.white);
-        counterMat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Environment/Marble_Albedo.png");
-        counterMat.mainTextureScale = new Vector2(1.5f, 4f);
-        counterMat.SetFloat("_Smoothness", 0.42f);
-        EditorUtility.SetDirty(counterMat);
+        // カウンターの見た目は背景画像に描かれている。ここでは当たり判定だけを、絵の遠近に合わせて置く。
+        // 天面は y = 0.14 - (z + 2) * tan(2°)（InputHandler.SurfaceY と一致）
+        GameObject counter = CreateBox(stage.transform, "Counter", Vector3.zero, new Vector3(8f, 0.5f, 16f), null, visible: false, collider: true);
+        Quaternion slope = Quaternion.Euler(InputHandler.SlopeDegrees, 0f, 0f);
+        const float centerZ = 2.5f;
+        counter.transform.rotation = slope;
+        counter.transform.position = new Vector3(0f, InputHandler.SurfaceY(centerZ), centerZ) - slope * Vector3.up * 0.25f;
 
-        // 発射ライン（淡いピンク。HDR で少し光らせる）
-        Material lineMat = GetOrCreateMaterial("Assets/Materials/LaunchLine.mat", "Universal Render Pipeline/Unlit", new Color(1.6f, 0.62f, 0.58f));
+        // 透明壁。手前は画面の端、奥はカウンターの縁に沿わせる（お菓子が画面外や床の上に出ない）
+        for (int side = -1; side <= 1; side += 2)
+        {
+            string n = side < 0 ? "Left" : "Right";
+            CreateWall(stage.transform, "WallFront" + n, new Vector2(1.36f * side, -2.7f), new Vector2(FarHalfWidth * side, WallBendZ), side);
+            CreateWall(stage.transform, "WallBack" + n, new Vector2(FarHalfWidth * side, WallBendZ), new Vector2(FarHalfWidth * side, 8.4f), side);
+        }
+        CreateBox(stage.transform, "WallBack", new Vector3(0, 1.5f, 8.15f), new Vector3(6f, 5f, 0.2f), null, visible: false, collider: true);
+        CreateBox(stage.transform, "WallFront", new Vector3(0, 1.5f, -2.7f), new Vector3(6f, 5f, 0.2f), null, visible: false, collider: true);
 
-        // モック準拠の細長カウンター。天面は y = 0.14 - (z + 2) * tan(2°) の傾斜面（InputHandler.SurfaceY と一致）。
-        // 手前は画面下端まで天面が続くよう z=-3.5 まで伸ばす（物理範囲は WallFront までで変わらない）
-        GameObject counter = CreateBox(stage.transform, "Counter", new Vector3(0, -0.2324f, 1.5f), new Vector3(3.6f, 0.5f, 10f), counterMat, visible: true, collider: true);
-        counter.transform.rotation = Quaternion.Euler(2f, 0f, 0f);
+        // 発射ライン（光る帯の絵をカウンター面に寝かせる）
+        Material lineMat = GetOrCreateMaterial("Assets/Materials/LaunchLine.mat", "Universal Render Pipeline/Unlit", Color.white);
+        lineMat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Environment/LaunchLine.png");
+        MakeTransparentUnlit(lineMat);
+        lineMat.renderQueue = (int)RenderQueue.Transparent - 60;
+        GameObject line = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        line.name = "LaunchLine";
+        UnityEngine.Object.DestroyImmediate(line.GetComponent<MeshCollider>());
+        line.transform.SetParent(stage.transform);
+        line.transform.position = new Vector3(0f, InputHandler.SurfaceY(-1.8f) + 0.005f, -1.8f);
+        line.transform.rotation = Quaternion.Euler(90f + InputHandler.SlopeDegrees, 0f, 0f);
+        line.transform.localScale = new Vector3(8f, 0.24f, 1f);
+        var lineRend = line.GetComponent<Renderer>();
+        lineRend.sharedMaterial = lineMat;
+        lineRend.shadowCastingMode = ShadowCastingMode.Off;
+        lineRend.receiveShadows = false;
+    }
 
-        // 透明壁（左右・奥・手前）
-        CreateBox(stage.transform, "WallLeft", new Vector3(-1.9f, 1.5f, 2.0f), new Vector3(0.2f, 4f, 9f), null, visible: false, collider: true);
-        CreateBox(stage.transform, "WallRight", new Vector3(1.9f, 1.5f, 2.0f), new Vector3(0.2f, 4f, 9f), null, visible: false, collider: true);
-        CreateBox(stage.transform, "WallBack", new Vector3(0, 1.5f, 6.6f), new Vector3(4.0f, 4f, 0.2f), null, visible: false, collider: true);
-        CreateBox(stage.transform, "WallFront", new Vector3(0, 1.5f, -2.6f), new Vector3(4.0f, 4f, 0.2f), null, visible: false, collider: true);
+    private const float FarHalfWidth = 2.45f;
+    private const float WallBendZ = 2.3f;
 
-        // 発射ライン（見た目のみ。傾斜した天面より少し上に浮かせる）
-        GameObject line = CreateBox(stage.transform, "LaunchLine", new Vector3(0, 0.155f, -1.8f), new Vector3(3.6f, 0.012f, 0.10f), lineMat, visible: true, collider: false);
-        line.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+    // 上から見た線分 a→b（x, z）を内側の面とする壁
+    private static void CreateWall(Transform parent, string name, Vector2 a, Vector2 b, int side)
+    {
+        const float thickness = 0.4f;
+        Vector3 from = new(a.x, 1.5f, a.y), to = new(b.x, 1.5f, b.y);
+        GameObject wall = CreateBox(parent, name, Vector3.zero, new Vector3(thickness, 5f, Vector3.Distance(from, to)), null, visible: false, collider: true);
+        wall.transform.rotation = Quaternion.LookRotation(to - from);
+        wall.transform.position = (from + to) * 0.5f + wall.transform.right * (side * thickness * 0.5f);
     }
 
     private static GameObject CreateBox(Transform parent, string name, Vector3 pos, Vector3 scale, Material mat, bool visible, bool collider)
@@ -433,10 +511,11 @@ public static class Phase1SceneSetup
     {
         Camera cam = Camera.main;
         if (cam == null) return;
-        // モック準拠の構図 + 軽いドリーズーム（0.5m 引き + 望遠）で手前スイーツの誇張を抑える
-        cam.transform.position = new Vector3(0, 4.1f, -4.4f);
-        cam.transform.rotation = Quaternion.Euler(38f, 0f, 0f); // 38° でモックの奥端（23%）と発射ライン（80%）が一致する
+        // 背景画像のカウンターから逆算した位置と角度（地平線・縁の開き・発射ラインの高さ・お菓子の大きさが一致する）
+        cam.transform.position = new Vector3(0, 4.10f, -5.12f);
+        cam.transform.rotation = Quaternion.Euler(31.26f, 0f, 0f);
         cam.fieldOfView = 58f;
+        if (!cam.TryGetComponent(out CameraFit _)) cam.gameObject.AddComponent<CameraFit>();
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.94f, 0.85f, 0.75f); // 背景板の外側（タブレット等の横長画面）用
         var camData = cam.GetUniversalAdditionalCameraData();
@@ -444,7 +523,7 @@ public static class Phase1SceneSetup
         camData.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
 
         // 店内背景: カメラ正面に固定したビルボード（モックから UI を消した画像）。
-        // 縦 FOV にぴったり合わせ、幅は画像の比率（9:16）。縦長端末では左右が切れるだけ
+        // 中央の 941x1672 がモックの画面にあたり、その外側は端末比率ちがい用の描き足し
         Transform old = cam.transform.Find("Backdrop");
         if (old != null) UnityEngine.Object.DestroyImmediate(old.gameObject);
         const float distance = 40f;
@@ -455,7 +534,7 @@ public static class Phase1SceneSetup
         backdrop.transform.SetParent(cam.transform, false);
         backdrop.transform.localPosition = new Vector3(0f, 0f, distance);
         backdrop.transform.localRotation = Quaternion.identity;
-        backdrop.transform.localScale = new Vector3(height * (1080f / 1920f), height, 1f);
+        backdrop.transform.localScale = new Vector3(height * (1255f / 1672f), height * (2060f / 1672f), 1f);
         Material backdropMat = GetOrCreateMaterial("Assets/Materials/Backdrop.mat", "Universal Render Pipeline/Unlit", Color.white);
         backdropMat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Environment/Backdrop.png");
         EditorUtility.SetDirty(backdropMat);
@@ -537,22 +616,20 @@ public static class Phase1SceneSetup
         bloom.scatter.Override(0.65f);
         bloom.tint.Override(new Color(1f, 0.94f, 0.86f));
 
+        // 背景もお菓子も色の仕上がった絵なので、画面全体の色補正はかけない（かけると二重補正でくすむ）
+        // 無効化するだけだと既定プロファイル側の設定が効いてしまうので、「なし」で明示的に上書きする
         var tone = Comp<Tonemapping>();
         tone.active = true;
-        tone.mode.Override(TonemappingMode.Neutral);
-
+        tone.mode.Override(TonemappingMode.None);
         var ca = Comp<ColorAdjustments>();
         ca.active = true;
         ca.postExposure.Override(0f);
-        ca.contrast.Override(10f);
-        ca.saturation.Override(10f);
-        ca.colorFilter.Override(new Color(1f, 0.96f, 0.93f));
-
+        ca.contrast.Override(0f);
+        ca.saturation.Override(0f);
+        ca.colorFilter.Override(Color.white);
         var vig = Comp<Vignette>();
         vig.active = true;
-        vig.color.Override(new Color(0.25f, 0.12f, 0.08f));
-        vig.intensity.Override(0.2f);
-        vig.smoothness.Override(0.4f);
+        vig.intensity.Override(0f);
 
         EditorUtility.SetDirty(profile);
 
@@ -579,34 +656,36 @@ public static class Phase1SceneSetup
         var spawner = go.AddComponent<SweetSpawner>();
         spawner.tiers = tiers;
 
-        // 弾道ガイド: 光る白ドットの点線（モック準拠）
-        Material dotMat = GetOrCreateMaterial("Assets/Materials/GuideLine.mat", "Universal Render Pipeline/Unlit", new Color(1.8f, 1.7f, 1.6f, 0.95f));
-        dotMat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/UI/GuideDot.png");
-        MakeTransparentUnlit(dotMat);
-        var line = go.AddComponent<LineRenderer>();
-        line.positionCount = 2;
-        line.startWidth = line.endWidth = 0.15f;
-        line.textureMode = LineTextureMode.Tile;
-        line.sharedMaterial = dotMat;
-        line.shadowCastingMode = ShadowCastingMode.Off;
-        line.receiveShadows = false;
+        // 弾道ガイド: ピンクににじむ白い丸の点線と、着地リング。お菓子の下、影の上に描く
+        Material dotMat = GetOrCreateMaterial("Assets/Materials/GuideLine.mat", "Universal Render Pipeline/Unlit", Color.white);
+        dotMat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Environment/GuideGlow.png");
+        MakeTransparentUnlit(dotMat, -40);
+        var dotsGo = new GameObject("GuideDots");
+        dotsGo.transform.SetParent(go.transform, false);
+        var dots = dotsGo.AddComponent<GuideDots>();
+        var dotsRend = dotsGo.GetComponent<MeshRenderer>();
+        dotsRend.sharedMaterial = dotMat;
+        dotsRend.shadowCastingMode = ShadowCastingMode.Off;
+        dotsRend.receiveShadows = false;
 
-        // 着地リング: 淡く光るピンク白
-        Material ringMat = GetOrCreateMaterial("Assets/Materials/GuideRing.mat", "Universal Render Pipeline/Unlit", new Color(1.9f, 1.5f, 1.4f, 0.9f));
-        MakeTransparentUnlit(ringMat);
+        Material ringMat = GetOrCreateMaterial("Assets/Materials/GuideRing.mat", "Universal Render Pipeline/Unlit", Color.white);
+        ringMat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Environment/GuideRing.png");
+        MakeTransparentUnlit(ringMat, -40);
         var ringGo = new GameObject("LandingRing");
         ringGo.transform.SetParent(go.transform, false);
         var ring = ringGo.AddComponent<LineRenderer>();
         ring.loop = true;
-        ring.positionCount = 32;
-        ring.startWidth = ring.endWidth = 0.05f;
+        ring.positionCount = 64;
+        ring.startWidth = ring.endWidth = 0.17f;
+        ring.alignment = LineAlignment.TransformZ; // カウンター面に寝かせる
+        ringGo.transform.rotation = Quaternion.Euler(90f + InputHandler.SlopeDegrees, 0f, 0f);
         ring.sharedMaterial = ringMat;
         ring.shadowCastingMode = ShadowCastingMode.Off;
         ring.receiveShadows = false;
 
         var input = go.AddComponent<InputHandler>();
         input.spawner = spawner;
-        input.directionLine = line;
+        input.guideDots = dots;
         input.landingRing = ring;
         return spawner;
     }
@@ -636,7 +715,7 @@ public static class Phase1SceneSetup
         cam.nearClipPlane = 0.1f;
         cam.farClipPlane = 10f;
         cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+        cam.backgroundColor = CardInnerColor(); // 半透明の絵の縁が黒ずまないよう、カードと同じ色で塗る
         cam.depth = -1f;
         cam.targetTexture = rt;
         var data = cam.GetUniversalAdditionalCameraData();
@@ -648,6 +727,15 @@ public static class Phase1SceneSetup
         preview.previewCamera = cam;
         preview.displayDiameter = 1f;
         return preview;
+    }
+
+    private static Color CardInnerColor()
+    {
+        var tex = new Texture2D(2, 2);
+        tex.LoadImage(System.IO.File.ReadAllBytes("Assets/UI/CardInner.png"));
+        Color c = tex.GetPixel(tex.width / 2, tex.height / 2);
+        UnityEngine.Object.DestroyImmediate(tex);
+        return c;
     }
 
     private static void BuildGameManagerAndHud(SweetData[] tiers, NextPreview preview)

@@ -56,9 +56,9 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    public void ShowNext(SweetData next)
+    public void ShowNext(SweetData next, int variant)
     {
-        if (nextPreview != null) nextPreview.Show(next);
+        if (nextPreview != null) nextPreview.Show(next, variant);
     }
 
     private void Update()

@@ -28,6 +28,8 @@ public class MergeSystem : MonoBehaviour
     {
         GameObject go = Instantiate(next.prefab, pos, Quaternion.identity);
         go.GetComponent<SweetController>().OnLaunched();
+        var face = go.GetComponentInChildren<SweetFace>();
+        if (face != null) face.SetVariant(Random.Range(0, 1000)); // 色ちがいは合成のたびに選ぶ
 
         // 物理を有効にしたまま小→等倍へ成長させ、周囲をなだらかに押しのける
         // （キネマティックで等倍出現させると、めり込み解消で周囲が吹き飛ぶ）

@@ -18,10 +18,19 @@ public class SweetFace : MonoBehaviour
         new(0.5f, 0f),
     };
 
+    private static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
     private static readonly int BaseMapST = Shader.PropertyToID("_BaseMap_ST");
 
     [Tooltip("未設定なら Camera.main を向く（NEXT プレビューなど別カメラ用）")]
     public Camera targetCamera;
+
+    [Header("2D スプライト")]
+    [Tooltip("お菓子の絵全体が表情ごとに入ったアトラス（色ちがいは複数）。空なら従来の「顔だけ」クアッド")]
+    public Texture2D[] spriteVariants;
+    [Tooltip("当たり判定の中心から絵の上端までの高さ（直径比）。背の高いお菓子を NEXT 枠に収めるのに使う")]
+    public float spriteTop = SpriteFoot;
+    /// <summary>当たり判定の中心から絵の底までの距離（直径比）</summary>
+    public const float SpriteFoot = 0.47f;
 
     [Header("瞬き")]
     public float blinkIntervalMin = 2f;
@@ -30,6 +39,10 @@ public class SweetFace : MonoBehaviour
 
     public float squintDuration = 0.3f;
 
+    public bool IsSprite => spriteVariants != null && spriteVariants.Length > 0;
+    public int VariantCount => IsSprite ? spriteVariants.Length : 1;
+
+    private int variant;
     private Renderer rend;
     private MaterialPropertyBlock mpb;
     private Expression current = Expression.Normal;
@@ -49,6 +62,14 @@ public class SweetFace : MonoBehaviour
     {
         if (rend == null) rend = GetComponent<Renderer>();
         mpb ??= new MaterialPropertyBlock();
+    }
+
+    /// <summary>色ちがいを選ぶ（NEXT 表示と実際に出るスイーツを一致させるため、選ぶのは Spawner 側）</summary>
+    public void SetVariant(int index)
+    {
+        if (!IsSprite) return;
+        variant = Mathf.Abs(index) % spriteVariants.Length;
+        Apply(current);
     }
 
     public void SetSurprised(bool on) => baseExpression = on ? Expression.Surprised : Expression.Normal;
@@ -85,6 +106,12 @@ public class SweetFace : MonoBehaviour
     {
         Transform body = transform.parent;
         if (body == null) return;
+        if (IsSprite)
+        {
+            // 絵は常に画面と平行に置く（端に寄っても歪まない）
+            transform.SetPositionAndRotation(body.position, cam.transform.rotation);
+            return;
+        }
         float r = body.lossyScale.x * 0.5f;
         Vector3 dir = (cam.transform.position - body.position).normalized;
         transform.position = body.position + dir * (r * 1.02f);
@@ -100,6 +127,7 @@ public class SweetFace : MonoBehaviour
         Vector2 off = CellOffset[(int)e];
         rend.GetPropertyBlock(mpb);
         mpb.SetVector(BaseMapST, new Vector4(0.5f, 0.5f, off.x, off.y));
+        if (IsSprite) mpb.SetTexture(BaseMap, spriteVariants[variant]);
         rend.SetPropertyBlock(mpb);
     }
 
