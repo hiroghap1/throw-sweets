@@ -234,6 +234,8 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 - [x] T1 マカロン（ピンク / ミント）、T2 チョコシュー、背景、明るさ
 - [x] T3 カップケーキ（ピンク / チョコ）、T4 ロールケーキ（チョコ / ピンク）、T8 グランドいちごケーキ
 - [x] 自動テストプレイ（投げ・壁・合成・iPhone 比率の表示）
+- [x] 上部の表示を Dynamic Island / ノッチの下へ下げる
+- [x] iPhone へのインストール（`IosBuild.Export` で書き出し → 署名を Apple Development にして xcodebuild → `xcrun devicectl device install app`）
 - [ ] 実機での手触りの確認
 - [x] T5 ショートケーキ、T6 デコレーションケーキ、T7 ホールケーキ（モックの部品から組み立て: `python3 ArtSource/scripts/generate_cake_sprites.py`）
 - [x] スコアと連続合成の倍率の縁取り

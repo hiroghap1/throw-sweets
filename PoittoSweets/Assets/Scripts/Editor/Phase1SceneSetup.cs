@@ -808,6 +808,10 @@ public static class Phase1SceneSetup
         gm.gameOverText.gameObject.SetActive(false);
 
         BuildPauseMenu(hud, pauseImage, scoreFont, labelFont);
+        hud.AddComponent<SafeAreaTop>().targets = new[]
+        {
+            gm.scoreText.rectTransform, gm.comboText.rectTransform, pauseImage.rectTransform, card.rectTransform,
+        };
     }
 
     // TMP 既定フォントのマテリアルを複製し、縁取り付きにする
