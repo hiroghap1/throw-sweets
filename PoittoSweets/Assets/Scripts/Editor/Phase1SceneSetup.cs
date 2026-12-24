@@ -32,7 +32,7 @@ public static class Phase1SceneSetup
     };
 
     // ---- ルック用の定数（モック準拠）----
-    private static readonly Color HudBrown = new(0.42f, 0.27f, 0.20f);
+    private static readonly Color HudBrown = new(0.29f, 0.16f, 0.09f);
     private static readonly Color HudCream = new(0.99f, 0.95f, 0.88f);
     private static readonly Color HudPink = new(0.94f, 0.48f, 0.48f);
 
@@ -47,6 +47,9 @@ public static class Phase1SceneSetup
         { 2, (new[] { "T02_ChocoPuff" }, 1f / 0.92f, 0.47f, 1f) },
         { 3, (new[] { "T03_Cupcake_Pink", "T03_Cupcake_Choco" }, 1.6f, 0.67f, 0.85f) },
         { 4, (new[] { "T04_RollCake_Choco", "T04_RollCake_Pink" }, 1.35f, 0.64f, 0.95f) },
+        { 5, (new[] { "T05_Shortcake" }, 1.2f, 0.47f, 0.95f) },
+        { 6, (new[] { "T06_DecorationCake" }, 1.36f, 0.49f, 1f) },
+        { 7, (new[] { "T07_WholeCake" }, 1.12f, 0.47f, 1f) },
         { 8, (new[] { "T08_GrandCake" }, 1.08f, 0.47f, 1f) },
     };
     private static string SweetSpritePath(string name) => $"Assets/Textures/Sweets/{name}.png";
@@ -754,16 +757,23 @@ public static class Phase1SceneSetup
         scaler.matchWidthOrHeight = 0.5f;
         hud.AddComponent<GraphicRaycaster>();
 
-        Material scoreFont = CreateOutlineFontMaterial("Assets/UI/ScoreFont.mat", outlineWidth: 0.28f, dilate: 0.1f);
-        Material labelFont = CreateOutlineFontMaterial("Assets/UI/LabelFont.mat", outlineWidth: 0.22f, dilate: 0.05f);
+        Material scoreFont = CreateOutlineFontMaterial("Assets/UI/ScoreFont.mat", outlineWidth: 0.30f, dilate: 0.42f);
+        Material labelFont = CreateOutlineFontMaterial("Assets/UI/LabelFont.mat", outlineWidth: 0f, dilate: 0.15f);
 
         // スコア（クリーム文字 + 茶色縁取り）
         gm.scoreText = CreateText(hud.transform, "ScoreText", "0", 140,
-            anchor: new Vector2(0.5f, 1f), pos: new Vector2(0, -40), size: new Vector2(760, 170), HudCream, scoreFont);
+            anchor: new Vector2(0.5f, 1f), pos: new Vector2(0, -40), size: new Vector2(540, 170), HudCream, scoreFont);
         gm.scoreText.fontStyle = FontStyles.Bold;
+        gm.scoreText.enableAutoSizing = true; // 桁が増えたら縮め、両脇のボタンとカードに重ねない
+        gm.scoreText.fontSizeMin = 70;
+        gm.scoreText.fontSizeMax = 140;
+        gm.scoreText.textWrappingMode = TextWrappingModes.NoWrap;
+        gm.scoreText.characterSpacing = 4f; // 太らせた文字どうしの縁取りが重ならないように
 
-        gm.comboText = CreateText(hud.transform, "ComboText", "×1.5", 60,
-            anchor: new Vector2(0.5f, 1f), pos: new Vector2(0, -200), size: new Vector2(300, 80), HudPink, labelFont);
+        // 連続合成の倍率（中央だと奥のケーキの苺に重なるので、ポーズボタンの下に置く）
+        gm.comboText = CreateText(hud.transform, "ComboText", "×1.5", 84,
+            anchor: new Vector2(0f, 1f), pos: new Vector2(8, -188), size: new Vector2(190, 100), new Color(1f, 0.84f, 0.45f), scoreFont);
+        gm.comboText.fontStyle = FontStyles.Bold;
         gm.comboText.gameObject.SetActive(false);
 
         // ポーズボタン（左上のピンク丸）
@@ -804,6 +814,8 @@ public static class Phase1SceneSetup
         }
         mat.shader = font.material.shader;
         mat.SetTexture(ShaderUtilities.ID_MainTex, font.material.GetTexture(ShaderUtilities.ID_MainTex));
+        if (outlineWidth > 0f) mat.EnableKeyword(ShaderUtilities.Keyword_Outline); // これが無いと縁取りの設定は無視される
+        else mat.DisableKeyword(ShaderUtilities.Keyword_Outline);
         mat.SetFloat(ShaderUtilities.ID_OutlineWidth, outlineWidth);
         mat.SetColor(ShaderUtilities.ID_OutlineColor, HudBrown);
         mat.SetFloat(ShaderUtilities.ID_FaceDilate, dilate);

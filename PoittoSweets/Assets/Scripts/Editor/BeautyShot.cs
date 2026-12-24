@@ -41,6 +41,12 @@ public static class BeautyShot
         (1, 1.35f, -0.1f),
     };
 
+    // T5〜T7 の確認（-shotLayout cakes）
+    private static readonly (int tier, float x, float z)[] Cakes =
+    {
+        (7, 0.75f, 5.6f), (6, -1.15f, 3.2f), (5, 1.2f, 2.0f), (4, -1.0f, 0.4f), (3, 0.35f, 0.3f),
+    };
+
     // 最終ティアの確認（-shotLayout grand）
     private static readonly (int tier, float x, float z)[] Grand =
     {
@@ -74,7 +80,7 @@ public static class BeautyShot
         }
         if (string.IsNullOrEmpty(path))
             path = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Builds", "beauty.png");
-        RenderTo(path, layout == "lineup" ? Lineup : layout == "sprites" ? Sprites : layout == "grand" ? Grand : Layout);
+        RenderTo(path, layout == "lineup" ? Lineup : layout == "sprites" ? Sprites : layout == "grand" ? Grand : layout == "cakes" ? Cakes : Layout);
     }
 
     private static void RenderTo(string path, (int tier, float x, float z)[] layout = null)
@@ -116,6 +122,12 @@ public static class BeautyShot
             // NEXT プレビュー（モックと同じくチョコシュー。grand では背の高いカップケーキの収まりを見る）
             var preview = UnityEngine.Object.FindFirstObjectByType<NextPreview>();
             if (preview != null) { if (layout == Grand) preview.Show(tiers[2], 1); else preview.Show(tiers[1]); }
+            var gm = UnityEngine.Object.FindFirstObjectByType<GameManager>();
+            if (gm != null)
+            {
+                gm.scoreText.text = layout == Grand ? "1,234,560" : "1,280"; // モックと同じ数字。grand では桁あふれを見る
+                gm.comboText.gameObject.SetActive(layout == Cakes);
+            }
             SweetFace.RefreshAll(cam);
             SweetShadow.RefreshAll();
             if (preview != null) preview.previewCamera.Render();
