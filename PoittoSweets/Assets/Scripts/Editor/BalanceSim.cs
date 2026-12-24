@@ -1,0 +1,178 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+/// <summary>
+/// 遊びのバランスを測る。ボットに何ゲームも遊ばせ、投げた数・得点・到達ティア・カウンターの埋まり方と、
+/// 「ラインを越えたお菓子があるのに続いた時間」を記録する。
+///   Unity -batchmode -executeMethod BalanceSim.Run -sim "名前:奥への傾き(度):摩擦:大きさの倍率:奥の壁のz;..." -simGames 4 （-quit は付けない）
+/// 傾き・摩擦を負の値にする（大きさと壁は省く）と、いまのゲームの設定のまま測る。
+/// </summary>
+public static class BalanceSim
+{
+    private static string Arg(string name)
+    {
+        string[] a = Environment.GetCommandLineArgs();
+        int i = Array.IndexOf(a, name);
+        return i >= 0 && i + 1 < a.Length ? a[i + 1] : null;
+    }
+
+    public static void Run()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Game.unity");
+        EditorApplication.EnterPlaymode();
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Boot()
+    {
+        if (!Application.isBatchMode || Arg("-sim") == null) return;
+        UnityEngine.Object.DontDestroyOnLoad(new GameObject("__BalanceSim").AddComponent<Runner>());
+    }
+
+    private class Runner : MonoBehaviour
+    {
+        private const int MaxThrows = 400;
+        private (SweetData, float)[] tiersBase;
+
+        private IEnumerator Start()
+        {
+            Time.captureDeltaTime = 1f / 60f;
+            int games = int.Parse(Arg("-simGames") ?? "4");
+            foreach (string v in Arg("-sim").Split(';'))
+            {
+                string[] p = v.Split(':');
+                float tilt = float.Parse(p[1], CultureInfo.InvariantCulture), friction = float.Parse(p[2], CultureInfo.InvariantCulture);
+                float size = p.Length > 3 ? float.Parse(p[3], CultureInfo.InvariantCulture) : 1f, wall = p.Length > 4 ? float.Parse(p[4], CultureInfo.InvariantCulture) : 8.15f;
+                if (tiersBase == null) tiersBase = MergeSystem.Instance.tiers.Select(t => (t, t.radius)).ToArray();
+                Resize(size);
+                foreach (bool smart in new[] { false, true })
+                {
+                    var rows = new List<float[]>();
+                    for (int g = 0; g < games; g++)
+                    {
+                        UnityEngine.Random.InitState(100 + g);
+                        SceneManager.LoadScene(0);
+                        yield return null;
+                        yield return null;
+                        Physics.gravity = tilt >= 0f ? Quaternion.Euler(-tilt, 0f, 0f) * Vector3.down * 9.81f : Vector3.down * 9.81f;
+                        GameObject.Find("WallBack").transform.position = new Vector3(0f, 1.5f, wall);
+                        yield return Game(smart, friction, rows);
+                    }
+                    float Avg(int i) => rows.Average(r => r[i]);
+                    Debug.Log($"[Sim] {p[0]} {(smart ? "狙う" : "適当")}: 投げ={Avg(0):0} ({string.Join(",", rows.Select(r => r[0]))}) 得点={Avg(1):0} 最大ティア={string.Join(",", rows.Select(r => r[2]))} " +
+                              $"終了時の個数={Avg(3):0} 埋まり[手前/中/奥]={Avg(4):0}/{Avg(5):0}/{Avg(6):0}% 越えたのに続いた回数={Avg(7):0.0} 最長={rows.Max(r => r[8]):0.0}秒 終了までの越え時間={Avg(9):0.0}秒");
+                }
+            }
+            Resize(1f); // Prefab への変更は終了時に保存されてしまうため、必ず元へ戻す
+            EditorApplication.Exit(0);
+        }
+
+        private void Resize(float size)
+        {
+            foreach (var (t, radius) in tiersBase)
+            {
+                t.radius = radius * size;
+                t.prefab.transform.localScale = Vector3.one * (t.radius * 2f);
+            }
+        }
+
+        private IEnumerator Game(bool smart, float friction, List<float[]> rows)
+        {
+            var gm = GameManager.Instance;
+            var input = FindFirstObjectByType<InputHandler>();
+            var since = new Dictionary<SweetController, float>();
+            int thrown = 0, missed = 0;
+            float longest = 0f, wait = 0f, final = 0f;
+            var material = new PhysicsMaterial { bounciness = 0.3f, dynamicFriction = friction, staticFriction = friction, bounceCombine = PhysicsMaterialCombine.Average };
+            while (!gm.IsGameOver && thrown < MaxThrows)
+            {
+                yield return null;
+                if (friction >= 0f) foreach (var s in SweetController.All) s.GetComponent<Collider>().sharedMaterial = material;
+
+                // 見た目でラインの手前にかかっているお菓子（投げた直後の 1 秒は除く）
+                foreach (var s in SweetController.All)
+                {
+                    bool over = s.Launched && s.TimeSinceLaunch > 1f && s.transform.position.z - s.data.radius < gm.lineZ;
+                    if (over) { if (!since.ContainsKey(s)) since[s] = Time.time; }
+                    else if (since.TryGetValue(s, out float t0)) { Close(t0); since.Remove(s); }
+                }
+                foreach (var gone in since.Keys.Where(k => k == null).ToArray()) { Close(since[gone]); since.Remove(gone); }
+
+                if (input.spawner.Current == null) { wait = 0f; continue; }
+                wait += Time.deltaTime;
+                if (wait < 0.6f) continue;
+                if (smart) Aim(input); else input.SetAim(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.value);
+                input.PlaceLauncher();
+                input.spawner.Throw(input.ThrowVelocity(input.spawner.Current.data.radius));
+                thrown++;
+            }
+            if (since.Count > 0) final = Time.time - since.Values.Min();
+            var all = SweetController.All.Where(s => s.Launched).ToArray();
+            rows.Add(new[] { thrown, float.Parse(gm.scoreText.text, NumberStyles.Any, CultureInfo.InvariantCulture), all.Length == 0 ? 0 : all.Max(s => s.data.tier), all.Length,
+                Fill(all, -1.8f, 1.4f), Fill(all, 1.4f, 4.7f), Fill(all, 4.7f, 8f), missed, longest, final });
+
+            void Close(float t0)
+            {
+                float d = Time.time - t0;
+                if (d > 1.5f) missed++;
+                longest = Mathf.Max(longest, d);
+            }
+        }
+
+        // カウンターを真上から見て、お菓子に覆われている割合
+        private static float Fill(SweetController[] all, float z0, float z1)
+        {
+            int hit = 0, n = 0;
+            for (float z = z0; z < z1; z += 0.1f)
+                for (float x = -2.4f; x < 2.4f; x += 0.1f)
+                {
+                    if (Mathf.Abs(x) > Mathf.Lerp(1.36f, 2.45f, Mathf.InverseLerp(-2.7f, 2.3f, z))) continue;
+                    n++;
+                    foreach (var s in all)
+                    {
+                        Vector3 p = s.transform.position;
+                        if ((p.x - x) * (p.x - x) + (p.z - z) * (p.z - z) < s.data.radius * s.data.radius) { hit++; break; }
+                    }
+                }
+            return 100f * hit / n;
+        }
+
+        // 投げ方を総当たりし、最初に触れるのが同じお菓子になるものを選ぶ。無ければ、できるだけ奥で止まるもの
+        private static void Aim(InputHandler input)
+        {
+            var held = input.spawner.Current;
+            float r = held.data.radius, best = float.MinValue, bestAim = 0f, bestLift = 0f;
+            var others = SweetController.All.Where(s => s != held && s.Launched).ToArray();
+            for (int a = -10; a <= 10; a++)
+                foreach (float lift in new[] { 0f, 0.25f, 0.4f, 0.55f, 0.7f, 0.85f, 1f })
+                {
+                    input.SetAim(a / 10f, lift);
+                    input.PlaceLauncher();
+                    Vector3 p = input.transform.position + Vector3.up * r, v = input.ThrowVelocity(r);
+                    bool air = v.y > 0f;
+                    float score = 0f;
+                    for (int i = 0; i < 200; i++)
+                    {
+                        if (air) v += Physics.gravity * 0.03f;
+                        else { float sp = v.magnitude - (InputHandler.SlideDeceleration - Physics.gravity.z) * 0.03f; if (sp <= 0f) break; v = v.normalized * sp; }
+                        p += v * 0.03f;
+                        if (air && v.y < 0f && p.y < InputHandler.SurfaceY(p.z) + r) { air = false; v.y = 0f; v *= 0.7f; }
+                        var hit = others.FirstOrDefault(o => (o.transform.position - p).sqrMagnitude < Mathf.Pow(o.data.radius + r, 2f));
+                        if (hit == null) continue;
+                        if (hit.data.tier == held.data.tier) score = 100f;
+                        break;
+                    }
+                    score += p.z + UnityEngine.Random.value * 0.5f;
+                    if (score > best) { best = score; bestAim = a / 10f; bestLift = lift; }
+                }
+            input.SetAim(bestAim, bestLift);
+        }
+    }
+}

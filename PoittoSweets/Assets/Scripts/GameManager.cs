@@ -10,10 +10,12 @@ public class GameManager : MonoBehaviour
     [Header("ゲームオーバー判定")]
     [Tooltip("発射ラインの Z 座標。これより手前に着地スイーツが滞留したらアウト")]
     public float lineZ = -1.8f;
-    [Tooltip("投げた直後は判定から除外する秒数")]
-    public float graceAfterLaunch = 3f;
-    [Tooltip("ライン越え滞留がこの秒数続いたらゲームオーバー")]
-    public float overDuration = 2.5f;
+    [Tooltip("投げた直後は判定から除外する秒数（ラインを通り過ぎるまで）")]
+    public float graceAfterLaunch = 1f;
+    [Tooltip("ライン越えの合計がこの秒数になったらゲームオーバー")]
+    public float overDuration = 1.5f;
+    [Tooltip("危ないときに光って太くなる発射ライン")]
+    public Renderer launchLine;
 
     [Header("コンボ")]
     [Tooltip("この秒数以内の連続合成でコンボ継続")]
@@ -31,6 +33,10 @@ public class GameManager : MonoBehaviour
 
     private int score;
     private float overTimer;
+    private float shownDanger = -1f;
+    private Vector3 lineScale;
+    private MaterialPropertyBlock lineBlock;
+    private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
     private int comboCount;
     private float lastMergeTime = -999f;
 
@@ -90,12 +96,27 @@ public class GameManager : MonoBehaviour
             }
         }
 
-        overTimer = anyOverLine ? overTimer + Time.deltaTime : 0f;
+        // ぶつかって一瞬だけ押し戻されても帳消しにせず、ゆっくり減らす。越えたまま遊び続けられないようにするため
+        overTimer = Mathf.Max(0f, overTimer + (anyOverLine ? Time.deltaTime : -0.5f * Time.deltaTime));
+        ShowDanger(anyOverLine ? Mathf.Clamp01(overTimer / overDuration) : 0f);
         if (overTimer >= overDuration)
         {
             IsGameOver = true;
             gameOverText.gameObject.SetActive(true);
             SoundPlayer.GameOver();
         }
+    }
+
+    // 越えている間はラインを点滅させ、もうすぐ終わることを知らせる
+    private void ShowDanger(float level)
+    {
+        if (launchLine == null || Mathf.Approximately(level, shownDanger)) return;
+        if (shownDanger < 0f) lineScale = launchLine.transform.localScale;
+        shownDanger = level;
+        float pulse = level <= 0f ? 0f : 0.5f + 0.5f * Mathf.Sin(Time.time * 22f);
+        launchLine.transform.localScale = new Vector3(lineScale.x, lineScale.y * (1f + (level > 0f ? 0.8f : 0f) + pulse * 0.8f), lineScale.z);
+        lineBlock ??= new MaterialPropertyBlock();
+        lineBlock.SetColor(BaseColor, Color.Lerp(Color.white, new Color(1.6f, 0.3f, 0.35f), pulse));
+        launchLine.SetPropertyBlock(lineBlock);
     }
 }

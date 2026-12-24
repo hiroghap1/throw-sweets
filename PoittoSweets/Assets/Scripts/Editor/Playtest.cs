@@ -100,7 +100,16 @@ public static class Playtest
             var stuck = Instantiate(MergeSystem.Instance.tiers[0].prefab, over, Quaternion.identity);
             stuck.GetComponent<Rigidbody>().isKinematic = true;
             stuck.GetComponent<SweetController>().OnLaunched();
-            for (int i = 0; i < 420; i++) yield return null;
+            float since = Time.time, took = -1f;
+            for (int i = 0; i < 300; i++)
+            {
+                // 途中で一瞬だけラインの奥へ押し戻されても、帳消しにならないこと
+                stuck.transform.position = i is >= 100 and < 110 ? over + Vector3.forward * 3f : over;
+                if (i == 120) yield return Shot(Path.Combine(dir, "danger.png"), 1080, 1920);
+                yield return null;
+                if (took < 0f && GameManager.Instance.IsGameOver) took = Time.time - since;
+            }
+            Debug.Log($"[Playtest] ラインを越えて置いてから終わるまで={took:0.0}秒");
             yield return Shot(Path.Combine(dir, "gameover.png"), 1080, 1920);
             Debug.Log($"[Playtest] ゲームオーバー={GameManager.Instance.IsGameOver} 音={SoundPlayer.GameOverCount}");
             EditorApplication.Exit(0);

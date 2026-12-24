@@ -758,6 +758,7 @@ public static class Phase1SceneSetup
         var gm = gmGo.AddComponent<GameManager>();
         gmGo.AddComponent<MergeSystem>().tiers = tiers;
         gm.nextPreview = preview;
+        gm.launchLine = GameObject.Find("LaunchLine").GetComponent<Renderer>();
 
         var hud = new GameObject("HUD");
         var canvas = hud.AddComponent<Canvas>();

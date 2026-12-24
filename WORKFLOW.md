@@ -244,6 +244,8 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 - [x] 効果音（投げ / 着地 / 合成 / ゲームオーバー。`python3 ArtSource/scripts/generate_sounds.py`）
 - [x] 11 段階化: 色ちがいを別の段階にする（T1 ミントマカロン → T2 ピンクマカロン → T3 シュー → T4 ピンクカップ → T5 チョコカップ → T6 ピンクロール → T7 チョコロール → T8 ショート → T9 デコ → T10 ホール → T11 グランド）。最初から出るのは T1〜T5。旧 3D 資産（ArtSource/Sweets、Assets/Models）の番号は旧 8 段階のまま
 - [x] ピンクのカップケーキを高解像度で描き起こす（`python3 ArtSource/scripts/generate_cupcake_sprite.py`）
+- [x] ゲームオーバー判定: 投げて 1 秒後から数え、越えた時間の合計 1.5 秒で終了（一瞬の押し戻しで帳消しにしない）。越えている間はラインが点滅
+- [x] バランス計測: `BalanceSim.Run -sim "名前:傾き:摩擦:大きさ:奥の壁" -simGames 4` でボットに遊ばせて比べる
 - [x] 実機の耐久テスト: `IosBuild.Export` に `-autoplay` を付けて書き出すと、自動で投げ続けてメモリなどを記録する版になる（`AutoPlay.cs`）
 - [x] 投げ方: 上下で「すべる〜高く飛ぶ」、左右は端に寄せるほど外向き
 - [ ] BGM
