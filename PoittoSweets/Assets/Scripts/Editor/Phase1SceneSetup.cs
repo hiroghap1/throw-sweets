@@ -670,10 +670,10 @@ public static class Phase1SceneSetup
         var spawner = go.AddComponent<SweetSpawner>();
         spawner.tiers = tiers;
 
-        // 弾道ガイド: ピンクににじむ白い丸の点線と、着地リング。お菓子の下、影の上に描く
+        // 弾道ガイド: ピンクににじむ白い丸の点線と、着地リング。積み上がったお菓子に隠れないよう、いちばん手前に描く
         Material dotMat = GetOrCreateMaterial("Assets/Materials/GuideLine.mat", "Universal Render Pipeline/Unlit", Color.white);
         dotMat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Environment/GuideGlow.png");
-        MakeTransparentUnlit(dotMat, -40);
+        MakeTransparentUnlit(dotMat, 11);
         var dotsGo = new GameObject("GuideDots");
         dotsGo.transform.SetParent(go.transform, false);
         var dots = dotsGo.AddComponent<GuideDots>();
@@ -684,7 +684,7 @@ public static class Phase1SceneSetup
 
         Material ringMat = GetOrCreateMaterial("Assets/Materials/GuideRing.mat", "Universal Render Pipeline/Unlit", Color.white);
         ringMat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Environment/GuideRing.png");
-        MakeTransparentUnlit(ringMat, -40);
+        MakeTransparentUnlit(ringMat, 10);
         var ringGo = new GameObject("LandingRing");
         ringGo.transform.SetParent(go.transform, false);
         var ring = ringGo.AddComponent<LineRenderer>();

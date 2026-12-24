@@ -73,6 +73,15 @@ public static class Playtest
                 merges = Mathf.Max(merges, SweetController.All.Count == 0 ? 0 : SweetController.All.Max(s => s.data.tier));
             }
             yield return Shot(Path.Combine(dir, "play_end.png"), 1080, 1920);
+            // お菓子がたまった状態で、点線がお菓子の手前に見えるか
+            while (spawner.Current == null) yield return null;
+            foreach (var (aim, lift, name) in new[] { (0f, 1f, "lob"), (0.5f, 0.6f, "mid"), (-0.4f, 0f, "slide") })
+            {
+                input.SetAim(aim, lift);
+                yield return null;
+                yield return null;
+                yield return Shot(Path.Combine(dir, $"guide_{name}.png"), 1080, 1920);
+            }
             yield return Shot(Path.Combine(dir, "play_end_iphone.png"), 1179, 2556);
             string summary = $"[Playtest] 投げた数={thrown} 残り={SweetController.All.Count} 最大ティア={merges} スコア={GameManager.Instance.scoreText.text} 画面外={offscreen} 落下={fell} 最奥z={maxZ:0.00} ゲームオーバー={GameManager.Instance.IsGameOver}";
             Debug.Log(summary);

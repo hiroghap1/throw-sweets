@@ -22,7 +22,15 @@ public static class IosBuild
         string[] args = Environment.GetCommandLineArgs();
         int i = Array.IndexOf(args, "-iosOut");
         string path = i >= 0 ? args[i + 1] : "Builds/iOS";
-        BuildReport report = BuildPipeline.BuildPlayer(new[] { "Assets/Scenes/Game.unity" }, path, BuildTarget.iOS, BuildOptions.None);
+        bool autoplay = Array.IndexOf(args, "-autoplay") >= 0; // 耐久テスト用（AutoPlay.cs）
+        BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        {
+            scenes = new[] { "Assets/Scenes/Game.unity" },
+            locationPathName = path,
+            target = BuildTarget.iOS,
+            targetGroup = BuildTargetGroup.iOS,
+            extraScriptingDefines = autoplay ? new[] { "POITTO_AUTOPLAY" } : null,
+        });
         Debug.Log($"[IosBuild] {report.summary.result} エラー={report.summary.totalErrors} → {path}");
         if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
     }

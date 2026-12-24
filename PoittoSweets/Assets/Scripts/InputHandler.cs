@@ -39,6 +39,8 @@ public class InputHandler : MonoBehaviour
     public float Lift { get; private set; } = 0.5f;
 
     private bool dragging;
+    private SweetController guided; // ガイドを出しているお菓子と、その絵の高さ
+    private float guidedTop;
     private readonly List<Vector3> path = new();
 
     public void SetAim(float aim, float lift)
@@ -66,7 +68,13 @@ public class InputHandler : MonoBehaviour
         {
             PlaceLauncher();
             float r = spawner.Current.data.radius;
-            ShowGuide(transform.position + Vector3.up * r, r, Camera.main);
+            if (guided != spawner.Current)
+            {
+                guided = spawner.Current;
+                var art = guided.GetComponentInChildren<SweetFace>();
+                guidedTop = art != null && art.IsSprite ? art.spriteTop : SweetFace.SpriteFoot;
+            }
+            ShowGuide(transform.position + Vector3.up * r, r, Camera.main, guidedTop);
         }
     }
 
@@ -141,10 +149,11 @@ public class InputHandler : MonoBehaviour
     }
 
     /// <summary>
-    /// 通り道に点線、落ちる（止まる）場所にリングを出す。sweet = 保持中のお菓子の中心、r = 半径。
+    /// 通り道に点線、落ちる（止まる）場所にリングを出す。sweet = 保持中のお菓子の中心、r = 半径、top = 絵の上端（直径比）。
+    /// 点線はお菓子の手前に描くので、手持ちの顔にかからないよう、絵の上端を過ぎたところから始める。
     /// ほかのお菓子にぶつかることは考えない。ルック確認ショットからも呼ぶ。
     /// </summary>
-    public void ShowGuide(Vector3 sweet, float r, Camera cam)
+    public void ShowGuide(Vector3 sweet, float r, Camera cam, float top = SweetFace.SpriteFoot)
     {
         const float dt = 0.02f;
         const float hover = 0.04f;
@@ -171,7 +180,10 @@ public class InputHandler : MonoBehaviour
 
         var end = new Vector3(p.x, SurfaceY(p.z) + hover, p.z);
         float ring = r * 1.3f;
-        guideDots.Show(path, r, slide ? ring + 0.12f : 0.1f, cam);
+        float topY = cam.WorldToViewportPoint(sweet + cam.transform.up * (top * 2f * r)).y;
+        float start = 0f;
+        for (int i = 1; i < path.Count && cam.WorldToViewportPoint(path[i]).y < topY; i++) start += Vector3.Distance(path[i - 1], path[i]);
+        guideDots.Show(path, start + 0.1f, slide ? ring + 0.12f : 0.1f, cam);
 
         int seg = landingRing.positionCount;
         for (int i = 0; i < seg; i++)
