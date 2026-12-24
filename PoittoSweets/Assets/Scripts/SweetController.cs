@@ -15,7 +15,31 @@ public class SweetController : MonoBehaviour
     private float launchTime;
     private SweetFace face;
 
-    private void Awake() => face = GetComponentInChildren<SweetFace>();
+    private Rigidbody rb;
+    private bool touched; // ほかのお菓子に触れたことがある
+
+    // 球どうしは大きさが違うと斜め上へ弾き合う。絵は平面なので、それが「思いもよらない方向」に見える。
+    // 触れたあとの動きを、奥へ寄りながら軽く押し合う範囲に収める
+    private const float MaxRise = 0.6f, MaxSide = 2f, MaxBack = 0.8f, SideDamping = 2.5f;
+
+    private void Awake()
+    {
+        face = GetComponentInChildren<SweetFace>();
+        rb = GetComponent<Rigidbody>();
+        rb.maxDepenetrationVelocity = 1f; // Prefab には保存されない値なので、ここで毎回入れる
+    }
+
+    private void FixedUpdate() => Calm();
+
+    private void Calm()
+    {
+        if (!touched || rb.isKinematic) return;
+        Vector3 v = rb.linearVelocity;
+        v.x = Mathf.Clamp(v.x * Mathf.Exp(-SideDamping * Time.fixedDeltaTime), -MaxSide, MaxSide);
+        v.y = Mathf.Min(v.y, MaxRise);
+        v.z = Mathf.Max(v.z, -MaxBack);
+        rb.linearVelocity = v;
+    }
 
     private void OnEnable() => All.Add(this);
     private void OnDisable() => All.Remove(this);
@@ -53,6 +77,11 @@ public class SweetController : MonoBehaviour
         if (Launched && !isMerging && TimeSinceLaunch > 0.15f) SoundPlayer.Land(data.radius, collision.relativeVelocity.magnitude);
 
         if (!collision.gameObject.TryGetComponent(out SweetController other)) return;
+        if (Launched && other.Launched)
+        {
+            touched = true;
+            Calm();
+        }
         if (other.data.tier != data.tier) return;
         if (!Launched || !other.Launched) return;
         if (isMerging || other.isMerging) return;

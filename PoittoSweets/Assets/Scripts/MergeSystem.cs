@@ -18,32 +18,41 @@ public class MergeSystem : MonoBehaviour
         a.isMerging = b.isMerging = true;
         SweetData next = tiers[a.data.tier]; // tier は 1 始まりのため [tier] が次ティア
         Vector3 mid = (a.transform.position + b.transform.position) * 0.5f;
+        Vector3 velocity = (a.GetComponent<Rigidbody>().linearVelocity + b.GetComponent<Rigidbody>().linearVelocity) * 0.5f;
+        velocity.y = Mathf.Min(velocity.y, 0f);
+        float startScale = a.data.radius / next.radius;
         Destroy(a.gameObject);
         Destroy(b.gameObject);
         GameManager.Instance.AddMergeScore(next.scoreOnMerge);
         if (MergeEffect.Instance != null) MergeEffect.Instance.Play(mid, next.radius, next.tier, Camera.main);
         SoundPlayer.Merge(next.tier);
-        StartCoroutine(SpawnMerged(next, mid));
+        StartCoroutine(SpawnMerged(next, mid, velocity, startScale));
     }
 
-    private IEnumerator SpawnMerged(SweetData next, Vector3 pos)
+    private IEnumerator SpawnMerged(SweetData next, Vector3 pos, Vector3 velocity, float startScale)
     {
         GameObject go = Instantiate(next.prefab, pos, Quaternion.identity);
         go.GetComponent<SweetController>().OnLaunched();
         var face = go.GetComponentInChildren<SweetFace>();
         if (face != null) face.SetVariant(Random.Range(0, 1000)); // 色ちがいは合成のたびに選ぶ
 
-        // 物理を有効にしたまま小→等倍へ成長させ、周囲をなだらかに押しのける
-        // （キネマティックで等倍出現させると、めり込み解消で周囲が吹き飛ぶ）
+        // もとのお菓子の大きさから等倍へ成長させ、周囲をなだらかに押しのける。
+        // 床へめり込んだ反動で跳ねないよう、大きくなった分だけ中心を持ち上げる
+        var rb = go.GetComponent<Rigidbody>();
+        rb.linearVelocity = velocity;
         Vector3 fullScale = go.transform.localScale;
         const float duration = 0.25f;
-        float t = 0f;
-        while (t < duration && go != null)
+        var step = new WaitForFixedUpdate();
+        float scale = startScale;
+        go.transform.localScale = fullScale * scale;
+        for (float t = Time.fixedDeltaTime; scale < 1f; t += Time.fixedDeltaTime)
         {
-            t += Time.deltaTime;
-            go.transform.localScale = fullScale * Mathf.Lerp(0.3f, 1f, Mathf.SmoothStep(0f, 1f, t / duration));
-            yield return null;
+            yield return step;
+            if (go == null) yield break;
+            float grown = Mathf.Lerp(startScale, 1f, Mathf.SmoothStep(0f, 1f, t / duration));
+            rb.position += Vector3.up * ((grown - scale) * next.radius);
+            scale = grown;
+            go.transform.localScale = fullScale * scale;
         }
-        if (go != null) go.transform.localScale = fullScale;
     }
 }

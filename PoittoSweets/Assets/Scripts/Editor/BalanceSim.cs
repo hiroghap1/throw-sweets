@@ -41,6 +41,42 @@ public static class BalanceSim
         private const int MaxThrows = 400;
         private (SweetData, float)[] tiersBase;
 
+        // ぶつかったあとの思いがけない動き。実際に動いた距離から測る（同じお菓子は 0.5 秒に 1 回まで数える）
+        private readonly Dictionary<SweetController, (Vector3 pos, bool touched, float last)> track = new();
+        private readonly int[] odd = new int[3]; // 跳ね上がり / 手前へ / 横
+        private readonly float[] peak = new float[3];
+        private int oddThrows;
+
+        private int tick;
+
+        private void FixedUpdate()
+        {
+            if (++tick % 5 != 0) return; // 0.1 秒ごと。目に見えない 1 コマだけの揺れは数えない
+            var all = SweetController.All;
+            foreach (var s in all)
+            {
+                if (!s.Launched) continue;
+                Vector3 p = s.transform.position;
+                if (!track.TryGetValue(s, out var t)) { track[s] = (p, false, -9f); continue; }
+                Vector3 v = (p - t.pos) / (5f * Time.fixedDeltaTime);
+                if (t.touched)
+                {
+                    float[] a = { v.y, -v.z, Mathf.Abs(v.x) }, limit = { 1.5f, 1.5f, 3f };
+                    bool hit = false;
+                    for (int i = 0; i < 3; i++)
+                    {
+                        peak[i] = Mathf.Max(peak[i], a[i]);
+                        if (a[i] > limit[i] && Time.time - t.last > 0.5f) { odd[i]++; hit = true; }
+                    }
+                    if (hit) t.last = Time.time;
+                }
+                foreach (var o in all)
+                    if (o != s && o.Launched && (o.transform.position - p).magnitude < o.data.radius + s.data.radius + 0.03f) t.touched = true;
+                track[s] = (p, t.touched, t.last);
+            }
+            foreach (var gone in track.Keys.Where(k => k == null).ToArray()) track.Remove(gone);
+        }
+
         private IEnumerator Start()
         {
             Time.captureDeltaTime = 1f / 60f;
@@ -55,6 +91,7 @@ public static class BalanceSim
                 foreach (bool smart in new[] { false, true })
                 {
                     var rows = new List<float[]>();
+                    Array.Clear(odd, 0, 3); Array.Clear(peak, 0, 3); oddThrows = 0;
                     for (int g = 0; g < games; g++)
                     {
                         UnityEngine.Random.InitState(100 + g);
@@ -68,6 +105,7 @@ public static class BalanceSim
                     float Avg(int i) => rows.Average(r => r[i]);
                     Debug.Log($"[Sim] {p[0]} {(smart ? "狙う" : "適当")}: 投げ={Avg(0):0} ({string.Join(",", rows.Select(r => r[0]))}) 得点={Avg(1):0} 最大ティア={string.Join(",", rows.Select(r => r[2]))} " +
                               $"終了時の個数={Avg(3):0} 埋まり[手前/中/奥]={Avg(4):0}/{Avg(5):0}/{Avg(6):0}% 越えたのに続いた回数={Avg(7):0.0} 最長={rows.Max(r => r[8]):0.0}秒 終了までの越え時間={Avg(9):0.0}秒");
+                    Debug.Log($"[Sim] {p[0]} 思いがけない動き（100 投あたり / 最大の速さ m/s）: 跳ね上がり={100f * odd[0] / oddThrows:0.0}/{peak[0]:0.0} 手前へ={100f * odd[1] / oddThrows:0.0}/{peak[1]:0.0} 横={100f * odd[2] / oddThrows:0.0}/{peak[2]:0.0}");
                 }
             }
             Resize(1f); // Prefab への変更は終了時に保存されてしまうため、必ず元へ戻す
@@ -112,6 +150,7 @@ public static class BalanceSim
                 input.PlaceLauncher();
                 input.spawner.Throw(input.ThrowVelocity(input.spawner.Current.data.radius));
                 thrown++;
+                oddThrows++;
             }
             if (since.Count > 0) final = Time.time - since.Values.Min();
             var all = SweetController.All.Where(s => s.Launched).ToArray();

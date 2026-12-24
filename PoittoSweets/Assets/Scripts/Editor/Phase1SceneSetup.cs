@@ -328,7 +328,6 @@ public static class Phase1SceneSetup
             rb.mass = data.mass;
             rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
             rb.freezeRotation = true; // モデルは転がさない。移動は大理石上の「すべり」で表現
-            rb.maxDepenetrationVelocity = 2f; // 合成時のめり込み解消で周囲が吹き飛ばないよう制限
 
             temp.AddComponent<SweetController>().data = data;
 
