@@ -44,20 +44,18 @@ public static class Playtest
             var spawner = input.spawner;
             yield return CheckPause(dir);
             yield return CheckEffect(dir);
+            yield return CheckThrows(dir, input, spawner);
             int merges = 0, offscreen = 0, fell = 0, thrown = 0;
             float maxZ = -99f;
             for (int i = 0; i < 24 && !GameManager.Instance.IsGameOver; i++)
             {
                 while (spawner.Current == null && !GameManager.Instance.IsGameOver) yield return null;
                 if (GameManager.Instance.IsGameOver) break;
-                Vector3 p = input.transform.position;
-                p.x = UnityEngine.Random.Range(-1.3f, 1.3f); // 範囲外の値は InputHandler が壁の内側に戻す
-                input.transform.position = p;
+                input.SetAim(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.value);
                 yield return null;
                 yield return null;
                 if (i is 0 or 6 or 14) yield return Shot(Path.Combine(dir, $"play_{i:00}.png"), 1080, 1920);
-                float rad = UnityEngine.Random.Range(25f, 65f) * Mathf.Deg2Rad;
-                spawner.Throw(new Vector3(0f, Mathf.Sin(rad), Mathf.Cos(rad)) * input.throwSpeed);
+                spawner.Throw(input.ThrowVelocity(spawner.Current.data.radius));
                 thrown++;
                 for (int f = 0; f < 150; f++)
                 {
@@ -140,11 +138,44 @@ public static class Playtest
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         }
 
+        // 何も無いカウンターに投げ、最高点と、落ちた場所・止まった場所を測る
+        private static IEnumerator CheckThrows(string dir, InputHandler input, SweetSpawner spawner)
+        {
+            // 画面の端から触っても、限界まで動かせるか（右端 85% から右へ、下端 20% から下へ）
+            float a = 0f, l = 0.5f;
+            for (int px = 918; px < 1010; px++) a = InputHandler.Drag(a, -1f, 1f, px, px + 1, 1080, input.moveGain);
+            for (int px = 384; px > 120; px--) l = InputHandler.Drag(l, 0f, 1f, px, px - 1, 1920, input.liftGain);
+            Debug.Log($"[Playtest] 端からのドラッグ: 右={a:0.00}（1 で右端） 下={l:0.00}（0 ですべる）");
+
+            foreach (var (aim, lift, name) in new[] { (0f, 0f, "slide"), (0f, 0.3f, "low"), (0f, 0.6f, "mid"), (0f, 1f, "lob"), (1f, 0f, "right_slide"), (-1f, 0.6f, "left_mid"), (1f, 1f, "right_lob") })
+            {
+                while (spawner.Current == null) yield return null;
+                input.SetAim(aim, lift);
+                yield return null;
+                yield return null;
+                yield return Shot(Path.Combine(dir, $"aim_{name}.png"), 1080, 1920);
+                var s = spawner.Current;
+                float r = s.data.radius, top = 0f, landZ = -9f;
+                spawner.Throw(input.ThrowVelocity(r));
+                for (int f = 0; f < 260; f++)
+                {
+                    yield return null;
+                    float height = s.transform.position.y - r - InputHandler.SurfaceY(s.transform.position.z);
+                    top = Mathf.Max(top, height);
+                    if (f > 10 && landZ < -8f && height < 0.05f) landZ = s.transform.position.z;
+                }
+                Vector3 e = s.transform.position;
+                Debug.Log($"[Playtest] 投げ方 {name}: 最高点={top:0.00} 着地z={landZ:0.00} 停止=({e.x:0.00}, {e.z:0.00}) 半径={r}");
+                foreach (var x in SweetController.All.Where(x => x.Launched).ToArray()) Destroy(x.gameObject);
+                yield return null;
+            }
+        }
+
         // 同じお菓子を 2 つ重ねて合成させ、キラキラを写す
         private static IEnumerator CheckEffect(string dir)
         {
             var tiers = MergeSystem.Instance.tiers;
-            foreach (int tier in new[] { 1, 3, 7 })
+            foreach (int tier in new[] { 1, 2, 4, 8 })
             {
                 SweetData d = tiers[tier - 1];
                 for (int s = -1; s <= 1; s += 2)

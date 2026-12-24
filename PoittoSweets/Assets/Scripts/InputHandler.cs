@@ -1,26 +1,51 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+/// <summary>
+/// 指の動きを「投げ方」に変える。
+///   左右: お菓子の位置と投げる向き。カウンターは奥ほど広いので、端へ寄せるほど外向きに投げる
+///   上下: 投げ方。いちばん下は地面をすべらせ、上へ行くほど高く飛ばす
+/// </summary>
 public class InputHandler : MonoBehaviour
 {
     public SweetSpawner spawner;
     public GuideDots guideDots;
     public LineRenderer landingRing;
 
-    [Header("移動・角度（画面幅・高さ全体のドラッグを基準にした倍率。解像度非依存）")]
-    public float moveRange = 1.35f;
+    [Header("左右")]
     [Tooltip("発射位置での左右の壁までの距離。大きいお菓子が画面外や壁に入らないように使う")]
     public float launchHalfWidth = 1.42f;
-    public float moveGain = 1.2f;
+    [Tooltip("奥での左右の壁までの距離と、そこまでの奥行き。端に寄せたときの狙い先")]
+    public float farHalfWidth = 2.45f;
+    public float farZ = 5.5f;
+
+    [Header("指の動きの量（画面の幅・高さいっぱいに動かしたときの変化量）")]
+    public float moveGain = 2.2f;
+    public float liftGain = 3.0f;
+
+    [Header("投げ方")]
+    [Tooltip("lift がこれより小さいと、飛ばさずに地面をすべらせる")]
+    public float slideBelow = 0.22f;
+    public float slideSpeed = 7.6f;
     public float angleMin = 20f;
-    public float angleMax = 70f;
-    public float angleGain = 1.5f;
+    public float angleMax = 60f;
+    public float speedLow = 7.2f;
+    public float speedHigh = 8.6f;
 
-    [Header("投げ")]
-    public float throwSpeed = 7.8f;
+    /// <summary>-1 = 左端、1 = 右端</summary>
+    public float Aim { get; private set; }
+    /// <summary>0 = 地面をすべらせる、1 = いちばん高く飛ばす</summary>
+    public float Lift { get; private set; } = 0.5f;
 
-    private float angle = 45f;
     private bool dragging;
+    private readonly List<Vector3> path = new();
+
+    public void SetAim(float aim, float lift)
+    {
+        Aim = Mathf.Clamp(aim, -1f, 1f);
+        Lift = Mathf.Clamp01(lift);
+    }
 
     private void Update()
     {
@@ -33,58 +58,81 @@ public class InputHandler : MonoBehaviour
 
         bool hasSweet = spawner.Current != null;
         SetGuideVisible(hasSweet);
-        if (hasSweet)
-        {
-            ClampToCounter();
-            ShowGuide(spawner.Current.transform.position, spawner.Current.data.radius, Camera.main);
-        }
 
-        if (PauseMenu.IsPaused)
-        {
-            dragging = false;
-            return;
-        }
+        if (PauseMenu.IsPaused) dragging = false;
+        else ReadPointer(hasSweet);
 
+        if (spawner.Current != null)
+        {
+            PlaceLauncher();
+            float r = spawner.Current.data.radius;
+            ShowGuide(transform.position + Vector3.up * r, r, Camera.main);
+        }
+    }
+
+    private void ReadPointer(bool hasSweet)
+    {
         var pointer = Pointer.current;
         if (pointer == null || !hasSweet) return;
 
-        if (pointer.press.wasPressedThisFrame) dragging = !PauseMenu.IsOverPauseButton(pointer.position.ReadValue());
+        Vector2 position = pointer.position.ReadValue();
+        if (pointer.press.wasPressedThisFrame) dragging = !PauseMenu.IsOverPauseButton(position);
 
         if (dragging && pointer.press.isPressed)
         {
-            Vector2 delta = pointer.delta.ReadValue();
-            Vector3 p = transform.position;
-            p.x += delta.x / Screen.width * moveRange * 2f * moveGain;
-            transform.position = p;
-            ClampToCounter();
-            angle = Mathf.Clamp(angle + delta.y / Screen.height * (angleMax - angleMin) * angleGain, angleMin, angleMax);
+            Vector2 from = position - pointer.delta.ReadValue();
+            SetAim(Drag(Aim, -1f, 1f, from.x, position.x, Screen.width, moveGain),
+                Drag(Lift, 0f, 1f, from.y, position.y, Screen.height, liftGain));
         }
 
         if (dragging && pointer.press.wasReleasedThisFrame)
         {
             dragging = false;
-            spawner.Throw(ThrowVelocity());
+            PlaceLauncher();
+            spawner.Throw(ThrowVelocity(spawner.Current.data.radius));
         }
     }
 
-    // お菓子が入れ替わって大きくなったときも、壁の内側に収める
-    private void ClampToCounter()
+    /// <summary>
+    /// 指の動きを値に足す。指の先に残っている画面が狭いときは動きを増やし、
+    /// どこから触り始めても、画面の端に着くまでに必ず限界まで動かせるようにする。
+    /// </summary>
+    public static float Drag(float value, float min, float max, float from, float to, float screen, float gain)
+    {
+        float delta = to - from;
+        if (Mathf.Approximately(delta, 0f)) return value;
+        float margin = screen * 0.06f; // 画面のふちは触りにくいので、その手前で着くように
+        float room = Mathf.Max(delta > 0f ? screen - margin - from : from - margin, 1f);
+        float left = delta > 0f ? max - value : value - min;
+        float rate = Mathf.Max(gain / screen, left / room);
+        return Mathf.Clamp(value + delta * rate, min, max);
+    }
+
+    /// <summary>左右の位置を反映する。お菓子が入れ替わって大きくなっても、壁の内側に収まる</summary>
+    public void PlaceLauncher()
     {
         Vector3 p = transform.position;
-        float limit = Mathf.Min(moveRange, launchHalfWidth - spawner.Current.data.radius);
-        p.x = Mathf.Clamp(p.x, -limit, limit);
+        p.x = Aim * (launchHalfWidth - spawner.Current.data.radius);
         transform.position = p;
     }
 
-    private Vector3 ThrowVelocity()
+    public Vector3 ThrowVelocity(float r)
     {
-        float rad = angle * Mathf.Deg2Rad;
-        return new Vector3(0f, Mathf.Sin(rad), Mathf.Cos(rad)) * throwSpeed;
+        float near = Aim * (launchHalfWidth - r), far = Aim * (farHalfWidth - r - 0.1f);
+        Vector3 forward = new Vector3(far - near, 0f, farZ - transform.position.z).normalized;
+        if (Lift < slideBelow) return forward * slideSpeed;
+
+        float t = Mathf.InverseLerp(slideBelow, 1f, Lift);
+        float rad = Mathf.Lerp(angleMin, angleMax, t) * Mathf.Deg2Rad;
+        return (forward * Mathf.Cos(rad) + Vector3.up * Mathf.Sin(rad)) * Mathf.Lerp(speedLow, speedHigh, t);
     }
 
     // カウンター天面の高さ（傾斜 2°、z=-2.0 で y=0.14）
     public const float SlopeDegrees = 2f;
     public static float SurfaceY(float z) => 0.14f - (z + 2.0f) * Mathf.Tan(SlopeDegrees * Mathf.Deg2Rad);
+
+    /// <summary>地面をすべるときの減速（m/s²）。お菓子とカウンターの摩擦に合わせた値</summary>
+    public const float SlideDeceleration = 4.0f;
 
     private void SetGuideVisible(bool on)
     {
@@ -92,32 +140,38 @@ public class InputHandler : MonoBehaviour
         landingRing.enabled = on;
     }
 
-    /// <summary>sweet = 保持中のお菓子の中心、r = 半径（ルック確認ショットからも呼ぶ）</summary>
+    /// <summary>
+    /// 通り道に点線、落ちる（止まる）場所にリングを出す。sweet = 保持中のお菓子の中心、r = 半径。
+    /// ほかのお菓子にぶつかることは考えない。ルック確認ショットからも呼ぶ。
+    /// </summary>
     public void ShowGuide(Vector3 sweet, float r, Camera cam)
     {
-        // 放物線は着地点の計算のみに使い、表示は「面に沿ったガイド線 + 着地リング」
-        // （正面投げの放物線は真後ろ視点では縦棒に潰れて見えないため）
-        Vector3 p = sweet;
-        Vector3 vel = ThrowVelocity();
-
         const float dt = 0.02f;
+        const float hover = 0.04f;
+        Vector3 p = sweet, vel = ThrowVelocity(r);
+        bool slide = vel.y <= 0f;
+        path.Clear();
         for (int i = 0; i < 300; i++)
         {
-            vel += Physics.gravity * dt;
+            path.Add(slide ? new Vector3(p.x, SurfaceY(p.z) + hover, p.z) : p);
+            if (slide)
+            {
+                float speed = vel.magnitude - SlideDeceleration * dt;
+                if (speed <= 0f) break;
+                vel = vel.normalized * speed;
+            }
+            else
+            {
+                vel += Physics.gravity * dt;
+            }
             p += vel * dt;
-            if (vel.y < 0f && p.y <= SurfaceY(p.z) + r) break;
-            if (p.z > 7.7f) break;
+            if (!slide && vel.y < 0f && p.y <= SurfaceY(p.z) + r) break;
+            if (p.z > 8.05f - r) break;
         }
 
-        const float hover = 0.04f;
-        Vector3 start = sweet;
-        start.z += r;
-        start.y = SurfaceY(start.z) + hover;
         var end = new Vector3(p.x, SurfaceY(p.z) + hover, p.z);
-
         float ring = r * 1.3f;
-        // 点線はリングの手前の縁で止める
-        guideDots.Show(start, Vector3.MoveTowards(end, start, ring + 0.12f), cam);
+        guideDots.Show(path, r, slide ? ring + 0.12f : 0.1f, cam);
 
         int seg = landingRing.positionCount;
         for (int i = 0; i < seg; i++)

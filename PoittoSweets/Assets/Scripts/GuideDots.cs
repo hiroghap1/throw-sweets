@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -32,28 +33,37 @@ public class GuideDots : MonoBehaviour
         GetComponent<MeshFilter>().sharedMesh = mesh;
     }
 
-    /// <summary>start から end までワールド座標で点を並べる</summary>
-    public void Show(Vector3 start, Vector3 end, Camera cam)
+    /// <summary>道なり（ワールド座標の折れ線）に点を並べる。両端は skipStart / skipEnd だけ空ける</summary>
+    public void Show(IReadOnlyList<Vector3> path, float skipStart, float skipEnd, Camera cam)
     {
         Init();
         transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-        Vector3 right = cam.transform.right * (size * 0.5f), up = cam.transform.up * (size * 0.5f);
-        float length = Vector3.Distance(start, end);
-        int count = Mathf.Clamp(Mathf.FloorToInt(length / spacing) + 1, 0, Max);
-        for (int i = 0; i < Max; i++)
+        Vector3 fullRight = cam.transform.right * (size * 0.5f), fullUp = cam.transform.up * (size * 0.5f);
+        float total = 0f;
+        for (int i = 1; i < path.Count; i++) total += Vector3.Distance(path[i - 1], path[i]);
+
+        int count = 0;
+        float walked = 0f, next = skipStart;
+        for (int i = 1; i < path.Count && count < Max; i++)
         {
-            int v = i * 4;
-            if (i >= count)
+            float step = Vector3.Distance(path[i - 1], path[i]);
+            bool falling = path[i].y < path[i - 1].y - step * 0.12f; // 地面の傾き（約 2°）は落下に数えない
+            while (step > 0f && next <= walked + step && next <= total - skipEnd && count < Max)
             {
-                vertices[v] = vertices[v + 1] = vertices[v + 2] = vertices[v + 3] = start;
-                continue;
+                Vector3 c = Vector3.Lerp(path[i - 1], path[i], (next - walked) / step);
+                // 落ちていく区間は小さな点にして、上がる区間と重なっても見分けられるようにする
+                float k = falling ? 0.55f : 1f;
+                Vector3 right = fullRight * k, up = fullUp * k;
+                int v = count++ * 4;
+                vertices[v] = c - right - up;
+                vertices[v + 1] = c - right + up;
+                vertices[v + 2] = c + right + up;
+                vertices[v + 3] = c + right - up;
+                next += spacing;
             }
-            Vector3 c = Vector3.MoveTowards(start, end, i * spacing);
-            vertices[v] = c - right - up;
-            vertices[v + 1] = c - right + up;
-            vertices[v + 2] = c + right + up;
-            vertices[v + 3] = c + right - up;
+            walked += step;
         }
+        for (int v = count * 4; v < vertices.Length; v++) vertices[v] = path[0]; // 余りは 1 点につぶして隠す
         mesh.vertices = vertices;
         mesh.RecalculateBounds();
     }

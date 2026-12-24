@@ -3,7 +3,7 @@ using UnityEngine;
 
 public class SweetSpawner : MonoBehaviour
 {
-    [Tooltip("ティア昇順（1〜8）")]
+    [Tooltip("ティア昇順（1〜9）")]
     public SweetData[] tiers;
     public float respawnDelay = 0.9f;
 

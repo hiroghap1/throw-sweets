@@ -19,7 +19,6 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 OUT = ROOT / "PoittoSweets" / "Assets" / "Textures" / "Sweets"
 UP = 4           # 作業倍率
-CELL = 512
 BODY = 0.92      # セル幅に対するお菓子の幅（quad 指定が無いとき。表示側の倍率は 1/BODY）
 FOOT = 0.47      # quad 指定時: 当たり判定の中心から絵の底までの距離（直径比）
 INK = (12, 14, 38)
@@ -29,22 +28,20 @@ INK = (12, 14, 38)
 # extra: 口の端や飾りの粒など、顔を描き直すときに一緒に消す場所
 # width: 絵の幅（直径比） / trim: 輪郭を内側へ削る量（作業倍率の画素）
 SPRITES = {
-    "T01_Macaron_Pink": dict(crop=(345, 1265, 600, 1500), eyes=[(385, 531, 42, 47), (647, 531, 42, 47)], mouth=(516, 566, 45, 26),
+    "T02_Macaron_Pink": dict(crop=(345, 1265, 600, 1500), eyes=[(385, 531, 42, 47), (647, 531, 42, 47)], mouth=(516, 566, 45, 26),
                              cheeks=[(329, 584, 37, 25), (699, 584, 37, 25)], repair=True),
     "T01_Macaron_Mint": dict(crop=(690, 905, 880, 1065), eyes=[(283, 381, 34, 37), (486, 391, 34, 37)], mouth=(385, 416, 37, 22),
                              cheeks=[(239, 416, 29, 20), (523, 429, 29, 20)], repair=False),
-    "T02_ChocoPuff": dict(crop=(640, 725, 835, 905), eyes=[(279, 484, 36, 40), (513, 506, 36, 40)], mouth=(394, 532, 40, 29),
+    "T03_ChocoPuff": dict(crop=(640, 725, 835, 905), eyes=[(279, 484, 36, 40), (513, 506, 36, 40)], mouth=(394, 532, 40, 29),
                           cheeks=[(233, 525, 30, 22), (551, 554, 30, 22)], repair=False),
-    "T03_Cupcake_Pink": dict(crop=(612, 395, 725, 510), eyes=[(151, 342, 19, 23), (263, 347, 19, 23)], mouth=(206, 362, 20, 12),
-                             cheeks=[(131, 361, 15, 11), (285, 369, 15, 11)], repair=False, quad=1.6, width=0.95),
-    "T03_Cupcake_Choco": dict(crop=(150, 480, 285, 645), eyes=[(188, 268, 23, 27), (318, 268, 23, 27)], mouth=(253, 286, 23, 14),
-                              cheeks=[(156, 298, 20, 13), (350, 298, 20, 13)], repair=False, quad=1.6, width=0.95, paint=True,
+    "T04_Cupcake_Choco": dict(crop=(150, 480, 285, 645), eyes=[(188, 268, 23, 27), (318, 268, 23, 27)], mouth=(253, 286, 23, 14),
+                              cheeks=[(156, 298, 20, 13), (350, 298, 20, 13)], repair=False, quad=1.6, width=0.95, paint=True, cell=1024,
                               extra=[(247, 249, 14, 18), (320, 243, 10, 10)]),
-    "T04_RollCake_Choco": dict(crop=(90, 665, 325, 925), eyes=[(483, 777, 31, 35), (631, 748, 31, 35)], mouth=(561, 789, 30, 18),
+    "T05_RollCake_Choco": dict(crop=(90, 665, 325, 925), eyes=[(483, 777, 31, 35), (631, 748, 31, 35)], mouth=(561, 789, 30, 18),
                                cheeks=[(455, 820, 23, 17), (667, 782, 24, 17)], repair=False, quad=1.35, width=1.0, trim=13),
-    "T04_RollCake_Pink": dict(crop=(615, 510, 805, 705), eyes=[(394, 571, 27, 31), (526, 555, 26, 31)], mouth=(462, 585, 25, 15),
+    "T05_RollCake_Pink": dict(crop=(615, 510, 805, 705), eyes=[(394, 571, 27, 31), (526, 555, 26, 31)], mouth=(462, 585, 25, 15),
                               cheeks=[(365, 605, 22, 14), (554, 584, 22, 14)], repair=False, quad=1.35, width=1.0),
-    "T08_GrandCake": dict(crop=(315, 185, 630, 465), eyes=[(526, 614, 43, 48), (786, 614, 42, 48)], mouth=(657, 667, 47, 30),
+    "T09_GrandCake": dict(crop=(315, 185, 630, 465), eyes=[(526, 614, 43, 48), (786, 614, 42, 48)], mouth=(657, 667, 47, 30),
                           cheeks=[(474, 670, 35, 24), (838, 670, 35, 24)], repair=False, quad=1.08, width=1.0,
                           extra=[(618, 646, 14, 14), (697, 646, 14, 14)]),
 }
@@ -147,6 +144,7 @@ def draw(img, spec, kind):
 
 
 def to_cell(img, mask, spec):
+    CELL = spec.get("cell", 512)   # 大きく映るお菓子は 1024
     x, y, w, h = cv2.boundingRect((mask > 100).astype(np.uint8))
     # 透明部分にも縁の色を広げ、縮小表示で背景色の縁取りが出ないようにする
     known = (mask > 200).astype(np.float32)

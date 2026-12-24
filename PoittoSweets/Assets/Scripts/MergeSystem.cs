@@ -5,7 +5,7 @@ public class MergeSystem : MonoBehaviour
 {
     public static MergeSystem Instance { get; private set; }
 
-    [Tooltip("ティア昇順（1〜8）")]
+    [Tooltip("ティア昇順（1〜9）")]
     public SweetData[] tiers;
 
     private void Awake() => Instance = this;

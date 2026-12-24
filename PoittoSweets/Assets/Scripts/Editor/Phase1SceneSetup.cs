@@ -23,14 +23,15 @@ public static class Phase1SceneSetup
     // Phase 1 プレースホルダー用のティア色（パステル寄り）。モデル未作成のティアで使う
     private static readonly Color[] TierColors =
     {
-        new(0.97f, 0.62f, 0.75f), // T1 マカロン: ピンク
-        new(0.55f, 0.35f, 0.24f), // T2 チョコシュー: 茶
-        new(0.96f, 0.82f, 0.53f), // T3 カップケーキ: クリーム
-        new(0.79f, 0.89f, 0.65f), // T4 ロールケーキ: 抹茶
-        new(1.00f, 0.95f, 0.88f), // T5 ショートケーキ: 白
-        new(0.76f, 0.61f, 0.83f), // T6 デコレーション: 紫
-        new(0.95f, 0.58f, 0.54f), // T7 ホールケーキ: サーモン
-        new(0.91f, 0.30f, 0.24f), // T8 グランドいちご: 赤
+        new(0.66f, 0.87f, 0.70f), // T1 マカロン: ミント
+        new(0.97f, 0.62f, 0.75f), // T2 マカロン: ピンク
+        new(0.55f, 0.35f, 0.24f), // T3 チョコシュー: 茶
+        new(0.96f, 0.82f, 0.53f), // T4 カップケーキ: クリーム
+        new(0.79f, 0.89f, 0.65f), // T5 ロールケーキ: 抹茶
+        new(1.00f, 0.95f, 0.88f), // T6 ショートケーキ: 白
+        new(0.76f, 0.61f, 0.83f), // T7 デコレーション: 紫
+        new(0.95f, 0.58f, 0.54f), // T8 ホールケーキ: サーモン
+        new(0.91f, 0.30f, 0.24f), // T9 グランドいちご: 赤
     };
 
     // ---- ルック用の定数（モック準拠）----
@@ -45,14 +46,15 @@ public static class Phase1SceneSetup
     // quad = 絵を貼る板の大きさ、top = 絵の上端の高さ（どちらも直径比。生成スクリプトの値と一致させる）、shadow = 接地影の倍率
     private static readonly System.Collections.Generic.Dictionary<int, (string[] names, float quad, float top, float shadow)> SweetSprites = new()
     {
-        { 1, (new[] { "T01_Macaron_Pink", "T01_Macaron_Mint" }, 1f / 0.92f, 0.47f, 1f) },
-        { 2, (new[] { "T02_ChocoPuff" }, 1f / 0.92f, 0.47f, 1f) },
-        { 3, (new[] { "T03_Cupcake_Pink", "T03_Cupcake_Choco" }, 1.6f, 0.67f, 0.85f) },
-        { 4, (new[] { "T04_RollCake_Choco", "T04_RollCake_Pink" }, 1.35f, 0.64f, 0.95f) },
-        { 5, (new[] { "T05_Shortcake" }, 1.2f, 0.47f, 0.95f) },
-        { 6, (new[] { "T06_DecorationCake" }, 1.36f, 0.49f, 1f) },
-        { 7, (new[] { "T07_WholeCake" }, 1.12f, 0.47f, 1f) },
-        { 8, (new[] { "T08_GrandCake" }, 1.08f, 0.47f, 1f) },
+        { 1, (new[] { "T01_Macaron_Mint" }, 1f / 0.92f, 0.47f, 1f) },
+        { 2, (new[] { "T02_Macaron_Pink" }, 1f / 0.92f, 0.47f, 1f) },
+        { 3, (new[] { "T03_ChocoPuff" }, 1f / 0.92f, 0.47f, 1f) },
+        { 4, (new[] { "T04_Cupcake_Pink", "T04_Cupcake_Choco" }, 1.6f, 0.67f, 0.85f) },
+        { 5, (new[] { "T05_RollCake_Choco", "T05_RollCake_Pink" }, 1.35f, 0.64f, 0.95f) },
+        { 6, (new[] { "T06_Shortcake" }, 1.2f, 0.47f, 0.95f) },
+        { 7, (new[] { "T07_DecorationCake" }, 1.36f, 0.49f, 1f) },
+        { 8, (new[] { "T08_WholeCake" }, 1.12f, 0.47f, 1f) },
+        { 9, (new[] { "T09_GrandCake" }, 1.08f, 0.47f, 1f) },
     };
     private static string SweetSpritePath(string name) => $"Assets/Textures/Sweets/{name}.png";
 
@@ -71,9 +73,9 @@ public static class Phase1SceneSetup
         }
 
         SweetData[] tiers = LoadTiers();
-        if (tiers.Length != 8)
+        if (tiers.Length != TierColors.Length)
         {
-            Debug.LogError($"[Phase1] SweetData が 8 件見つかりません（{tiers.Length} 件）。先に「プロジェクト初期セットアップ」を実行してください");
+            Debug.LogError($"[Phase1] SweetData が {TierColors.Length} 件見つかりません（{tiers.Length} 件）。先に「プロジェクト初期セットアップ」を実行してください");
             return;
         }
 
@@ -177,7 +179,7 @@ public static class Phase1SceneSetup
                 ti.mipMapsPreserveCoverage = false;
                 ti.wrapMode = TextureWrapMode.Clamp;
                 ti.filterMode = FilterMode.Trilinear;
-                ti.maxTextureSize = 1024;
+                ti.maxTextureSize = 2048;
                 ti.textureCompression = TextureImporterCompression.CompressedHQ;
             });
         foreach (string path in new[] { "Assets/Textures/Environment/SoftShadow.png", "Assets/Textures/Environment/LaunchLine.png", "Assets/Textures/Environment/GuideGlow.png", "Assets/Textures/Environment/GuideRing.png",
@@ -303,7 +305,7 @@ public static class Phase1SceneSetup
                 visual.transform.localPosition = Vector3.zero;
                 // Blender の FBX は Z-up → Y-up 変換の -90° X 回転をオブジェクトに持つ。それを保ったまま
                 // 必要なら手前へ少し傾ける（物理は球コライダー + 回転フリーズなので見た目だけの調整）
-                float tilt = data.tier == 1 ? 8f : 0f;
+                float tilt = data.tier <= 2 ? 8f : 0f;
                 visual.transform.localRotation = Quaternion.Euler(tilt, 0f, 0f) * model.transform.localRotation;
                 RemapModelMaterials(visual);
                 col = temp.AddComponent<SphereCollider>();
@@ -466,8 +468,7 @@ public static class Phase1SceneSetup
         // 発射ライン（光る帯の絵をカウンター面に寝かせる）
         Material lineMat = GetOrCreateMaterial("Assets/Materials/LaunchLine.mat", "Universal Render Pipeline/Unlit", Color.white);
         lineMat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Environment/LaunchLine.png");
-        MakeTransparentUnlit(lineMat);
-        lineMat.renderQueue = (int)RenderQueue.Transparent - 60;
+        MakeTransparentUnlit(lineMat, -60);
         GameObject line = GameObject.CreatePrimitive(PrimitiveType.Quad);
         line.name = "LaunchLine";
         UnityEngine.Object.DestroyImmediate(line.GetComponent<MeshCollider>());
@@ -871,7 +872,7 @@ public static class Phase1SceneSetup
         var sound = new GameObject("Sound").AddComponent<SoundPlayer>();
         sound.throwClip = LoadSound("Throw");
         sound.landClip = LoadSound("Land");
-        sound.mergeClips = Enumerable.Range(2, 7).Select(t => LoadSound($"Merge_{t}")).ToArray();
+        sound.mergeClips = Enumerable.Range(2, 8).Select(t => LoadSound($"Merge_{t}")).ToArray();
         sound.gameOverClip = LoadSound("GameOver");
     }
 
