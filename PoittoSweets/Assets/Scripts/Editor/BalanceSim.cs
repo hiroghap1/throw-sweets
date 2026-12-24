@@ -61,7 +61,7 @@ public static class BalanceSim
                         SceneManager.LoadScene(0);
                         yield return null;
                         yield return null;
-                        Physics.gravity = tilt >= 0f ? Quaternion.Euler(-tilt, 0f, 0f) * Vector3.down * 9.81f : Vector3.down * 9.81f;
+                        Physics.gravity = tilt >= 0f ? Quaternion.Euler(-tilt, 0f, 0f) * Vector3.down * 9.81f : InputHandler.Gravity;
                         GameObject.Find("WallBack").transform.position = new Vector3(0f, 1.5f, wall);
                         yield return Game(smart, friction, rows);
                     }
@@ -161,7 +161,7 @@ public static class BalanceSim
                     for (int i = 0; i < 200; i++)
                     {
                         if (air) v += Physics.gravity * 0.03f;
-                        else { float sp = v.magnitude - (InputHandler.SlideDeceleration - Physics.gravity.z) * 0.03f; if (sp <= 0f) break; v = v.normalized * sp; }
+                        else { float sp = v.magnitude - InputHandler.SlideDeceleration * 0.03f; if (sp <= 0f) break; v = v.normalized * sp; }
                         p += v * 0.03f;
                         if (air && v.y < 0f && p.y < InputHandler.SurfaceY(p.z) + r) { air = false; v.y = 0f; v *= 0.7f; }
                         var hit = others.FirstOrDefault(o => (o.transform.position - p).sqrMagnitude < Mathf.Pow(o.data.radius + r, 2f));

@@ -140,7 +140,16 @@ public class InputHandler : MonoBehaviour
     public static float SurfaceY(float z) => 0.14f - (z + 2.0f) * Mathf.Tan(SlopeDegrees * Mathf.Deg2Rad);
 
     /// <summary>地面をすべるときの減速（m/s²）。お菓子とカウンターの摩擦に合わせた値</summary>
-    public const float SlideDeceleration = 4.0f;
+    public const float SlideDeceleration = 0.9f;
+
+    /// <summary>
+    /// お菓子を奥へ寄せる力。重力を奥へ傾け、投げたものがケーキ側から詰まっていくようにする（スイカゲームの「底」）。
+    /// 0 にすると、投げた場所で止まる以前の動きに近づく（そのときは SweetPhysics の摩擦を 0.3、SlideDeceleration を 4 に戻す）。
+    /// </summary>
+    public const float PullDegrees = 10f;
+    public static Vector3 Gravity => Quaternion.Euler(-PullDegrees, 0f, 0f) * Vector3.down * 9.81f;
+
+    private void Awake() => Physics.gravity = Gravity;
 
     private void SetGuideVisible(bool on)
     {
@@ -148,10 +157,21 @@ public class InputHandler : MonoBehaviour
         landingRing.enabled = on;
     }
 
+    private static bool Touches(Vector3 p, float r)
+    {
+        foreach (var s in SweetController.All)
+        {
+            if (!s.Launched || s.TimeSinceLaunch < 0.5f) continue; // いま投げたばかりのものは通り過ぎるまで無視
+            float d = s.data.radius + r;
+            if ((s.transform.position - p).sqrMagnitude < d * d) return true;
+        }
+        return false;
+    }
+
     /// <summary>
     /// 通り道に点線、落ちる（止まる）場所にリングを出す。sweet = 保持中のお菓子の中心、r = 半径、top = 絵の上端（直径比）。
     /// 点線はお菓子の手前に描くので、手持ちの顔にかからないよう、絵の上端を過ぎたところから始める。
-    /// ほかのお菓子にぶつかることは考えない。ルック確認ショットからも呼ぶ。
+    /// 途中でほかのお菓子に当たるなら、そこで止める。ルック確認ショットからも呼ぶ。
     /// </summary>
     public void ShowGuide(Vector3 sweet, float r, Camera cam, float top = SweetFace.SpriteFoot)
     {
@@ -171,11 +191,11 @@ public class InputHandler : MonoBehaviour
             }
             else
             {
-                vel += Physics.gravity * dt;
+                vel += Gravity * dt;
             }
             p += vel * dt;
             if (!slide && vel.y < 0f && p.y <= SurfaceY(p.z) + r) break;
-            if (p.z > 8.05f - r) break;
+            if (p.z > 8.05f - r || Touches(p, r)) break;
         }
 
         var end = new Vector3(p.x, SurfaceY(p.z) + hover, p.z);

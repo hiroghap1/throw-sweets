@@ -257,8 +257,8 @@ public static class Phase1SceneSetup
             AssetDatabase.CreateAsset(physMat, "Assets/Materials/SweetPhysics.physicMaterial");
         }
         physMat.bounciness = 0.3f;
-        physMat.dynamicFriction = 0.3f; // 大理石の上をすべる感触
-        physMat.staticFriction = 0.3f;
+        physMat.dynamicFriction = 0f; // 大理石の上をすべり、奥へ詰まっていく（InputHandler.PullDegrees）
+        physMat.staticFriction = 0f;
         physMat.bounceCombine = PhysicsMaterialCombine.Average;
         EditorUtility.SetDirty(physMat);
 
