@@ -239,7 +239,8 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 - [x] スコアと連続合成の倍率の縁取り
 - [x] ポーズボタン（再開 / リトライ）
 - [x] 合成のキラキラ
-- [ ] 効果音 / BGM
+- [x] 効果音（投げ / 着地 / 合成 / ゲームオーバー。`python3 ArtSource/scripts/generate_sounds.py`）
+- [ ] BGM
 
 ---
 

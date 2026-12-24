@@ -22,6 +22,7 @@ public class MergeSystem : MonoBehaviour
         Destroy(b.gameObject);
         GameManager.Instance.AddMergeScore(next.scoreOnMerge);
         if (MergeEffect.Instance != null) MergeEffect.Instance.Play(mid, next.radius, next.tier, Camera.main);
+        SoundPlayer.Merge(next.tier);
         StartCoroutine(SpawnMerged(next, mid));
     }
 

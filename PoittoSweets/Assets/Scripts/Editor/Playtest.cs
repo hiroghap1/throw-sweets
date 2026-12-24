@@ -79,12 +79,23 @@ public static class Playtest
             string summary = $"[Playtest] 投げた数={thrown} 残り={SweetController.All.Count} 最大ティア={merges} スコア={GameManager.Instance.scoreText.text} 画面外={offscreen} 落下={fell} 最奥z={maxZ:0.00} ゲームオーバー={GameManager.Instance.IsGameOver}";
             Debug.Log(summary);
 
+            Debug.Log($"[Playtest] 音 投げ={SoundPlayer.ThrowCount} 着地={SoundPlayer.LandCount} 合成={SoundPlayer.MergeCount}");
+
             // リトライ: シーンを読み直し、時間が動いた状態で最初から始まること
             DontDestroyOnLoad(gameObject);
             yield return Click("PauseButton");
             yield return Click("RetryButton");
             for (int i = 0; i < 10; i++) yield return null;
             Debug.Log($"[Playtest] リトライ={!PauseMenu.IsPaused && Time.timeScale == 1f && GameManager.Instance.scoreText.text == "0" && SweetController.All.Count == 1}");
+
+            // ゲームオーバー: 発射ラインの上に置いたままにすると終わり、音が 1 回だけ鳴ること
+            Vector3 over = new(0.9f, InputHandler.SurfaceY(-1.9f) + 0.3f, -1.9f);
+            var stuck = Instantiate(MergeSystem.Instance.tiers[0].prefab, over, Quaternion.identity);
+            stuck.GetComponent<Rigidbody>().isKinematic = true;
+            stuck.GetComponent<SweetController>().OnLaunched();
+            for (int i = 0; i < 420; i++) yield return null;
+            yield return Shot(Path.Combine(dir, "gameover.png"), 1080, 1920);
+            Debug.Log($"[Playtest] ゲームオーバー={GameManager.Instance.IsGameOver} 音={SoundPlayer.GameOverCount}");
             EditorApplication.Exit(0);
         }
 

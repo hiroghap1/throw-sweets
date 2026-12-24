@@ -92,7 +92,7 @@ public static class Phase1SceneSetup
         CreateSweetPrefabs(tiers);
 
         // 再実行できるよう、生成済みオブジェクトは一度削除する
-        foreach (string name in new[] { "Stage", "Launcher", "GameManager", "HUD", "FillLight", "NextPreviewRig", "EventSystem", "MergeEffect" })
+        foreach (string name in new[] { "Stage", "Launcher", "GameManager", "HUD", "FillLight", "NextPreviewRig", "EventSystem", "MergeEffect", "Sound" })
         {
             GameObject old = GameObject.Find(name);
             if (old != null) UnityEngine.Object.DestroyImmediate(old);
@@ -106,6 +106,7 @@ public static class Phase1SceneSetup
         NextPreview preview = BuildNextPreview();
         BuildGameManagerAndHud(tiers, preview);
         BuildMergeEffect();
+        BuildSound();
 
         AssetDatabase.SaveAssets();
         EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
@@ -858,6 +859,32 @@ public static class Phase1SceneSetup
         nav.mode = Navigation.Mode.None;
         button.navigation = nav;
         UnityEditor.Events.UnityEventTools.AddPersistentListener(button.onClick, onClick);
+    }
+
+    // 効果音（ArtSource/scripts/generate_sounds.py で生成）
+    private static void BuildSound()
+    {
+        var sound = new GameObject("Sound").AddComponent<SoundPlayer>();
+        sound.throwClip = LoadSound("Throw");
+        sound.landClip = LoadSound("Land");
+        sound.mergeClips = Enumerable.Range(2, 7).Select(t => LoadSound($"Merge_{t}")).ToArray();
+        sound.gameOverClip = LoadSound("GameOver");
+    }
+
+    private static AudioClip LoadSound(string name)
+    {
+        string path = $"Assets/Audio/{name}.wav";
+        if (AssetImporter.GetAtPath(path) is AudioImporter importer)
+        {
+            var settings = importer.defaultSampleSettings;
+            settings.loadType = AudioClipLoadType.DecompressOnLoad; // 短い音なので展開しておき、遅れなく鳴らす
+            settings.compressionFormat = AudioCompressionFormat.ADPCM;
+            importer.defaultSampleSettings = settings;
+            importer.SaveAndReimport();
+        }
+        var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+        if (clip == null) Debug.LogError($"[Phase1] 効果音が見つかりません: {path}");
+        return clip;
     }
 
     // 合成のキラキラ

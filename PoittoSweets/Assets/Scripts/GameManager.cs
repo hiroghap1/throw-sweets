@@ -95,6 +95,7 @@ public class GameManager : MonoBehaviour
         {
             IsGameOver = true;
             gameOverText.gameObject.SetActive(true);
+            SoundPlayer.GameOver();
         }
     }
 }

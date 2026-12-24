@@ -68,6 +68,7 @@ public class SweetSpawner : MonoBehaviour
         rb.isKinematic = false;
         rb.linearVelocity = velocity;
         Current.OnLaunched();
+        SoundPlayer.Throw(Current.data.radius);
         Current = null;
 
         StartCoroutine(Respawn());

@@ -1,0 +1,133 @@
+"""効果音をすべて計算で作る（外部素材なし）。実行: python3 ArtSource/scripts/generate_sounds.py
+
+出力（PoittoSweets/Assets/Audio/、44.1kHz 16bit モノラル）:
+  Throw.wav        投げ「ぽいっ」     : 音程がすっと上がる柔らかい音 + 風切り
+  Land.wav         着地「ぽふっ」     : 低く丸い音 + ごく短い当たり
+  Merge_2..8.wav   合成（数字 = できあがるティア）: 木琴とベルの駆け上がり。大きいほど音数ときらめきが増える
+  GameOver.wav     ゲームオーバー     : やさしく下がる 4 音
+"""
+import wave
+from pathlib import Path
+
+import numpy as np
+from scipy.signal import butter, sosfilt
+
+SR = 44100
+OUT = Path(__file__).resolve().parent.parent.parent / "PoittoSweets" / "Assets" / "Audio"
+rng = np.random.default_rng(7)
+
+
+def t_(sec):
+    return np.arange(int(SR * sec)) / SR
+
+
+def band(x, lo, hi):
+    return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+
+
+def note(midi):
+    return 440 * 2 ** ((midi - 69) / 12)
+
+
+def marimba(f, sec=.7, level=1.0):
+    """木琴: 基音 + 4 倍音 + 10 倍音。高い成分ほど早く消える"""
+    t = t_(sec)
+    k = 5.5 + f / 260
+    x = np.sin(2 * np.pi * f * t) * np.exp(-t * k)
+    x += .28 * np.sin(2 * np.pi * f * 3.98 * t) * np.exp(-t * k * 3.2)
+    x += .07 * np.sin(2 * np.pi * f * 9.9 * t) * np.exp(-t * k * 8)
+    return level * x * np.minimum(t / .003, 1)
+
+
+def bell(f, sec=1.1, level=1.0):
+    """小さなベル。きらめき用"""
+    t = t_(sec)
+    x = sum(a * np.sin(2 * np.pi * f * r * t) * np.exp(-t * d) for r, a, d in ((1, 1, 5), (2.01, .45, 7), (3.02, .2, 11), (5.4, .08, 18)))
+    return level * x * np.minimum(t / .002, 1)
+
+
+def mix(parts, tail=.05):
+    """(開始秒, 波形) を重ねる"""
+    out = np.zeros(max(int(SR * s) + len(x) for s, x in parts) + int(SR * tail))
+    for s, x in parts:
+        i = int(SR * s)
+        out[i:i + len(x)] += x
+    return out
+
+
+def room(x, amount=.16):
+    """小さな部屋の響き"""
+    out = np.r_[x, np.zeros(int(SR * .30))]
+    wet = np.zeros_like(out)
+    for d, g in ((.023, .8), (.037, .65), (.053, .5), (.079, .36), (.113, .24), (.161, .15)):
+        i = int(SR * d)
+        wet[i:i + len(x)] += x * g
+    return out + amount * sosfilt(butter(1, 4200, "low", fs=SR, output="sos"), wet)
+
+
+def save(name, x, peak):
+    fade = int(SR * .03)
+    x = x - x.mean()
+    x[-fade:] *= np.linspace(1, 0, fade)
+    x = x / np.abs(x).max() * peak
+    OUT.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(OUT / f"{name}.wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes((x * 32767).astype("<i2").tobytes())
+    print(f"[sound] {name}  {len(x) / SR:.2f}s")
+
+
+def throw():
+    t = t_(.26)
+    f = 330 + 520 * (1 - np.exp(-t * 16))                    # 「ぽ」から「い」へ上がる
+    tone = np.sin(2 * np.pi * np.cumsum(f) / SR) + .18 * np.sin(4 * np.pi * np.cumsum(f) / SR)
+    tone *= np.minimum(t / .006, 1) * np.exp(-t * 13)
+    air = band(rng.standard_normal(len(t)), 900, 3800) * np.sin(np.pi * np.clip(t / .24, 0, 1)) ** 2
+    return tone + .22 * air / np.abs(air).max()
+
+
+def land():
+    t = t_(.24)
+    f = 118 + 120 * np.exp(-t * 42)
+    thump = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 20) * np.minimum(t / .003, 1)
+    puff = band(rng.standard_normal(len(t)), 280, 1500) * np.exp(-t * 46) * np.minimum(t / .002, 1)
+    return thump + .40 * puff / np.abs(puff).max()
+
+
+SCALE = [0, 4, 7, 12, 16, 19, 24, 28]      # ドミソで駆け上がる
+
+
+def merge(tier):
+    base = 65 + (tier - 2)                 # できあがるお菓子が大きいほど少しずつ高く
+    count = 2 + (tier - 1) // 2 + (tier >= 7) + (tier == 8)
+    step = .075
+    parts = [(i * step, marimba(note(base + SCALE[i]), level=.8 + .06 * i)) for i in range(count)]
+    end = (count - 1) * step
+    parts.append((end, bell(note(base + SCALE[count - 1] + 12), level=.20 + .025 * tier)))
+    for i in range(max(0, tier - 3) * 2):   # 散らばるきらめき
+        f = note(base + 24 + int(rng.choice([0, 4, 7, 12, 14])))
+        parts.append((end + .05 + i * .055 + rng.uniform(0, .02), bell(f, .6, level=.10 * (1 - i / 14))))
+    if tier >= 7:                           # 最後の 2 段は和音で締める
+        parts += [(end + .12, marimba(note(base + n), 1.2, .55)) for n in (0, 4, 7, 12)]
+    if tier == 8:
+        parts += [(end + .42, marimba(note(base + n), 1.6, .62)) for n in (5, 9, 12, 17)]
+        parts += [(end + .72, marimba(note(base + n), 1.8, .75)) for n in (0, 7, 12, 16, 24)]
+        parts += [(end + .72 + i * .06, bell(note(base + 24 + n), 1.4, .16)) for i, n in enumerate((0, 4, 7, 12, 16))]
+    return room(mix(parts))
+
+
+def game_over():
+    notes = [(0, 76), (.20, 72), (.40, 69), (.66, 65)]
+    parts = [(s, marimba(note(n), 1.0, .9)) for s, n in notes]
+    parts += [(.66, marimba(note(n), 1.3, .5)) for n in (53, 60, 69)]
+    return room(mix(parts), .22)
+
+
+if __name__ == "__main__":
+    save("Throw", throw(), .55)
+    save("Land", land(), .60)
+    for tier in range(2, 9):
+        save(f"Merge_{tier}", merge(tier), .62 + .02 * tier)
+    save("GameOver", game_over(), .70)

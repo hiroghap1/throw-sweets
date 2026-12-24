@@ -49,6 +49,9 @@ public class SweetController : MonoBehaviour
             if (collision.relativeVelocity.magnitude > 1.5f) face.Impact(); // 強くぶつかるとギュッ
         }
 
+        // 投げた瞬間のカウンターとの接触は数えない
+        if (Launched && !isMerging && TimeSinceLaunch > 0.15f) SoundPlayer.Land(data.radius, collision.relativeVelocity.magnitude);
+
         if (!collision.gameObject.TryGetComponent(out SweetController other)) return;
         if (other.data.tier != data.tier) return;
         if (!Launched || !other.Launched) return;

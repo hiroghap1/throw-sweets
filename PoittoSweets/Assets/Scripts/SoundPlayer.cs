@@ -1,0 +1,75 @@
+using UnityEngine;
+
+/// <summary>効果音の再生窓口。シーンに無くても（テストなど）呼び出し側はそのまま動く。</summary>
+public class SoundPlayer : MonoBehaviour
+{
+    private static SoundPlayer instance;
+
+    public AudioClip throwClip;
+    public AudioClip landClip;
+    [Tooltip("合成音。先頭がティア 2（できあがるお菓子）")]
+    public AudioClip[] mergeClips;
+    public AudioClip gameOverClip;
+
+    [Tooltip("同時にぶつかっても着地音が重なりすぎない間隔（秒）")]
+    public float landInterval = 0.07f;
+
+    /// <summary>鳴らした回数（自動テスト用）</summary>
+    public static int ThrowCount, LandCount, MergeCount, GameOverCount;
+
+    private AudioSource main;    // 音程を変えない音
+    private AudioSource varied;  // 毎回少し音程を変える音
+    private float lastLand = -1f;
+
+    private void Awake()
+    {
+        instance = this;
+        main = CreateSource();
+        varied = CreateSource();
+    }
+
+    private AudioSource CreateSource()
+    {
+        var s = gameObject.AddComponent<AudioSource>();
+        s.playOnAwake = false;
+        s.spatialBlend = 0f;
+        return s;
+    }
+
+    public static void Throw(float radius)
+    {
+        if (instance == null) return;
+        ThrowCount++;
+        instance.PlayVaried(instance.throwClip, radius, 0.7f);
+    }
+
+    /// <summary>speed = ぶつかった速さ。弱い接触は鳴らさない</summary>
+    public static void Land(float radius, float speed)
+    {
+        if (instance == null || speed < 1.2f || Time.time - instance.lastLand < instance.landInterval) return;
+        instance.lastLand = Time.time;
+        LandCount++;
+        instance.PlayVaried(instance.landClip, radius, Mathf.Lerp(0.2f, 0.9f, Mathf.InverseLerp(1.2f, 7f, speed)));
+    }
+
+    public static void Merge(int resultTier)
+    {
+        if (instance == null || instance.mergeClips.Length == 0) return;
+        MergeCount++;
+        instance.main.PlayOneShot(instance.mergeClips[Mathf.Clamp(resultTier - 2, 0, instance.mergeClips.Length - 1)], 0.85f);
+    }
+
+    public static void GameOver()
+    {
+        if (instance == null) return;
+        GameOverCount++;
+        instance.main.PlayOneShot(instance.gameOverClip, 0.9f);
+    }
+
+    // 大きいお菓子ほど低い音にし、毎回わずかに揺らして機械的に聞こえないようにする
+    private void PlayVaried(AudioClip clip, float radius, float volume)
+    {
+        varied.pitch = Mathf.Lerp(1.15f, 0.72f, Mathf.InverseLerp(0.3f, 1.9f, radius)) * Random.Range(0.96f, 1.04f);
+        varied.PlayOneShot(clip, volume);
+    }
+}
