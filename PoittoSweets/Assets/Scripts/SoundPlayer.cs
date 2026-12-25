@@ -16,12 +16,14 @@ public class SoundPlayer : MonoBehaviour
     public AudioClip openBoxClip;
     public AudioClip eatClip;
     public AudioClip meowClip;
+    public AudioClip punchClip;
+    public AudioClip starClip;
 
     [Tooltip("同時にぶつかっても着地音が重なりすぎない間隔（秒）")]
     public float landInterval = 0.07f;
 
     /// <summary>鳴らした回数（自動テスト用）</summary>
-    public static int ThrowCount, LandCount, MergeCount, GameOverCount, DeliverCount, ClearCount, SwapCount, OpenBoxCount, EatCount;
+    public static int ThrowCount, LandCount, MergeCount, GameOverCount, DeliverCount, ClearCount, SwapCount, OpenBoxCount, EatCount, PunchCount;
 
     private AudioSource main;    // 音程を変えない音
     private AudioSource varied;  // 毎回少し音程を変える音
@@ -107,6 +109,20 @@ public class SoundPlayer : MonoBehaviour
         if (instance == null) return;
         instance.varied.pitch = Random.Range(0.95f, 1.08f);
         instance.varied.PlayOneShot(instance.meowClip, 0.6f);
+    }
+
+    /// <summary>ねこパンチ</summary>
+    public static void Punch()
+    {
+        if (instance == null) return;
+        PunchCount++;
+        instance.main.PlayOneShot(instance.punchClip, 0.9f);
+    }
+
+    /// <summary>星がメーターに入る</summary>
+    public static void Star()
+    {
+        if (instance != null) instance.main.PlayOneShot(instance.starClip, 0.7f);
     }
 
     public static void Clear()

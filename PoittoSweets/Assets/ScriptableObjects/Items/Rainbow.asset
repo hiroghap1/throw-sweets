@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b0cd5b82336ff4bc596b2602b0e01324, type: 3}
+  m_Name: Rainbow
+  m_EditorClassIdentifier: Assembly-CSharp::SweetData
+  tier: 0
+  displayName: "\u306B\u3058\u3044\u308D\u30DE\u30AB\u30ED\u30F3"
+  prefab: {fileID: 5635839405646634553, guid: b68903299005d409f8e4164282276d90, type: 3}
+  radius: 0.36
+  mass: 1.1
+  scoreOnMerge: 0
+  dropWeight: 0

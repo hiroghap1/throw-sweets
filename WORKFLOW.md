@@ -256,9 +256,12 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 - [x] ステージで手元に出るお菓子は、決まった組み合わせ（`Stages.bag`）を混ぜて出す。くじ引きより運の差が小さい
 - [x] 開始前に注文と星の条件を表示、プレイ中は「いまクリアすればもらえる星」を THROWS に表示
 - [x] NEXT をタップで手元と入れ替え（1 ゲーム 3 回。`SweetSpawner.swaps`）。計測は `BalanceSim.Run -simStages -simSwap 3`
-- [ ] 入れ替えをアイテムにする（持っている数を `SweetSpawner.swaps` に入れる。入手方法は未定）
+- [x] 星を集めるとアイテム: クリアでもらった星が 5 つたまるごとにプレゼント（`Items.cs`。順番に にじいろマカロン → ねこパンチ → いれかえ 2 回ぶん）。画面とメーターは `ItemBar.cs` / `StarGauge.cs`。同じステージをくり返しても星はたまる
+  - にじいろマカロン = ティア 0 の `SweetData`（`SweetController.Wild`）。絵は `generate_item_sprites.py`、ねこパンチの手は `generate_cat_sprites.py Paw`
+  - 入れ替えは 1 ゲーム 3 回まで無料、使い切ったらアイテムの分を使う
+- [x] 音が出ないときの調べ方: 環境変数 `POITTO_AUDIOCHECK=1` を付けて実機で起動すると、効果音を順に鳴らして実際の出力を記録する（`AudioCheck.cs`）
 - [ ] M PLUS Rounded 1c の著作権表示とライセンスを、公開時にアプリ内かストア説明へ載せる（`Assets/UI/Fonts/README.txt`）
-- [x] お客さんの猫: お菓子を欲しがっているのは猫、という設定。3 びき（ミルク = 白、キャラメル = 茶トラ、クッキー = はちわれ）× 6 表情（`python3 ArtSource/scripts/generate_cat_sprites.py`）。注文カードは猫の吹き出しで、届いたお菓子は猫が食べる。表情と動きは `CatView.cs`、ことばは `Stages.wish`（使う文字は自動でフォントに入る）
+- [x] お客さんの猫: お菓子を欲しがっているのは猫、という設定。3 びき（ミルク = 白、キャラメル = 茶トラ、クッキー = はちわれ）× 6 表情（`python3 ArtSource/scripts/generate_cat_sprites.py`）。毛は 1 本ずつ描いている（`fur`。長さと向きは `flow`）。注文カードは猫の吹き出しで、届いたお菓子は猫が食べる。表情と動きは `CatView.cs`、ことばは `Stages.wish`（使う文字は自動でフォントに入る）
 - [x] ステージ 6〜10: 箱に入ったお菓子（`GiftBox.cs`、絵は `generate_box_sprites.py`）。箱は動かず、となりで合成すると開いて中身が出る。リボンつきは 2 回。10 は奥のケーキのまわりでお祝い（`StageFlow.Party`）
 - [ ] BGM
 

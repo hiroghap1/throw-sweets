@@ -14,7 +14,7 @@ public class SweetSpawner : MonoBehaviour
     public SweetData NextData { get; private set; }
 
     [Header("入れ替え（NEXT をタップ）")]
-    [Tooltip("1 ゲームで使える回数。いずれアイテムにするときは、持っている数をここへ入れる")]
+    [Tooltip("1 ゲームごとに無料で使える回数。使い切ったら、アイテムの「いれかえ」を使う")]
     public int swaps = 3;
     public RectTransform nextCard;
     public Image swapBadge;
@@ -24,7 +24,8 @@ public class SweetSpawner : MonoBehaviour
     private int heldVariant;
 
     /// <summary>最後の 1 投では次のお菓子が無いので、入れ替えられない</summary>
-    public bool CanSwap => swaps > 0 && Current != null && !PauseMenu.IsPaused && !GameManager.Instance.IsGameOver && HasNext;
+    public bool CanSwap => SwapsLeft > 0 && Current != null && !PauseMenu.IsPaused && !GameManager.Instance.IsGameOver && HasNext;
+    private int SwapsLeft => swaps + Items.Count(Items.Kind.Swap);
     private static bool HasNext => StageFlow.Instance == null || StageFlow.Instance.ThrowsLeft > 1;
 
     private readonly List<int> bag = new(); // ステージで、まだ出していないお菓子
@@ -92,7 +93,8 @@ public class SweetSpawner : MonoBehaviour
     public void Swap()
     {
         if (!CanSwap) return;
-        swaps--;
+        if (swaps > 0) swaps--;
+        else Items.Use(Items.Kind.Swap);
         SweetData data = NextData;
         int variant = nextVariant;
         NextData = Current.data;
@@ -109,11 +111,19 @@ public class SweetSpawner : MonoBehaviour
         fx.Stream(hand, card);
     }
 
-    private void ShowSwaps()
+    /// <summary>手元のお菓子を、アイテムに取り替える</summary>
+    public void Replace(SweetData data)
+    {
+        Destroy(Current.gameObject);
+        Hold(data, 0);
+        Current.GetComponentInChildren<SweetFace>().Pop();
+    }
+
+    public void ShowSwaps()
     {
         if (swapBadge == null) return;
-        swapText.text = $"×{swaps}";
-        swapBadge.color = swaps > 0 && HasNext ? new Color(0.47f, 0.74f, 0.58f) : new Color(0.72f, 0.66f, 0.62f);
+        swapText.text = $"×{SwapsLeft}";
+        swapBadge.color = SwapsLeft > 0 && HasNext ? new Color(0.47f, 0.74f, 0.58f) : new Color(0.72f, 0.66f, 0.62f);
     }
 
     private void Hold(SweetData data, int variant)

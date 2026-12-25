@@ -11,6 +11,8 @@
   OpenBox.wav      箱が開く           : ふたが「ぽんっ」と外れ、きらめきが上がる
   Eat.wav          猫が食べる         : 「もぐ、もぐ、もぐ」
   Meow.wav         猫のひと声         : 「にゃ」
+  Punch.wav        ねこパンチ         : 肉球の「ぽむっ」
+  Star.wav         星がたまる         : 小さなベル 1 つ
 """
 import wave
 from pathlib import Path
@@ -187,6 +189,19 @@ def meow():
     return room(x * env, .12)
 
 
+def punch():
+    """肉球が当たる「ぽむっ」。はずむように少し音程が戻る"""
+    t = t_(.22)
+    f = 210 + 330 * np.exp(-t * 34) + 90 * np.sin(np.pi * np.clip(t / .16, 0, 1)) ** 2
+    pop = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 17) * np.minimum(t / .002, 1)
+    puff = band(rng.standard_normal(len(t)), 400, 2600) * np.exp(-t * 60)
+    return room(mix([(0, pop), (0, .30 * puff / np.abs(puff).max())]), .10)
+
+
+def star():
+    return room(mix([(0, bell(note(86), .6, .9)), (.05, bell(note(93), .7, .5))]), .2)
+
+
 if __name__ == "__main__":
     save("Throw", throw(), .55)
     save("Land", land(), .60)
@@ -199,3 +214,5 @@ if __name__ == "__main__":
     save("OpenBox", open_box(), .60)
     save("Eat", eat(), .55)
     save("Meow", meow(), .50)
+    save("Punch", punch(), .62)
+    save("Star", star(), .45)

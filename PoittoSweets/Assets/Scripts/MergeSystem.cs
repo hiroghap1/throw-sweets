@@ -12,15 +12,16 @@ public class MergeSystem : MonoBehaviour
 
     public void Merge(SweetController a, SweetController b)
     {
+        SweetData from = a.Wild ? b.data : a.data; // にじいろマカロンは、相手と同じお菓子としてふるまう
         // 最大ティア同士は合成しない
-        if (a.data.tier >= tiers.Length) return;
+        if (from.tier >= tiers.Length) return;
 
         a.isMerging = b.isMerging = true;
-        SweetData next = tiers[a.data.tier]; // tier は 1 始まりのため [tier] が次ティア
+        SweetData next = tiers[from.tier]; // tier は 1 始まりのため [tier] が次ティア
         Vector3 mid = (a.transform.position + b.transform.position) * 0.5f;
         Vector3 velocity = (a.GetComponent<Rigidbody>().linearVelocity + b.GetComponent<Rigidbody>().linearVelocity) * 0.5f;
         velocity.y = Mathf.Min(velocity.y, 0f);
-        float startScale = a.data.radius / next.radius;
+        float startScale = from.radius / next.radius;
         Destroy(a.gameObject);
         Destroy(b.gameObject);
         int combo = GameManager.Instance.AddMergeScore(next.scoreOnMerge);

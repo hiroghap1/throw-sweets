@@ -10,8 +10,8 @@ public class PauseMenu : MonoBehaviour
     public GameObject panel;
     [Tooltip("この範囲から始まった指の動きは、投げる操作として扱わない")]
     public RectTransform pauseButton;
-    [Tooltip("同じく、投げる操作として扱わない範囲（NEXT の入れ替え）")]
-    public RectTransform[] swapButton;
+    [Tooltip("同じく、投げる操作として扱わない範囲（NEXT の入れ替えとアイテム）")]
+    public RectTransform[] otherButtons;
 
     private static PauseMenu instance;
 
@@ -57,7 +57,7 @@ public class PauseMenu : MonoBehaviour
     }
 
     public static bool IsOverButton(Vector2 screenPoint) =>
-        instance != null && (Contains(instance.pauseButton, screenPoint) || System.Array.Exists(instance.swapButton, rt => Contains(rt, screenPoint)));
+        instance != null && (Contains(instance.pauseButton, screenPoint) || System.Array.Exists(instance.otherButtons, rt => Contains(rt, screenPoint)));
 
     private static bool Contains(RectTransform rt, Vector2 screenPoint)
     {

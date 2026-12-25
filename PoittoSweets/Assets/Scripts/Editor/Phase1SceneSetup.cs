@@ -50,6 +50,7 @@ public static class Phase1SceneSetup
     // quad = 絵を貼る板の大きさ、top = 絵の上端の高さ（どちらも直径比。生成スクリプトの値と一致させる）、shadow = 接地影の倍率
     private static readonly System.Collections.Generic.Dictionary<int, (string[] names, float quad, float top, float shadow)> SweetSprites = new()
     {
+        { 0, (new[] { "Rainbow_Macaron" }, 1f / 0.92f, 0.47f, 1f) }, // アイテムの「にじいろマカロン」
         { 1, (new[] { "T01_Macaron_Mint" }, 1f / 0.92f, 0.47f, 1f) },
         { 2, (new[] { "T02_Macaron_Pink" }, 1f / 0.92f, 0.47f, 1f) },
         { 3, (new[] { "T03_ChocoPuff" }, 1f / 0.92f, 0.47f, 1f) },
@@ -221,6 +222,11 @@ public static class Phase1SceneSetup
             });
         ConfigureSprite("Assets/UI/PauseButton.png", Vector4.zero);
         foreach (string name in new[] { "StarOn", "StarOff", "Check", "Swap", "Sparkle", "Heart", "Paper", "Rays", "BubbleTail", "WishTail" }) ConfigureSprite($"Assets/UI/{name}.png", Vector4.zero);
+        foreach (string name in new[] { "Paw", "Gift" }) // 大きな絵を小さくも使うので、縮小用の絵も持つ
+        {
+            ConfigureSprite($"Assets/UI/{name}.png", Vector4.zero);
+            ConfigureTexture($"Assets/UI/{name}.png", ti => ti.mipmapEnabled = true);
+        }
         ConfigureSprite("Assets/UI/MenuButton.png", new Vector4(62, 62, 62, 62));
         ConfigureSprite("Assets/UI/CardFrame.png", new Vector4(40, 40, 40, 40));
         ConfigureSprite("Assets/UI/CardInner.png", new Vector4(30, 30, 30, 30));
@@ -307,13 +313,14 @@ public static class Phase1SceneSetup
         shadowMat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Environment/SoftShadow.png");
         MakeTransparentUnlit(shadowMat, -50); // 影は必ずお菓子とガイドの下
 
-        for (int i = 0; i < tiers.Length; i++)
+        SweetData[] all = tiers.Append(LoadRainbow()).ToArray();
+        for (int i = 0; i < all.Length; i++)
         {
-            SweetData data = tiers[i];
+            SweetData data = all[i];
             Texture2D[] sprites = SweetSprites.TryGetValue(data.tier, out var art)
                 ? art.names.Select(SweetSpritePath).Select(AssetDatabase.LoadAssetAtPath<Texture2D>).Where(t => t != null).ToArray()
                 : Array.Empty<Texture2D>();
-            Material mat = GetOrCreateMaterial($"Assets/Materials/Sweets/{data.name}.mat", "Universal Render Pipeline/Lit", TierColors[i]);
+            Material mat = GetOrCreateMaterial($"Assets/Materials/Sweets/{data.name}.mat", "Universal Render Pipeline/Lit", TierColors[i % TierColors.Length]);
             mat.SetFloat("_Smoothness", 0.55f);
 
             // Blender モデル（直径 1m・原点中心）があればそれを使い、なければ色分け球
@@ -387,6 +394,23 @@ public static class Phase1SceneSetup
             EditorUtility.SetDirty(data);
         }
         CreateBoxPrefab(physMat, spriteMat, shadowMat, tiers.Length);
+    }
+
+    // ティア 0 = にじいろマカロン。大きさと重さはピンクのマカロンと同じ。合成の順番には入らないので、別のフォルダに置く
+    private static SweetData LoadRainbow()
+    {
+        const string folder = "Assets/ScriptableObjects/Items", path = folder + "/Rainbow.asset";
+        var data = AssetDatabase.LoadAssetAtPath<SweetData>(path);
+        if (data != null) return data;
+        if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder("Assets/ScriptableObjects", "Items");
+        data = ScriptableObject.CreateInstance<SweetData>();
+        data.tier = 0;
+        data.displayName = Items.Info[(int)Items.Kind.Rainbow].name;
+        data.radius = 0.36f;
+        data.mass = 1.1f;
+        data.dropWeight = 0f;
+        AssetDatabase.CreateAsset(data, path);
+        return data;
     }
 
     private const string BoxPrefabPath = "Assets/Prefabs/GiftBox.prefab";
@@ -889,13 +913,16 @@ public static class Phase1SceneSetup
         flow.resultInfo.font = japanese;
         flow.resultInfo.fontSize = 50;
 
+        ItemBar items = BuildItems(hud, flow, spawner, scoreFont, labelFont, japanese);
         BuildPauseMenu(hud, pauseImage, scoreFont, labelFont);
         BuildUiFx(hud, flow, japanese);
+        items.paw = CreateImage(flow.flyLayer, "Paw", "Assets/UI/Paw.png", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(500, 1500), Image.Type.Simple).rectTransform;
+        items.paw.pivot = new Vector2(0.5f, (2f + 0.68f) / 3f); // 肉球の真ん中
         hud.AddComponent<SafeAreaTop>().targets = new[]
         {
             gm.scoreText.rectTransform, gm.comboText.rectTransform, pauseImage.rectTransform, card.rectTransform,
             (RectTransform)flow.orderCard.transform, (RectTransform)flow.throwsCard.transform, (RectTransform)flow.cat.transform,
-        };
+        }.Concat(items.buttons.Select(b => (RectTransform)b.root.transform)).ToArray();
     }
 
     // TMP 既定フォントのマテリアルを複製し、縁取り付きにする
@@ -907,7 +934,7 @@ public static class Phase1SceneSetup
         var menu = hud.AddComponent<PauseMenu>();
         menu.panel = veil.gameObject;
         menu.pauseButton = pauseImage.rectTransform;
-        menu.swapButton = new[] { "NextCard", "SwapBadge" }.Select(n => GameObject.Find(n).GetComponent<RectTransform>()).ToArray();
+        menu.otherButtons = new[] { "NextCard", "SwapBadge", "RainbowButton", "PawButton" }.Select(n => GameObject.Find(n).GetComponent<RectTransform>()).ToArray();
         AddButton(pauseImage, menu.Pause);
         AddButton(CreateMenuButton(inner.transform, "ResumeButton", "RESUME", 172, HudPink, labelFont), menu.Resume);
         AddButton(CreateMenuButton(inner.transform, "RetryButton", "RETRY", 0, HudGreen, labelFont), menu.Retry);
@@ -1000,9 +1027,10 @@ public static class Phase1SceneSetup
 
     private static void BuildResultPanel(GameObject hud, StageFlow flow, Material scoreFont, Material labelFont)
     {
-        var (veil, inner, title) = CreatePanel(hud, "ResultPanel", "CLEAR!", new Vector2(760, 1170), scoreFont);
+        var (veil, inner, title) = CreatePanel(hud, "ResultPanel", "CLEAR!", new Vector2(760, 1300), scoreFont);
         flow.resultPanel = veil.gameObject;
         flow.resultCard = (RectTransform)inner.transform.parent;
+        flow.resultCard.anchoredPosition = new Vector2(0, -30); // 上に座る猫の耳が切れないように
         Image rays = CreateImage(veil.transform, "Rays", "Assets/UI/Rays.png", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * 2000, Image.Type.Simple);
         rays.color = new Color(1f, 0.90f, 0.58f, 0.5f);
         rays.transform.SetAsFirstSibling(); // カードの後ろ
@@ -1012,15 +1040,15 @@ public static class Phase1SceneSetup
         flow.starOff = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/UI/StarOff.png");
         var mid = new Vector2(0.5f, 0.5f);
         flow.resultStars = Enumerable.Range(0, 3)
-            .Select(i => CreateImage(inner.transform, $"Star{i}", "Assets/UI/StarOff.png", mid, new Vector2((i - 1) * 195, i == 1 ? 362 : 337), Vector2.one * 185, Image.Type.Simple)).ToArray();
+            .Select(i => CreateImage(inner.transform, $"Star{i}", "Assets/UI/StarOff.png", mid, new Vector2((i - 1) * 195, i == 1 ? 430 : 405), Vector2.one * 185, Image.Type.Simple)).ToArray();
         flow.resultCats = Enumerable.Range(0, 3)
             .Select(i => CreateCat(flow.resultCard, $"Cat{i}", i, new Vector2(0.5f, 1f), new Vector2((i - 1) * 235, i == 1 ? -8 : -12), i == 1 ? 350 : 290)).ToArray();
         flow.resultInfo = CreateText(inner.transform, "Info", "12 THROWS", 62, mid, new Vector2(0, 160), new Vector2(640, 150), HudBrown, labelFont);
         flow.resultInfo.fontStyle = FontStyles.Bold;
-        flow.nextButton = CreateMenuButton(inner.transform, "NextStageButton", "NEXT", -20, HudPink, labelFont).gameObject;
+        flow.nextButton = CreateMenuButton(inner.transform, "NextStageButton", "NEXT", -78, HudPink, labelFont).gameObject;
         AddButton(flow.nextButton.GetComponent<Image>(), flow.NextStage);
-        AddButton(CreateMenuButton(inner.transform, "ResultRetryButton", "RETRY", -190, HudGreen, labelFont), flow.Retry);
-        AddButton(CreateMenuButton(inner.transform, "ResultStagesButton", "STAGES", -360, HudCaramel, labelFont), flow.ToSelect);
+        AddButton(CreateMenuButton(inner.transform, "ResultRetryButton", "RETRY", -234, HudGreen, labelFont), flow.Retry);
+        AddButton(CreateMenuButton(inner.transform, "ResultStagesButton", "STAGES", -390, HudCaramel, labelFont), flow.ToSelect);
         veil.gameObject.SetActive(false);
     }
 
@@ -1077,6 +1105,115 @@ public static class Phase1SceneSetup
         veil.gameObject.SetActive(false);
     }
 
+    // 星のメーター: 星 5 つと、その先のプレゼント
+    private static StarGauge CreateGauge(Transform parent, Vector2 pos, TMP_FontAsset japanese)
+    {
+        var mid = new Vector2(0.5f, 0.5f);
+        var root = new GameObject("Gauge", typeof(RectTransform)).GetComponent<RectTransform>();
+        root.SetParent(parent, false);
+        root.anchoredPosition = pos;
+        root.sizeDelta = new Vector2(480, 130);
+        var gauge = root.gameObject.AddComponent<StarGauge>();
+        gauge.stars = Enumerable.Range(0, Items.StarsPerGift)
+            .Select(i => CreateImage(root, $"Star{i}", "Assets/UI/StarOff.png", mid, new Vector2(-200 + i * 68, 22), Vector2.one * 66, Image.Type.Simple)).ToArray();
+        gauge.gift = CreateImage(root, "Gift", "Assets/UI/Gift.png", mid, new Vector2(182, 4), Vector2.one * 124, Image.Type.Simple).rectTransform;
+        gauge.label = CreateText(root, "Label", "あと5つで プレゼント！", 32, mid, new Vector2(-64, -40), new Vector2(360, 50), HudBrown);
+        gauge.label.font = japanese;
+        gauge.on = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/UI/StarOn.png");
+        gauge.off = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/UI/StarOff.png");
+        return gauge;
+    }
+
+    // アイテムの絵。kind = Items.Kind
+    private static GameObject CreateItemIcon(Transform parent, Items.Kind kind, Vector2 pos, float size)
+    {
+        var mid = new Vector2(0.5f, 0.5f);
+        if (kind == Items.Kind.Rainbow)
+        {
+            RawImage icon = CreateRaw(parent, "Icon", pos, size);
+            StageFlow.SetIcon(icon, LoadRainbow());
+            return icon.gameObject;
+        }
+        if (kind == Items.Kind.Paw) // 手のひらだけを切り取る
+        {
+            RawImage icon = CreateRaw(parent, "Icon", pos, size);
+            icon.texture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/UI/Paw.png");
+            icon.uvRect = new Rect(0.18f, (2f + 0.345f) / 3f, 0.62f, 0.62f / 3f);
+            return icon.gameObject;
+        }
+        Image disc = CreateImage(parent, "Icon", "Assets/UI/MenuButton.png", mid, pos, Vector2.one * (size * 0.88f), Image.Type.Sliced);
+        disc.pixelsPerUnitMultiplier = 124f / (size * 0.88f); // 角を丸めきって円にする
+        disc.color = HudGreen;
+        CreateImage(disc.transform, "Arrows", "Assets/UI/Swap.png", mid, Vector2.zero, Vector2.one * (size * 0.66f), Image.Type.Simple).color = HudCream;
+        return disc.gameObject;
+    }
+
+    // 猫の下のアイテムボタン、星のメーター、プレゼントを開ける画面
+    private static ItemBar BuildItems(GameObject hud, StageFlow flow, SweetSpawner spawner, Material scoreFont, Material labelFont, TMP_FontAsset japanese)
+    {
+        var mid = new Vector2(0.5f, 0.5f);
+        var bar = hud.AddComponent<ItemBar>();
+        flow.items = bar;
+        bar.spawner = spawner;
+        bar.rainbow = LoadRainbow();
+
+        ItemBar.Slot Button(string name, Items.Kind kind, float y, UnityEngine.Events.UnityAction use)
+        {
+            Image frame = CreateImage(hud.transform, name, "Assets/UI/CardFrame.png", new Vector2(0f, 1f), new Vector2(22, y), new Vector2(136, 136), Image.Type.Sliced);
+            frame.transform.SetSiblingIndex(flow.cat.transform.GetSiblingIndex() + 1); // 説明や結果の画面より後ろ
+            CreateImage(frame.transform, "Inner", "Assets/UI/CardInner.png", mid, Vector2.zero, new Vector2(112, 112), Image.Type.Sliced);
+            CreateItemIcon(frame.transform, kind, Vector2.zero, 104);
+            Image badge = CreateImage(frame.transform, "Badge", "Assets/UI/MenuButton.png", new Vector2(1f, 0f), new Vector2(16, -14), new Vector2(84, 50), Image.Type.Sliced);
+            badge.pixelsPerUnitMultiplier = 2.6f;
+            badge.color = HudGreen;
+            var count = CreateText(badge.transform, "Count", "×1", 36, mid, new Vector2(0, 1), new Vector2(84, 50), HudCream, labelFont);
+            count.fontStyle = FontStyles.Bold;
+            AddButton(frame, use);
+            return new ItemBar.Slot { kind = kind, root = frame.gameObject, count = count };
+        }
+        bar.buttons = new[] { Button("RainbowButton", Items.Kind.Rainbow, -506, bar.UseRainbow), Button("PawButton", Items.Kind.Paw, -668, bar.UsePaw) };
+
+        // ステージ選択の下: メーターと、持っているアイテム
+        Image strip = CreateImage(flow.selectPanel.transform, "GaugeCard", "Assets/UI/CardFrame.png", mid, new Vector2(0, -858), new Vector2(920, 178), Image.Type.Sliced);
+        Image stripInner = CreateImage(strip.transform, "Inner", "Assets/UI/CardInner.png", mid, Vector2.zero, new Vector2(892, 150), Image.Type.Sliced);
+        flow.selectGauge = CreateGauge(stripInner.transform, new Vector2(-180, 0), japanese);
+        bar.owned = new[] { Items.Kind.Rainbow, Items.Kind.Paw, Items.Kind.Swap }.Select((kind, i) =>
+        {
+            GameObject icon = CreateItemIcon(stripInner.transform, kind, new Vector2(150 + i * 122, 20), 92);
+            var count = CreateText(stripInner.transform, $"Owned{i}", "×0", 36, mid, new Vector2(150 + i * 122, -48), new Vector2(110, 46), HudBrown, labelFont);
+            count.fontStyle = FontStyles.Bold;
+            return new ItemBar.Slot { kind = kind, root = icon, count = count };
+        }).ToArray();
+        flow.resultGauge = CreateGauge(flow.resultInfo.transform.parent, new Vector2(0, 92), japanese);
+
+        // プレゼント
+        var (veil, inner, _) = CreatePanel(hud, "GiftPanel", "PRESENT!", new Vector2(760, 1120), scoreFont);
+        bar.giftPanel = veil.gameObject;
+        veil.color = new Color(0.29f, 0.16f, 0.09f, 0.86f); // 後ろの結果画面と猫が重なって見えないように、濃くする
+        bar.giftCard = (RectTransform)inner.transform.parent;
+        bar.giftCard.anchoredPosition = new Vector2(0, -60);
+        bar.giftCat = CreateCat(bar.giftCard, "Cat", 0, new Vector2(0.5f, 1f), new Vector2(0, -8), 340);
+        Image rays = CreateImage(inner.transform, "Rays", "Assets/UI/Rays.png", mid, new Vector2(0, 205), Vector2.one * 470, Image.Type.Simple);
+        rays.color = new Color(1f, 0.84f, 0.45f, 0.75f);
+        bar.giftRays = rays.rectTransform;
+        bar.giftBox = CreateImage(inner.transform, "Box", "Assets/UI/Gift.png", mid, new Vector2(0, 205), Vector2.one * 330, Image.Type.Simple).rectTransform;
+        bar.giftPicture = new GameObject("Picture", typeof(RectTransform)).GetComponent<RectTransform>();
+        bar.giftPicture.SetParent(inner.transform, false);
+        bar.giftPicture.anchoredPosition = new Vector2(0, 205);
+        bar.giftIcons = new[] { Items.Kind.Rainbow, Items.Kind.Paw, Items.Kind.Swap }.Select(kind => CreateItemIcon(bar.giftPicture, kind, Vector2.zero, 290)).ToArray();
+        bar.giftName = CreateText(inner.transform, "Name", Items.Info[0].name, 60, mid, new Vector2(0, -52), new Vector2(630, 90), HudBrown);
+        bar.giftName.font = japanese;
+        FitText(bar.giftName, 36, 60);
+        bar.giftText = CreateText(inner.transform, "Text", Items.Info[0].text, 42, mid, new Vector2(0, -168), new Vector2(620, 130), HudBrown);
+        bar.giftText.font = japanese;
+        FitText(bar.giftText, 28, 42);
+        Image ok = CreateMenuButton(inner.transform, "GiftOkButton", "OK", -334, HudPink, labelFont);
+        AddButton(ok, bar.GiftOk);
+        bar.giftOk = ok.gameObject;
+        veil.gameObject.SetActive(false);
+        return bar;
+    }
+
     // 枠に入る大きさまで縮める。改行は文のほうで決める
     private static void FitText(TextMeshProUGUI text, float min, float max)
     {
@@ -1116,8 +1253,8 @@ public static class Phase1SceneSetup
     }
 
     // 画面に出す日本語。ここに無い文字は表示できないので、文言を増やしたら足す
-    private static string JapaneseText => FixedText + string.Concat(Stages.CatNames) + string.Concat(Stages.All.Select(s => s.wish + s.hint)).Replace("\n", "");
-    private const string FixedText = "おなか すいたにゃ…少ない数でクリアすると 星アップ！いいね！すごい！さいこう！てんさい！投以内投でクリア！パーフェクト！あと投へらすと つもう一度チャレンジ！0123456789";
+    private static string JapaneseText => FixedText + string.Concat(Items.Info.Select(i => i.name + i.text)).Replace("\n", "") + string.Concat(Stages.CatNames) + string.Concat(Stages.All.Select(s => s.wish + s.hint)).Replace("\n", "");
+    private const string FixedText = "おなか すいたにゃ…少ない数でクリアすると 星アップ！いいね！すごい！さいこう！てんさい！投以内投でクリア！パーフェクト！あと投へらすと つもう一度チャレンジ！あとつで プレゼント！プレゼントだにゃ！0123456789";
 
     // M PLUS Rounded 1c（SIL Open Font License。Assets/UI/Fonts/README.txt）から、使う文字だけの字形を作る
     private static TMP_FontAsset CreateJapaneseFont()
@@ -1234,6 +1371,8 @@ public static class Phase1SceneSetup
         sound.openBoxClip = LoadSound("OpenBox");
         sound.eatClip = LoadSound("Eat");
         sound.meowClip = LoadSound("Meow");
+        sound.punchClip = LoadSound("Punch");
+        sound.starClip = LoadSound("Star");
     }
 
     private static AudioClip LoadSound(string name)
@@ -1244,6 +1383,7 @@ public static class Phase1SceneSetup
             var settings = importer.defaultSampleSettings;
             settings.loadType = AudioClipLoadType.DecompressOnLoad; // 短い音なので展開しておき、遅れなく鳴らす
             settings.compressionFormat = AudioCompressionFormat.ADPCM;
+            settings.preloadAudioData = true; // 起動時に読んでおく（鳴らす瞬間に読み込むと、最初の 1 回が遅れる）
             importer.defaultSampleSettings = settings;
             importer.SaveAndReimport();
         }

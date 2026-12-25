@@ -39,7 +39,12 @@ public static class Playtest
         {
             string dir = Arg("-playtestOut");
             // 途中で例外が出ると進まなくなるので、記録して終わる
-            Application.logMessageReceived += (message, _, type) => { if (type == LogType.Exception) EditorApplication.Exit(1); };
+            Application.logMessageReceived += (message, stack, type) =>
+            {
+                if (type != LogType.Exception) return;
+                Console.WriteLine($"[Playtest] 例外で中止: {message}\n{stack}");
+                EditorApplication.Exit(1);
+            };
             Directory.CreateDirectory(dir);
             UnityEngine.Random.InitState(3);
             Time.captureDeltaTime = 1f / 60f;
@@ -226,6 +231,86 @@ public static class Playtest
                 yield return Shot(Path.Combine(dir, $"party{n}.png"), 1080, 1920);
             }
             Debug.Log($"[Playtest] 最後のステージ クリア={GameManager.Instance.Cleared} 題={StageFlow.Instance.resultTitle.text} 猫={StageFlow.Instance.resultCats.Count(c => c.gameObject.activeSelf)} 次へボタンなし={!StageFlow.Instance.nextButton.activeSelf}");
+            yield return CheckItems(dir);
+        }
+
+        // 星を 5 つ集めるとプレゼント → にじいろマカロン / ねこパンチ / いれかえ
+        private static IEnumerator CheckItems(string dir)
+        {
+            static int N(Items.Kind k) => Items.Count(k);
+            var bar = FindFirstObjectByType<ItemBar>();
+            for (int f = 0; f < 600 && !bar.giftOk.activeInHierarchy; f++)
+            {
+                if (f % 20 == 0 && bar.giftPanel.activeSelf) yield return Shot(Path.Combine(dir, "gift_box.png"), 1080, 1920);
+                yield return null;
+            }
+            for (int f = 0; f < 30; f++) yield return null;
+            Debug.Log($"[Playtest] プレゼント={bar.giftPanel.activeSelf} 中身={bar.giftName.text} 数=({N(Items.Kind.Rainbow)}, {N(Items.Kind.Paw)}, {N(Items.Kind.Swap)}) メーターの残り={Items.Gauge}");
+            yield return Shot(Path.Combine(dir, "gift.png"), 1080, 1920);
+            yield return Click("GiftOkButton");
+            for (int f = 0; f < 60; f++) yield return null;
+            Debug.Log($"[Playtest] プレゼントが閉じた={!bar.giftPanel.activeSelf}");
+            yield return Shot(Path.Combine(dir, "gift_after.png"), 1080, 1920);
+
+            // 残り 2 種類は、選択画面で続けて開く（たまっていた星の分）
+            Items.AddStars(10);
+            yield return Click("ResultStagesButton");
+            for (int f = 0; f < 10; f++) yield return null; // シーンの読み直しを待つ
+            for (int n = 0; n < 2; n++)
+            {
+                bar = FindFirstObjectByType<ItemBar>();
+                for (int f = 0; f < 200 && !bar.giftOk.activeInHierarchy; f++) yield return null;
+                for (int f = 0; f < 30; f++) yield return null;
+                yield return Shot(Path.Combine(dir, $"gift_{n + 2}.png"), 1080, 1920);
+                yield return Click("GiftOkButton");
+                for (int f = 0; f < 10; f++) yield return null;
+            }
+            for (int f = 0; f < 60; f++) yield return null;
+            Debug.Log($"[Playtest] 3 種類そろった=({N(Items.Kind.Rainbow)}, {N(Items.Kind.Paw)}, {N(Items.Kind.Swap)}) 閉じた={!bar.giftPanel.activeSelf}");
+            yield return Shot(Path.Combine(dir, "select_items.png"), 1080, 1920);
+            yield return Shot(Path.Combine(dir, "select_items_iphone.png"), 1179, 2556);
+
+            yield return Click("Stage7");
+            for (int i = 0; i < 40; i++) yield return null;
+            yield return Click("StartButton");
+            for (int i = 0; i < 20; i++) yield return null;
+            yield return Shot(Path.Combine(dir, "item_hud.png"), 1080, 1920);
+            yield return Shot(Path.Combine(dir, "item_hud_iphone.png"), 1179, 2556);
+            var input = FindFirstObjectByType<InputHandler>();
+            var spawner = input.spawner;
+            int throws = StageFlow.Instance.ThrowsLeft, delivered = SoundPlayer.DeliverCount;
+            SweetData five = MergeSystem.Instance.tiers[4];
+            Instantiate(five.prefab, new Vector3(0f, InputHandler.SurfaceY(1.5f) + five.radius, 1.5f), Quaternion.identity).GetComponent<SweetController>().OnLaunched();
+            input.SetAim(0f, 0f);
+            yield return Click("RainbowButton");
+            for (int f = 0; f < 6; f++) yield return null;
+            Debug.Log($"[Playtest] にじいろを持った={spawner.Current.Wild} 残り={N(Items.Kind.Rainbow)} 投げる数は変わらない={throws == StageFlow.Instance.ThrowsLeft} 手元は1つ={SweetController.All.Count(s => !s.Launched) == 1}");
+            yield return Shot(Path.Combine(dir, "item_rainbow.png"), 1080, 1920);
+            spawner.Throw(input.ThrowVelocity(spawner.Current.data.radius));
+            for (int f = 0; f < 200; f++) yield return null;
+            Debug.Log($"[Playtest] にじいろ + ティア5 → ティア6 が届いた={SoundPlayer.DeliverCount == delivered + 1}");
+
+            foreach (var (tier, x, z) in new[] { (1, -0.8f, 0.2f), (3, 0.7f, 0.6f), (4, -0.6f, 1.6f), (7, 0.4f, 3.2f) })
+            {
+                SweetData d = MergeSystem.Instance.tiers[tier - 1];
+                var body = Instantiate(d.prefab, new Vector3(x, InputHandler.SurfaceY(z) + d.radius, z), Quaternion.identity);
+                body.GetComponent<Rigidbody>().isKinematic = true; // 順番を確かめるため、動かさない
+                body.GetComponent<SweetController>().OnLaunched();
+            }
+            for (int f = 0; f < 60; f++) yield return null;
+            yield return Click("PawButton");
+            for (int n = 0; n < 8; n++)
+            {
+                for (int f = 0; f < 4; f++) yield return null;
+                yield return Shot(Path.Combine(dir, $"paw{n}.png"), 1080, 1920);
+            }
+            for (int f = 0; f < 80; f++) yield return null;
+            Debug.Log($"[Playtest] ねこパンチ: のこったのは={string.Join(",", SweetController.All.Where(s => s.Launched).Select(s => s.data.tier))}（7 だけなら正しい） 回数={SoundPlayer.PunchCount} 残り={N(Items.Kind.Paw)} ボタンが消えた={GameObject.Find("PawButton") == null}");
+
+            spawner.swaps = 0;
+            yield return Click("NextCard");
+            for (int f = 0; f < 5; f++) yield return null;
+            Debug.Log($"[Playtest] 無料の回数を使い切ったあとの入れ替え: アイテムの残り={N(Items.Kind.Swap)}（2 → 1）");
         }
 
         // 選択画面からステージに入る。from = いまの画面から選択へ戻るためのボタン

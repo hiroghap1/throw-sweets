@@ -82,6 +82,10 @@ public class StageFlow : MonoBehaviour
     public CatView[] resultCats;
     public Sprite starOn, starOff;
 
+    [Header("星のメーターとアイテム")]
+    public ItemBar items;
+    public StarGauge selectGauge, resultGauge;
+
     /// <summary>あと何回投げられるか（いま持っている分を含む）</summary>
     public int ThrowsLeft { get; private set; } = int.MaxValue;
     public int Used { get; private set; }
@@ -121,6 +125,7 @@ public class StageFlow : MonoBehaviour
         {
             for (int i = 0; i < tiles.Length; i++) SetStars(tiles[i].stars, Progress.Stars(i + 1));
             bestText.text = Progress.Best > 0 ? $"BEST {Progress.Best:N0}" : "";
+            StartCoroutine(items.Fill(selectGauge, 0));
         }
         if (!stage) return;
 
@@ -293,6 +298,7 @@ public class StageFlow : MonoBehaviour
         if (cleared)
         {
             stars = Stage.Stars(Used);
+            Items.AddStars(stars);
             Progress.SaveStars(Current, stars);
         }
         int best = Progress.Best;
@@ -313,7 +319,10 @@ public class StageFlow : MonoBehaviour
         }
         SoundPlayer.Meow();
         nextButton.SetActive(cleared && Current < Stages.All.Length);
-        resultInfo.rectTransform.anchoredPosition = new Vector2(0f, nextButton.activeSelf ? 178f : 60f);
+        resultInfo.rectTransform.anchoredPosition = new Vector2(0f, nextButton.activeSelf ? 242f : cleared ? 180f : 90f);
+        resultGauge.gameObject.SetActive(cleared);
+        ((RectTransform)resultGauge.transform).anchoredPosition = new Vector2(0f, nextButton.activeSelf ? 86f : 10f);
+        if (cleared) resultGauge.Show(Items.Gauge - stars);
         foreach (var s in resultStars) s.gameObject.SetActive(Stage != null);
         SetStars(resultStars, 0);
         resultInfo.text = Current == Endless
@@ -339,6 +348,7 @@ public class StageFlow : MonoBehaviour
             resultStars[i].transform.localScale = Vector3.one;
         }
         foreach (var c in resultCats) c.Hop();
+        yield return items.Fill(resultGauge, stars);
     }
 
     // 奥のケーキのまわりで光がはじけ、紙ふぶきが降る

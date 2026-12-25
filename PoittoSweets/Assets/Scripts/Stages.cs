@@ -76,11 +76,11 @@ public static class Stages
     };
 }
 
-/// <summary>ステージごとの星と、エンドレスの最高点。自動テストでは保存しない（作業中のエディタの記録を汚さないため）</summary>
+/// <summary>ステージごとの星、エンドレスの最高点、アイテム。自動テストでは保存せず、終わるまで覚えておくだけにする（遊んでいる人の記録を汚さないため）</summary>
 public static class Progress
 {
-    public static int Stars(int stage) => PlayerPrefs.GetInt($"stars_{stage}", 0);
-    public static int Best => PlayerPrefs.GetInt("best_endless", 0);
+    public static int Stars(int stage) => Load($"stars_{stage}");
+    public static int Best => Load("best_endless");
 
     public static void SaveStars(int stage, int stars)
     {
@@ -92,9 +92,22 @@ public static class Progress
         if (score > Best) Save("best_endless", score);
     }
 
-    private static void Save(string key, int value)
+#if POITTO_AUTOPLAY
+    private static bool Trial => true;
+#else
+    private static bool Trial => Application.isBatchMode;
+#endif
+    private static readonly System.Collections.Generic.Dictionary<string, int> trial = new();
+
+    public static int Load(string key, int fallback = 0) => !Trial ? PlayerPrefs.GetInt(key, fallback) : trial.TryGetValue(key, out int v) ? v : fallback;
+
+    public static void Save(string key, int value)
     {
-        if (Application.isBatchMode) return;
+        if (Trial)
+        {
+            trial[key] = value;
+            return;
+        }
         PlayerPrefs.SetInt(key, value);
         PlayerPrefs.Save();
     }

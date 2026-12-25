@@ -1,0 +1,49 @@
+using System;
+using System.Collections;
+using System.Runtime.InteropServices;
+using UnityEngine;
+
+/// <summary>
+/// 音が出ないときの調査用。環境変数 POITTO_AUDIOCHECK=1 を付けて起動したときだけ働き、
+/// 効果音を順に鳴らして、実際に出力された大きさを記録する（ふだんの起動では何もしない）。
+///   xcrun devicectl device process launch --console --environment-variables '{"POITTO_AUDIOCHECK":"1"}' ...
+/// </summary>
+public class AudioCheck : MonoBehaviour
+{
+#if UNITY_IOS && !UNITY_EDITOR
+    [DllImport("__Internal")] private static extern string PoittoAudioSession();
+#else
+    private static string PoittoAudioSession() => "（iPhone 以外）";
+#endif
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Boot()
+    {
+        if (Environment.GetEnvironmentVariable("POITTO_AUDIOCHECK") == "1") new GameObject("__AudioCheck").AddComponent<AudioCheck>();
+    }
+
+    private IEnumerator Start()
+    {
+        yield return new WaitForSecondsRealtime(1f);
+        Debug.Log($"[AudioCheck] {PoittoAudioSession()} / Unity 音量={AudioListener.volume} 停止={AudioListener.pause} 出力={AudioSettings.outputSampleRate}Hz 受け手={FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Length}");
+        foreach (var (name, play) in new (string, Action)[]
+        {
+            ("投げる", () => SoundPlayer.Throw(0.5f)), ("着地", () => SoundPlayer.Land(0.5f, 6f)), ("合成", () => SoundPlayer.Merge(5)),
+            ("箱", SoundPlayer.OpenBox), ("食べる", SoundPlayer.Eat), ("鳴き声", SoundPlayer.Meow), ("クリア", SoundPlayer.Clear),
+        })
+        {
+            play();
+            float peak = 0f;
+            var buffer = new float[1024];
+            for (float end = Time.realtimeSinceStartup + 0.6f; Time.realtimeSinceStartup < end;)
+            {
+                AudioListener.GetOutputData(buffer, 0);
+                foreach (float v in buffer) peak = Mathf.Max(peak, Mathf.Abs(v));
+                yield return null;
+            }
+            Debug.Log($"[AudioCheck] {name} 出力の大きさ={peak:0.000}");
+            yield return new WaitForSecondsRealtime(0.8f);
+        }
+        Debug.Log("[AudioCheck] 終わり");
+    }
+}

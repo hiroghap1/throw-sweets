@@ -3,7 +3,7 @@
 実行: python3 ArtSource/scripts/generate_cat_sprites.py [確認用の名前]   （約 3 分）
 出力: PoittoSweets/Assets/Textures/Cats/Cat_<名前>.png 1536x1024, 3x2 セル
   上段 = 待っている / 瞬き / うれしい（バンザイ）   下段 = もぐもぐ / しょんぼり / わくわく（ほっぺに手）。CatView.Mood と同じ並び
-形を数式で定義してレイマーチで陰影を付け（カップケーキと同じ方法）、顔は 2D で重ねる。
+形を数式で定義してレイマーチで陰影を付け（カップケーキと同じ方法）、その上に毛を 1 本ずつ描き、顔は 2D で重ねる。
 表情ごとに、耳・手・首のかしげ方も変える。かわいく見せる決め手は「大きな頭、低い位置の大きな目、短い手足」。
 """
 import sys
@@ -16,8 +16,10 @@ from generate_sweet_sprites import INK, ROOT
 
 OUT = ROOT / "PoittoSweets" / "Assets" / "Textures" / "Cats"
 W, H, SS = 1100, 1100, 2
-SCALE = 372                      # 1 が何画素か
+SCALE = 356                      # 1 が何画素か
 PITCH = np.radians(6)
+HAIR = 1.                        # 毛の太さの倍率
+CENTER = (0., 0.)                # 画面の中央・足元に来る場所（ふだんは猫の足元。手を大きく描くときだけ動かす）
 BASE = .945                      # 足元を画面のどの高さに置くか
 CELL = 512
 NECK = np.array([0, .70])        # 首をかしげる中心
@@ -59,7 +61,7 @@ def cone(p, a, b, ra, rb, flat=1.):
     return out / max(1, flat) ** .5
 
 
-TAIL = CubicSpline(range(5), [(.30, .20, -.30), (.76, .16, -.24), (1.05, .38, -.16), (1.05, .66, -.10), (1.20, .86, -.06)])(np.linspace(0, 4, 25))
+TAIL = CubicSpline(range(5), [(.30, .20, -.30), (.72, .17, -.24), (1.02, .36, -.16), (1.05, .60, -.10), (1.14, .78, -.06)])(np.linspace(0, 4, 25))
 
 
 def rotate(x, y, deg):
@@ -130,6 +132,9 @@ def extra(p, pose, kind):
 
 
 def scene(p, pose, kind):
+    if kind == "Paw":                                                            # アイテムの「ねこパンチ」。足のうらと同じ形の手
+        none = np.full_like(p[0], 9)
+        return np.stack([none, smin(ell(p, (.40, .205, .64), (.235, .230, .17)), cone(p, (.40, .10, .50), (.46, -3.2, .40), .13, .21), .08), none, none])
     b = body(p, pose)
     return np.stack([head(p, pose), smin(b, arms(p, pose), .045), *extra(p, pose, kind)])
 
@@ -138,7 +143,7 @@ def march(pose, kind):
     w, h = W * SS, H * SS
     v, u = np.mgrid[0:h, 0:w].astype(np.float32)
     s = SCALE * SS
-    sx, sy = (u - w / 2) / s, (h * BASE - v) / s
+    sx, sy = (u - w / 2) / s + CENTER[0], (h * BASE - v) / s + CENTER[1]
     c, n = np.cos(PITCH), np.sin(PITCH)
     d = np.array([0, -n, -c], np.float32)
     o = np.stack([sx, sy * c - 4 * d[1], -sy * n - 4 * d[2]]).reshape(3, -1)
@@ -199,12 +204,12 @@ def coat_head(kind, q):
 def coat_body(kind, p, hand):
     x, y, z = p
     ax = np.abs(x)
-    if kind == "Milk":
+    if kind in ("Milk", "Paw"):
         return np.repeat(WHITE, len(x), 1)
     belly = step(1 - np.sqrt((x / .30) ** 2 + ((y - .46) / .36) ** 2), -.08, .10) * step(z, .2, .32)
     foot = step(1 - np.sqrt(((ax - .40) / .25) ** 2 + ((y - .205) / .25) ** 2), -.04, .04) * step(z, .58, .66)
     paw = step(.215 - np.sqrt((ax - hand[0]) ** 2 + (y - hand[1]) ** 2 + (z - hand[2]) ** 2), -.015, .02)
-    tip = step(x, .92, .97) * step(y, .72, .78)
+    tip = step(x, .92, .97) * step(y, .64, .70)
     patch = np.maximum.reduce([belly * step(z, .2, .3), foot, paw, tip])
     if kind == "Caramel":
         s = step(x, .68, .74) * step(np.cos(np.arctan2(y - .55, x - .56) * 8 + 1.2), .25, .55) * step(z, .25, .1)
@@ -222,11 +227,107 @@ def pads(p):
     return step(k, -.04, .10) * step(z, .66, .72)
 
 
-ACCENT = {"Milk": (142, 112, 250), "Caramel": (136, 186, 92), "Cookie": (84, 198, 255)}   # リボン・首輪（BGR）
+ACCENT = {"Paw": (0, 0, 0), "Milk": (142, 112, 250), "Caramel": (136, 186, 92), "Cookie": (84, 198, 255)}   # リボン・首輪（BGR）
+
+
+def tangent(F, N):
+    """F を面に沿わせて、長さ 1 にそろえる"""
+    F = F - (F * N).sum(0) * N
+    return F / np.maximum(np.linalg.norm(F, axis=0), 1e-4)
+
+
+def flow(p, N, part, pose):
+    """毛の流れる向きと長さ。顔は鼻から外へ、体は下へ、しっぽと手は先へ向かう。3 つ目は手足（最後に描く）"""
+    x, y, z = headspace(p, pose)
+    side = np.sign(x)
+    ax = np.abs(x)
+    F = np.stack([x, (y - 1.16) * .95, (z - .98) * .7])
+    F[1] -= .30 * step(ax, .5, .95) * step(y, 1.75, 1.35)                        # ほっぺは少し下へ
+    L = .055 + .095 * step(np.hypot(x / 1.0, (y - 1.18) / .85), .45, 1.05)
+    L = L + .045 * step(ax, .72, 1.0) * step(np.abs(y - 1.18), .42, .12)          # ほっぺの毛
+    top = step(np.hypot(x / .30, (z - .15) / .45), 1, .2) * step(y, 2.05, 2.22)  # 頭のてっぺんは、ふわっと立つ
+    L = L + .090 * top
+    b, e = np.array(ear_base(pose)), np.array(pose["ear"])
+    ear = step((ax - b[0]) * (e - b)[0] + (y - b[1]) * (e - b)[1], .0, .10)
+    F = F * (1 - ear) + np.stack([side * (e - b)[0], np.full_like(x, (e - b)[1]), np.zeros_like(x)]) * ear * 2
+    L = L * (1 - ear) + .085 * ear
+    fx, fy = rotate(F[0], F[1] + NECK[1], pose["tilt"])
+    F, L_head = np.stack([fx, fy - NECK[1], F[2]]), L
+
+    x, y, z = p
+    side, ax = np.sign(x), np.abs(x)
+    B = np.stack([x * .55, np.full_like(x, -1.), np.full_like(x, .15)])
+    L = .100 + .110 * step(np.hypot(x / .36, (y - .58) / .24), 1, .3)             # 胸もとは長め
+    tail = (x > .60) & (z < .06)
+    if tail.any():
+        q = p[:, tail]
+        k = np.argmin(((q[:, None] - TAIL.T[:, :, None]) ** 2).sum(0), 0)
+        B[:, tail] = np.gradient(TAIL, axis=0)[k].T * 6 + (q - TAIL[k].T) * 3
+        L[tail] = .185
+    foot = step(np.sqrt(((ax - .40) / .25) ** 2 + ((y - .205) / .25) ** 2), 1.05, .95) * step(z, .52, .60)
+    B = B * (1 - foot) + np.stack([side * (ax - .40), y - .19, np.zeros_like(x)]) * 5 * foot
+    L = L * (1 - foot) + .062 * foot
+    h = np.array(pose["hand"])
+    arm = step(arms(p, pose), .035, .012) * (1 - foot) * ~tail
+    B = B * (1 - arm) + np.stack([side * (h[0] - .33), np.full_like(x, h[1] - .60), np.full_like(x, h[2] - .20)]) * 2.4 * arm
+    L = L * (1 - arm) + .072 * arm
+    is_head = part == 0
+    return np.where(is_head, F, B), np.where(is_head, L_head, L), np.maximum(arm, foot) * ~is_head
+
+
+def fur(canvas, p, part, N, rgb, pose, kind, bare, tuft):
+    """毛を奥から手前へ 1 本ずつ描く。canvas の 4 枚目は 0 = 何もない、128 = 頭と体、255 = 顔より手前（手とリボン）
+
+    bare: 毛を生やさない場所（肉球）、tuft: 耳の中の白い毛
+    """
+    s, w, h = SCALE * SS, W * SS, H * SS
+    c, n = np.cos(PITCH), np.sin(PITCH)
+    rng = np.random.default_rng(11)
+    F, L, arm = flow(p, N, part, pose)
+    T = tangent(F, N)
+    base = canvas.copy()
+    near = np.minimum(*extra(p, pose, kind)) < .06                                # リボンのかげの濃い色が、毛先で外へ広がらないように
+    pick = np.where((part < 2) & (rng.random(len(part)) < .017) & (bare < .05) & ~near)[0]
+    pick = pick[np.argsort(p[1][pick] * n + p[2][pick] * c)]                      # 奥から
+    m = len(pick)
+    q, t, nn = p[:, pick], T[:, pick], N[:, pick]
+    long = L[pick] * rng.uniform(.65, 1.35, m) * (1 + 1.1 * tuft[pick])
+    side = np.cross(t.T, nn.T).T
+    lean = rng.normal(0, .21, m)                                                  # 1 本ずつ少し向きを散らす
+    t = t + side * lean
+    lift = rng.uniform(.25, .60, m)
+    curl = np.stack([np.zeros(m), np.full(m, -.22), np.zeros(m)])
+    path = [q - nn * .006 + (t * k + nn * (lift * k * (1.25 - k * .7)) + curl * k * k) * long for k in (0., .35, .7, 1.)]
+    XY = np.stack([np.stack([w / 2 + s * (a[0] - CENTER[0]), h * BASE - s * (a[1] * c - a[2] * n - CENTER[1])], 1) for a in path], 1)   # 本, 節, xy
+    d = np.gradient(XY, axis=1)
+    d /= np.maximum(np.linalg.norm(d, axis=2, keepdims=True), 1e-3)
+    wide = (rng.uniform(.011, .023, m) * s * HAIR)[:, None] * np.array([.9, 1., .66, .06])
+    off = np.stack([-d[..., 1], d[..., 0]], 2) * wide[..., None]
+    quads = np.stack([XY[:, :-1] + off[:, :-1], XY[:, 1:] + off[:, 1:], XY[:, 1:] - off[:, 1:], XY[:, :-1] - off[:, :-1]], 2)
+    quads = np.round(quads * 16).astype(np.int32)
+    root = rgb[:, pick].T
+    root = root * (1 - .75 * tuft[pick])[:, None] + np.float32([244, 246, 255]) * .97 * (.75 * tuft[pick])[:, None]
+    tone = 1 + rng.normal(0, .028, m)
+    shades = [np.clip(root * (tone * k)[:, None] + a, 0, 255) for k, a in ((.955, 0), (1.0, 2), (1.035, 6))]
+    hand = arm[pick] > .5
+
+    def restore(where):
+        keep = np.zeros(h * w, bool)
+        keep[IDX[where]] = True
+        canvas.reshape(-1, 4)[keep] = base.reshape(-1, 4)[keep]
+
+    for front in (False, True):
+        for i in np.where(hand == front)[0]:
+            for j in range(3):
+                b, g, r = shades[j][i]
+                cv2.fillConvexPoly(canvas, quads[i, j], (float(b), float(g), float(r), 255. if part[pick[i]] else 128.), cv2.LINE_8, 4)
+        restore(bare > .35 if front else (part >= 2) | (arm > .5))                # リボンや鈴、手、肉球は毛の上に描き直す
+    return canvas
 
 
 def shade(kind, pose):
-    idx, p, part, N, d = march(pose, kind)
+    global IDX
+    idx, p, part, N, d = IDX, *_ = march(pose, kind)
     unit = lambda v: np.array(v, float) / np.linalg.norm(v)
     light = lambda v: (N * unit(v)[:, None]).sum(0)
     key, fill, view = light([.50, .95, .80]), light([-.8, .3, .7]), (N * -d[:, None]).sum(0)
@@ -255,19 +356,19 @@ def shade(kind, pose):
     bell = np.repeat(col([70, 196, 255]), len(idx), 1)
     slot = np.maximum(step(.018 - np.abs(p[1] - .553), -.006, .006) * step(np.abs(p[0]), .16, .12), step(.030 - np.hypot(p[0], p[1] - .533), -.006, .006))
     bell = mix(bell, col([28, 70, 120]), slot)
-    rng = np.random.default_rng(4)
-    nap = rng.normal(0, 1, len(idx)) * 2.6
-    soft = lambda c: c * lit + 255 * (.05 * spec(9)) + col([22, 26, 40]) * rim ** 2.0 + nap * (.4 + .6 * rim)
+    soft = lambda c: c * lit + 255 * (.03 * spec(9)) + col([22, 26, 40]) * rim ** 2.0
     shiny = lambda c: c * lit * 1.02 + 255 * (.34 * spec(38) + .10 * spec(8))
     rgb = np.choose(part[None], [soft(c_head), soft(c_body), shiny(c_extra), shiny(bell)]) * ao ** col([.72, .60, .36])
     w, h = W * SS, H * SS
-    img, mask = np.zeros((h * w, 3), np.float32), np.zeros(h * w, np.float32)
-    img[idx], mask[idx] = rgb.T, 1
-    front = np.zeros(h * w, np.float32)                                          # 顔の手前にある手とリボン（顔を描いたあとに重ね直す）
-    front[idx] = (part != 0)
-    img = cv2.resize(img.reshape(h, w, 3), (W, H), interpolation=cv2.INTER_AREA)
-    mask = cv2.resize(mask.reshape(h, w), (W, H), interpolation=cv2.INTER_AREA)
-    front = cv2.resize(front.reshape(h, w), (W, H), interpolation=cv2.INTER_AREA)
+    canvas = np.zeros((h * w, 4), np.uint8)
+    canvas[idx, :3] = np.clip(rgb.T, 0, 255)
+    canvas[idx, 3] = np.where(part == 0, 128, 255)
+    is_head = part == 0
+    canvas = fur(canvas.reshape(h, w, 4), p, part, N, rgb, pose, kind, pads(p) * ~is_head, inner * is_head * step(t, .55, .20)).astype(np.float32)
+    layer = canvas[..., 3]
+    small = lambda a: cv2.resize(a, (W, H), interpolation=cv2.INTER_AREA)
+    mask, front = small((layer > 0).astype(np.float32)), small((layer > 190).astype(np.float32))   # front = 顔の手前にある手とリボン（顔を描いたあとに重ね直す）
+    img = small(canvas[..., :3] * (layer > 0)[..., None].astype(np.float32))
     return np.clip(img / np.maximum(mask, 1e-3)[..., None], 0, 255), mask, front
 
 
@@ -378,20 +479,26 @@ def face(img, mood, kind, pose):
     return cv2.GaussianBlur(cv2.resize(big, (W, H), interpolation=cv2.INTER_AREA), (0, 0), .7)
 
 
-def cell(img, mask):
+def cell(img, mask, size=(CELL, CELL)):
     """やわらかい茶色の縁を付け（白い猫が明るい場所でも見えるように）、縁の色を透明部へ広げてから縮める"""
     wide = cv2.GaussianBlur(cv2.dilate(mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))), (0, 0), 1.2)
-    a = mask + (1 - mask) * wide * .55
-    rgb = np.where(a[..., None] > 0, (img * mask[..., None] + np.float32([84, 104, 150]) * ((1 - mask) * wide * .55)[..., None]) / np.maximum(a, 1e-3)[..., None], np.float32([84, 104, 150]))
-    return np.dstack([np.clip(cv2.resize(rgb.astype(np.float32), (CELL, CELL), interpolation=cv2.INTER_AREA), 0, 255),
-                      np.clip(cv2.resize(a, (CELL, CELL), interpolation=cv2.INTER_AREA), 0, 1) * 255]).astype(np.uint8)
+    a = mask + (1 - mask) * wide * .38
+    rgb = np.where(a[..., None] > 0, (img * mask[..., None] + np.float32([84, 104, 150]) * ((1 - mask) * wide * .38)[..., None]) / np.maximum(a, 1e-3)[..., None], np.float32([84, 104, 150]))
+    return np.dstack([np.clip(cv2.resize(rgb.astype(np.float32), size, interpolation=cv2.INTER_AREA), 0, 255),
+                      np.clip(cv2.resize(a, size, interpolation=cv2.INTER_AREA), 0, 1) * 255]).astype(np.uint8)
 
 
 MOODS = ("wait", "blink", "happy", "eat", "sad", "want")
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for name in sys.argv[1:] or ("Milk", "Caramel", "Cookie"):
+    for name in sys.argv[1:] or ("Milk", "Caramel", "Cookie", "Paw"):
+        if name == "Paw":
+            SCALE, CENTER, HAIR, H = 1120, (.41, -2.31), .42, 3300              # 画面の下から伸びてくるので、腕を長く
+            img, mask, _ = shade("Paw", POSES["wait"])
+            cv2.imwrite(str(ROOT / "PoittoSweets" / "Assets" / "UI" / "Paw.png"), cell(img, mask, (CELL, CELL * 3)))
+            print("[cats] Paw")
+            continue
         shells = {k: shade(name, v) for k, v in POSES.items()}
         c = []
         for m in MOODS:

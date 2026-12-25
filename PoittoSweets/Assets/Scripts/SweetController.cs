@@ -9,6 +9,9 @@ public class SweetController : MonoBehaviour
 
     [HideInInspector] public bool isMerging;
 
+    /// <summary>にじいろマカロン。どのお菓子とも合体する</summary>
+    public bool Wild => data.tier == 0;
+
     public bool Launched { get; private set; }
     public float TimeSinceLaunch => Launched ? Time.time - launchTime : 0f;
 
@@ -97,7 +100,7 @@ public class SweetController : MonoBehaviour
             touched = true;
             Calm();
         }
-        if (other.data.tier != data.tier) return;
+        if (other.data.tier != data.tier && !Wild && !other.Wild || Wild && other.Wild) return;
         if (!Launched || !other.Launched) return;
         if (isMerging || other.isMerging) return;
         // 衝突は両側で発火するため、片側だけが合成を処理する
