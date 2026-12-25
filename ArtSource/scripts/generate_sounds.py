@@ -104,26 +104,33 @@ def land():
     return thump + .40 * puff / np.abs(puff).max()
 
 
-SCALE = [0, 4, 7, 12, 16, 19, 24, 28]      # ドミソで駆け上がる
+# 合成音の駆け上がり。できあがるお菓子が大きいほど、高く・長く
+RUNS = {2: (64, 69), 3: (67, 72), 4: (64, 69, 74), 5: (67, 72, 76), 6: (69, 74, 79), 7: (67, 72, 76, 81), 8: (69, 74, 79, 84),
+        9: (72, 76, 81, 86), 10: (69, 74, 79, 84, 88, 93), 11: (72, 76, 79, 84, 88, 91, 96)}
+
+
+def in_key(midi):
+    """BGM（ハ長調）と重なっても濁らないよう、いちばん近い ド・レ・ミ・ソ・ラ に寄せる"""
+    return min((m for m in range(midi - 3, midi + 4) if m % 12 in (0, 2, 4, 7, 9)), key=lambda m: (abs(m - midi), -m))
 
 
 def merge(tier):
-    base = 62 + tier               # できあがるお菓子が大きいほど少しずつ高く
+    run = RUNS[tier]
+    base, count = run[0], len(run)
     tier = round(1 + (tier - 2) * 7 / 9)   # 以下の豪華さは 1（ピンクマカロン）〜 8（最終の苺ケーキ）で数える
-    count = 2 + (tier - 1) // 2 + (tier >= 7) + (tier == 8)
     step = .075
-    parts = [(i * step, marimba(note(base + SCALE[i]), level=.8 + .06 * i)) for i in range(count)]
+    parts = [(i * step, marimba(note(m), level=.8 + .06 * i)) for i, m in enumerate(run)]
     end = (count - 1) * step
-    parts.append((end, bell(note(base + SCALE[count - 1] + 12), level=.20 + .025 * tier)))
+    parts.append((end, bell(note(run[-1] + 12), level=.20 + .025 * tier)))
     for i in range(max(0, tier - 3) * 2):   # 散らばるきらめき
-        f = note(base + 24 + int(rng.choice([0, 4, 7, 12, 14])))
+        f = note(in_key(base + 24 + int(rng.choice([0, 4, 7, 12, 14]))))
         parts.append((end + .05 + i * .055 + rng.uniform(0, .02), bell(f, .6, level=.10 * (1 - i / 14))))
     if tier >= 7:                           # 最後の 2 段は和音で締める
-        parts += [(end + .12, marimba(note(base + n), 1.2, .55)) for n in (0, 4, 7, 12)]
+        parts += [(end + .12, marimba(note(in_key(base + n)), 1.2, .55)) for n in (0, 4, 7, 12)]
     if tier == 8:
-        parts += [(end + .42, marimba(note(base + n), 1.6, .62)) for n in (5, 9, 12, 17)]
-        parts += [(end + .72, marimba(note(base + n), 1.8, .75)) for n in (0, 7, 12, 16, 24)]
-        parts += [(end + .72 + i * .06, bell(note(base + 24 + n), 1.4, .16)) for i, n in enumerate((0, 4, 7, 12, 16))]
+        parts += [(end + .42, marimba(note(in_key(base + n)), 1.6, .62)) for n in (5, 9, 12, 17)]
+        parts += [(end + .72, marimba(note(in_key(base + n)), 1.8, .75)) for n in (0, 7, 12, 16, 24)]
+        parts += [(end + .72 + i * .06, bell(note(in_key(base + 24 + n)), 1.4, .16)) for i, n in enumerate((0, 4, 7, 12, 16))]
     return room(mix(parts))
 
 

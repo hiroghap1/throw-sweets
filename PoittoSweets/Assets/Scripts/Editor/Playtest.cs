@@ -346,6 +346,18 @@ public static class Playtest
             for (int i = 0; i < 10; i++) yield return null;
             if (!PauseMenu.IsPaused) yield break;
             bool stopped = PauseMenu.IsPaused && Mathf.Approximately(Time.time, t0);
+            // 音楽と効果音の入り切り
+            float before = Music.Volume;
+            yield return Click("PauseMusic");
+            yield return Click("PauseSound");
+            yield return new WaitForSecondsRealtime(1f);
+            yield return Shot(Path.Combine(dir, "pause_mute.png"), 1080, 1920);
+            float muted = Music.Volume;
+            bool effects = SoundSettings.EffectsOn;
+            yield return Click("PauseMusic");
+            yield return Click("PauseSound");
+            yield return new WaitForSecondsRealtime(1.5f);
+            Debug.Log($"[Playtest] BGM ポーズ中={before:0.00} 切る={muted:0.00} 入れ直す={Music.Volume:0.00} 効果音 切る={!effects} 入れ直す={SoundSettings.EffectsOn} / {Music.State}");
             yield return Click("ResumeButton");
             yield return null;
             yield return null;

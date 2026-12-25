@@ -109,7 +109,7 @@ public static class Phase1SceneSetup
         CreateSweetPrefabs(tiers);
 
         // 再実行できるよう、生成済みオブジェクトは一度削除する
-        foreach (string name in new[] { "Stage", "Launcher", "GameManager", "HUD", "FillLight", "NextPreviewRig", "EventSystem", "MergeEffect", "Sound" })
+        foreach (string name in new[] { "Stage", "Launcher", "GameManager", "HUD", "FillLight", "NextPreviewRig", "EventSystem", "MergeEffect", "Sound", "Music" })
         {
             GameObject old = GameObject.Find(name);
             if (old != null) UnityEngine.Object.DestroyImmediate(old);
@@ -221,7 +221,7 @@ public static class Phase1SceneSetup
                 ti.textureCompression = TextureImporterCompression.Uncompressed;
             });
         ConfigureSprite("Assets/UI/PauseButton.png", Vector4.zero);
-        foreach (string name in new[] { "StarOn", "StarOff", "Check", "Swap", "Sparkle", "Heart", "Paper", "Rays", "BubbleTail", "WishTail" }) ConfigureSprite($"Assets/UI/{name}.png", Vector4.zero);
+        foreach (string name in new[] { "MusicOn", "MusicOff", "SoundOn", "SoundOff", "StarOn", "StarOff", "Check", "Swap", "Sparkle", "Heart", "Paper", "Rays", "BubbleTail", "WishTail" }) ConfigureSprite($"Assets/UI/{name}.png", Vector4.zero);
         foreach (string name in new[] { "Paw", "Gift" }) // 大きな絵を小さくも使うので、縮小用の絵も持つ
         {
             ConfigureSprite($"Assets/UI/{name}.png", Vector4.zero);
@@ -933,21 +933,36 @@ public static class Phase1SceneSetup
     // 一時停止メニュー: 暗幕の上に NEXT カードと同じ見た目のカードを出す
     private static void BuildPauseMenu(GameObject hud, Image pauseImage, Material scoreFont, Material labelFont)
     {
-        var (veil, inner, _) = CreatePanel(hud, "PausePanel", "PAUSE", new Vector2(680, 800), scoreFont);
+        var (veil, inner, _) = CreatePanel(hud, "PausePanel", "PAUSE", new Vector2(680, 960), scoreFont);
 
         var menu = hud.AddComponent<PauseMenu>();
         menu.panel = veil.gameObject;
         menu.pauseButton = pauseImage.rectTransform;
         menu.otherButtons = new[] { "NextCard", "SwapBadge", "RainbowButton", "PawButton" }.Select(n => GameObject.Find(n).GetComponent<RectTransform>()).ToArray();
         AddButton(pauseImage, menu.Pause);
-        AddButton(CreateMenuButton(inner.transform, "ResumeButton", "RESUME", 172, HudPink, labelFont), menu.Resume);
-        AddButton(CreateMenuButton(inner.transform, "RetryButton", "RETRY", 0, HudGreen, labelFont), menu.Retry);
-        AddButton(CreateMenuButton(inner.transform, "StagesButton", "STAGES", -172, HudCaramel, labelFont), menu.ToStages);
+        AddButton(CreateMenuButton(inner.transform, "ResumeButton", "RESUME", 262, HudPink, labelFont), menu.Resume);
+        AddButton(CreateMenuButton(inner.transform, "RetryButton", "RETRY", 100, HudGreen, labelFont), menu.Retry);
+        AddButton(CreateMenuButton(inner.transform, "StagesButton", "STAGES", -62, HudCaramel, labelFont), menu.ToStages);
+        var mid = new Vector2(0.5f, 0.5f);
+        CreateSoundToggle(inner.transform, "PauseMusic", true, mid, new Vector2(-100, -246), 150);
+        CreateSoundToggle(inner.transform, "PauseSound", false, mid, new Vector2(100, -246), 150);
         veil.gameObject.SetActive(false);
 
         var events = new GameObject("EventSystem");
         events.AddComponent<EventSystem>();
         events.AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
+    }
+
+    // 音楽・効果音の入り切り。ポーズ画面とステージ選択に置く
+    private static void CreateSoundToggle(Transform parent, string name, bool music, Vector2 anchor, Vector2 pos, float size)
+    {
+        string art = $"Assets/UI/{(music ? "Music" : "Sound")}";
+        Image image = CreateImage(parent, name, art + "On.png", anchor, pos, Vector2.one * size, Image.Type.Simple);
+        var toggle = image.gameObject.AddComponent<SoundToggle>();
+        toggle.music = music;
+        toggle.on = image.sprite;
+        toggle.off = AssetDatabase.LoadAssetAtPath<Sprite>(art + "Off.png");
+        AddButton(image, toggle.Toggle);
     }
 
     // 暗幕の上に、NEXT と同じ見た目の大きなカードを出す
@@ -1286,6 +1301,8 @@ public static class Phase1SceneSetup
         var (veil, inner, _) = CreatePanel(hud, "SelectPanel", "STAGE", new Vector2(920, 1500), scoreFont);
         flow.selectPanel = veil.gameObject;
         for (int c = 0; c < 3; c++) CreateCat(inner.transform.parent, $"Cat{c}", c, new Vector2(0.5f, 1f), new Vector2((c - 1) * 280, -8), 230);
+        CreateSoundToggle(inner.transform.parent, "SelectMusic", true, new Vector2(0f, 1f), new Vector2(40, -40), 124);
+        CreateSoundToggle(inner.transform.parent, "SelectSound", false, new Vector2(1f, 1f), new Vector2(-40, -40), 124);
         var top = new Vector2(0.5f, 1f);
         var bottom = new Vector2(0.5f, 0f);
         flow.tiles = new StageFlow.Tile[Stages.All.Length];
@@ -1377,16 +1394,18 @@ public static class Phase1SceneSetup
         sound.meowClip = LoadSound("Meow");
         sound.punchClip = LoadSound("Punch");
         sound.starClip = LoadSound("Star");
+        new GameObject("Music").AddComponent<Music>().clip = LoadSound("Bgm", true); // generate_bgm.py で生成
     }
 
-    private static AudioClip LoadSound(string name)
+    private static AudioClip LoadSound(string name, bool music = false)
     {
         string path = $"Assets/Audio/{name}.wav";
         if (AssetImporter.GetAtPath(path) is AudioImporter importer)
         {
             var settings = importer.defaultSampleSettings;
-            settings.loadType = AudioClipLoadType.DecompressOnLoad; // 短い音なので展開しておき、遅れなく鳴らす
-            settings.compressionFormat = AudioCompressionFormat.ADPCM;
+            settings.loadType = music ? AudioClipLoadType.CompressedInMemory : AudioClipLoadType.DecompressOnLoad; // 短い音なので展開しておき、遅れなく鳴らす
+            settings.compressionFormat = music ? AudioCompressionFormat.Vorbis : AudioCompressionFormat.ADPCM;
+            settings.quality = 0.6f;
             settings.preloadAudioData = true; // 起動時に読んでおく（鳴らす瞬間に読み込むと、最初の 1 回が遅れる）
             importer.defaultSampleSettings = settings;
             importer.SaveAndReimport();

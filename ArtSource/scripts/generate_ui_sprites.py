@@ -3,6 +3,7 @@
 実行: python3 ArtSource/scripts/generate_ui_sprites.py
 出力: PoittoSweets/Assets/UI/
   PauseButton.png : ピンクの丸ボタン（|| 付き）256x256
+  Music / Sound（On / Off）.png : 音楽と効果音のボタン。オフは灰色に斜線 256x256
   CardFrame.png   : 角丸カード（サーモンピンク + クリーム縁）。9-slice 用 128x128
   MenuButton.png  : メニュー用の丸ボタン（白。Unity 側で色を付ける）。9-slice 用 128x128
   CardInner.png   : 角丸の内側パネル（クリーム）。9-slice 用 128x128
@@ -36,7 +37,32 @@ def finish(img, size):
     return img.resize(size, Image.LANCZOS)
 
 
-def pause_button(size=256):
+def pause_mark(d, s):
+    bw, bh = s * 0.075, s * 0.30
+    for cx in (s * 0.42, s * 0.58):
+        d.rounded_rectangle([cx - bw / 2, s / 2 - bh / 2, cx + bw / 2, s / 2 + bh / 2], radius=bw / 2, fill=CREAM)
+
+
+def music_mark(d, s):
+    """つながった 2 つの音符"""
+    p = lambda x, y: (s * x, s * y)
+    for x, y in ((.385, .635), (.600, .590)):
+        d.ellipse([*p(x - .068, y - .054), *p(x + .068, y + .054)], fill=CREAM)
+        d.rectangle([*p(x + .030, y - .270), *p(x + .068, y)], fill=CREAM)
+    d.polygon([p(.415, .345), p(.668, .292), p(.668, .388), p(.415, .441)], fill=CREAM)
+
+
+def sound_mark(d, s):
+    """スピーカーと、広がる音"""
+    p = lambda x, y: (s * x, s * y)
+    d.rounded_rectangle([*p(.295, .425), *p(.42, .575)], radius=s * .025, fill=CREAM)
+    d.polygon([p(.37, .43), p(.50, .325), p(.50, .675), p(.37, .57)], fill=CREAM)
+    for r in (.10, .185):
+        d.arc([*p(.525 - r, .5 - r), *p(.525 + r, .5 + r)], -48, 48, fill=CREAM, width=round(s * .042))
+
+
+def round_button(name, mark, off=False, size=256):
+    PINK, PINK_LIGHT = ((186, 166, 158, 255), (204, 187, 179, 255)) if off else (globals()["PINK"], globals()["PINK_LIGHT"])
     s = size * SS
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -54,11 +80,13 @@ def pause_button(size=256):
     ImageDraw.Draw(hl).ellipse([m + r * 1.6, m + r * 1.3, s - m - r * 1.6, s * 0.52], fill=PINK_LIGHT)
     hl = hl.filter(ImageFilter.GaussianBlur(s * 0.03))
     img.alpha_composite(hl)
-    # || バー
-    bw, bh = s * 0.075, s * 0.30
-    for cx in (s * 0.42, s * 0.58):
-        d.rounded_rectangle([cx - bw / 2, s / 2 - bh / 2, cx + bw / 2, s / 2 + bh / 2], radius=bw / 2, fill=CREAM)
-    finish(img, (size, size)).save(OUT_DIR / "PauseButton.png")
+    mark(d, s)
+    if off:                                                            # 斜線。まわりを地の色で抜いて、印と重なっても見えるように
+        for w, c in ((.105, PINK), (.048, CREAM)):
+            d.line([(s * .30, s * .30), (s * .70, s * .70)], fill=c, width=round(s * w))
+            for x in (.30, .70):
+                d.ellipse([s * (x - w / 2), s * (x - w / 2), s * (x + w / 2), s * (x + w / 2)], fill=c)
+    finish(img, (size, size)).save(OUT_DIR / f"{name}.png")
 
 
 def rounded(size, radius, fill, border=None, border_w=0):
@@ -208,7 +236,10 @@ def rays(size=512, count=14):
 
 def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    pause_button()
+    round_button("PauseButton", pause_mark)
+    for name, mark in (("Music", music_mark), ("Sound", sound_mark)):
+        round_button(f"{name}On", mark)
+        round_button(f"{name}Off", mark, off=True)
     rounded(128, 28, PINK, border=CREAM, border_w=6).save(OUT_DIR / "CardFrame.png")
     rounded(128, 62, (255, 255, 255, 255)).save(OUT_DIR / "MenuButton.png")
     rounded(128, 20, CREAM).save(OUT_DIR / "CardInner.png")

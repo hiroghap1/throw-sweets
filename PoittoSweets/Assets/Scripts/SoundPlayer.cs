@@ -34,6 +34,13 @@ public class SoundPlayer : MonoBehaviour
         instance = this;
         main = CreateSource();
         varied = CreateSource();
+        ApplySettings();
+    }
+
+    /// <summary>「効果音」ボタンの入り切りを反映する</summary>
+    public static void ApplySettings()
+    {
+        if (instance != null) instance.main.mute = instance.varied.mute = !SoundSettings.EffectsOn;
     }
 
     private AudioSource CreateSource()
@@ -72,6 +79,7 @@ public class SoundPlayer : MonoBehaviour
         if (instance == null) return;
         GameOverCount++;
         instance.main.PlayOneShot(instance.gameOverClip, 0.9f);
+        Music.Duck(instance.gameOverClip.length);
     }
 
     public static void Deliver()
@@ -130,6 +138,7 @@ public class SoundPlayer : MonoBehaviour
         if (instance == null) return;
         ClearCount++;
         instance.main.PlayOneShot(instance.clearClip, 0.9f);
+        Music.Duck(instance.clearClip.length);
     }
 
     // 大きいお菓子ほど低い音にし、毎回わずかに揺らして機械的に聞こえないようにする

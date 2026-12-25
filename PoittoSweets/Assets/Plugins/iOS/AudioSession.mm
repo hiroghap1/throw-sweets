@@ -12,6 +12,12 @@ extern "C" bool PoittoPlayInSilentMode()
     return error == nil;
 }
 
+// ほかのアプリが音楽を鳴らしているか（自分の音は含まない）。Music.cs から呼ぶ
+extern "C" bool PoittoOtherMusicPlaying()
+{
+    return [AVAudioSession sharedInstance].secondaryAudioShouldBeSilencedHint;
+}
+
 // iPhone 側の音の設定（種類・音量・出力先）を 1 行にして返す。AudioCheck.cs から呼ぶ
 extern "C" const char* PoittoAudioSession()
 {

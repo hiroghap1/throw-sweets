@@ -27,7 +27,10 @@ public class AudioCheck : MonoBehaviour
     private IEnumerator Start()
     {
         yield return new WaitForSecondsRealtime(1f);
-        Debug.Log($"[AudioCheck] {PoittoAudioSession()} / Unity 音量={AudioListener.volume} 停止={AudioListener.pause} 出力={AudioSettings.outputSampleRate}Hz 受け手={FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Length}");
+        Debug.Log($"[AudioCheck] {PoittoAudioSession()} / Unity 音量={AudioListener.volume} 停止={AudioListener.pause} 出力={AudioSettings.outputSampleRate}Hz 受け手={FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Length} {Music.State}");
+        yield return Measure("BGM", 4f);
+        Music.Hold = true; // 効果音だけを測る
+        yield return new WaitForSecondsRealtime(1.5f);
         foreach (var (name, play) in new (string, Action)[]
         {
             ("投げる", () => SoundPlayer.Throw(0.5f)), ("着地", () => SoundPlayer.Land(0.5f, 6f)), ("合成", () => SoundPlayer.Merge(5)),
@@ -35,17 +38,23 @@ public class AudioCheck : MonoBehaviour
         })
         {
             play();
-            float peak = 0f;
-            var buffer = new float[1024];
-            for (float end = Time.realtimeSinceStartup + 0.6f; Time.realtimeSinceStartup < end;)
-            {
-                AudioListener.GetOutputData(buffer, 0);
-                foreach (float v in buffer) peak = Mathf.Max(peak, Mathf.Abs(v));
-                yield return null;
-            }
-            Debug.Log($"[AudioCheck] {name} 出力の大きさ={peak:0.000}");
+            yield return Measure(name, 0.6f);
             yield return new WaitForSecondsRealtime(0.8f);
         }
+        Music.Hold = false;
         Debug.Log("[AudioCheck] 終わり");
+    }
+
+    private static IEnumerator Measure(string name, float seconds)
+    {
+        float peak = 0f;
+        var buffer = new float[1024];
+        for (float end = Time.realtimeSinceStartup + seconds; Time.realtimeSinceStartup < end;)
+        {
+            AudioListener.GetOutputData(buffer, 0);
+            foreach (float v in buffer) peak = Mathf.Max(peak, Mathf.Abs(v));
+            yield return null;
+        }
+        Debug.Log($"[AudioCheck] {name} 出力の大きさ={peak:0.000}");
     }
 }

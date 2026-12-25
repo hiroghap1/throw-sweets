@@ -264,7 +264,9 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 - [ ] M PLUS Rounded 1c の著作権表示とライセンスを、公開時にアプリ内かストア説明へ載せる（`Assets/UI/Fonts/README.txt`）
 - [x] お客さんの猫: お菓子を欲しがっているのは猫、という設定。3 びき（ミルク = 白、キャラメル = 茶トラ、クッキー = はちわれ）× 6 表情（`python3 ArtSource/scripts/generate_cat_sprites.py`）。毛は 1 本ずつ描いている（`fur`。長さと向きは `flow`）。注文カードは猫の吹き出しで、届いたお菓子は猫が食べる。表情と動きは `CatView.cs`、ことばは `Stages.wish`（使う文字は自動でフォントに入る）
 - [x] ステージ 6〜10: 箱に入ったお菓子（`GiftBox.cs`、絵は `generate_box_sprites.py`）。箱は動かず、となりで合成すると開いて中身が出る。リボンつきは 2 回。10 は奥のケーキのまわりでお祝い（`StageFlow.Party`）
-- [ ] BGM
+- [x] BGM「おかしの カフェ」（`python3 ArtSource/scripts/generate_bgm.py`。ハ長調、32 小節 約 83 秒でつなぎ目なくくり返す）。再生は `Music.cs`: リトライしても途切れない、ポーズ中とクリアの音の間は小さくなる、ほかのアプリで音楽を聴いているときは鳴らさない
+- [x] 音楽・効果音の入り切り（ポーズ画面とステージ選択。`SoundToggle.cs` / `SoundSettings.cs`、端末に保存）
+- [x] 合成音は BGM と同じ調の音だけを使う（`generate_sounds.py` の `RUNS`）。効果音を足すときもハ長調にそろえる
 
 ---
 
@@ -293,7 +295,7 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 - [ ] （任意）リワード広告の組み込み — 入れる場合は審査要件（プライバシーポリシー等）も同時に
 - [ ] アプリアイコン・スクリーンショット・ストア説明文
   - [x] アイコン: `python3 ArtSource/scripts/generate_icon.py`（案は 3 つ。`CHOICE` で選ぶ）→ Unity で `AppIcon.Apply`
-  - [x] ホーム画面の名前は「ぽいっと！ｽｲｰﾂ」（スイーツは半角カタカナ。全部全角だと iPhone で「スイ…」と切れる。これなら幅の狭い iPhone SE でも入る）。変えるときは ProjectSettings の productName。ストアに載せる名前は別に決められるので、そちらは全角でよい
+  - [x] ホーム画面の名前は「ぽいっと！ｽｲｰﾂ」（スイーツは半角カタカナ。全部全角だと iPhone で「スイ…」と切れる。これなら幅の狭い iPhone SE でも入る。Android の標準的なホーム画面では「ぽいっと…」と切れる）。変えるときは ProjectSettings の productName。ストアに載せる名前は別に決められるので、そちらは全角でよい
 - [ ] プライバシーポリシーページの用意
 - [ ] 最終テストプレイ（家族・友人など第三者 2 人以上に触ってもらい、チュートリアルなしで投げ方が分かるか確認）
 - [ ] ストア申請
