@@ -358,6 +358,7 @@ public static class Phase1SceneSetup
             var rb = temp.AddComponent<Rigidbody>();
             rb.mass = data.mass;
             rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
+            rb.interpolation = RigidbodyInterpolation.Interpolate; // 物理は毎秒 50 回、画面は 60 回（FrameRate）。間を補わないとカクつく
             rb.freezeRotation = true; // モデルは転がさない。移動は大理石上の「すべり」で表現
 
             temp.AddComponent<SweetController>().data = data;

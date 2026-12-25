@@ -385,8 +385,8 @@ def face(img, mood, kind, pose):
     b = np.zeros((H, W), np.float32)
     for s in (-1, 1):
         cx, cy = at(s * .71, 1.045)
-        cv2.ellipse(b, (round(cx), round(cy)), (58, 37), -pose["tilt"], 0, 360, 1, -1)
-    b = cv2.GaussianBlur(b, (0, 0), 13)[..., None] * .74
+        cv2.ellipse(b, (round(cx), round(cy)), (round(SCALE * .163), round(SCALE * .104)), -pose["tilt"], 0, 360, 1, -1)
+    b = cv2.GaussianBlur(b, (0, 0), SCALE * .0365)[..., None] * .74
     img = img * (1 - b) + np.float32([126, 112, 250]) * b
     big = cv2.resize(np.clip(img, 0, 255).astype(np.uint8), None, fx=K, fy=K, interpolation=cv2.INTER_CUBIC)
     P = lambda x, y: tuple(round(v * K) for v in at(x, y))
