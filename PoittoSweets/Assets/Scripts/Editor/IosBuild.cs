@@ -1,6 +1,8 @@
 using System;
+using System.IO;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
+using UnityEditor.Callbacks;
 using UnityEngine;
 
 /// <summary>
@@ -33,5 +35,14 @@ public static class IosBuild
         });
         Debug.Log($"[IosBuild] {report.summary.result} エラー={report.summary.totalErrors} → {path}");
         if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
+    }
+
+    /// <summary>アプリ名が日本語だと、Unity は中のファイル名を仮の「ProductName」にする。区別できる名前に戻す（ホーム画面の表示名は変わらない）</summary>
+    [PostProcessBuild]
+    private static void NameAppFile(BuildTarget target, string path)
+    {
+        if (target != BuildTarget.iOS) return;
+        string project = Path.Combine(path, "Unity-iPhone.xcodeproj/project.pbxproj");
+        File.WriteAllText(project, File.ReadAllText(project).Replace("PRODUCT_NAME_APP = ProductName;", "PRODUCT_NAME_APP = PoittoSweets;"));
     }
 }
