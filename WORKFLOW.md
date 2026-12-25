@@ -259,6 +259,7 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 - [x] 星を集めるとアイテム: クリアでもらった星が 5 つたまるごとにプレゼント（`Items.cs`。順番に にじいろマカロン → ねこパンチ → いれかえ 2 回ぶん）。画面とメーターは `ItemBar.cs` / `StarGauge.cs`。同じステージをくり返しても星はたまる
   - にじいろマカロン = ティア 0 の `SweetData`（`SweetController.Wild`）。絵は `generate_item_sprites.py`、ねこパンチの手は `generate_cat_sprites.py Paw`
   - 入れ替えは 1 ゲーム 3 回まで無料、使い切ったらアイテムの分を使う
+- [x] iPhone の消音中でも、音量を上げれば鳴る（`AudioSession.cs`。ほかのアプリの音楽は止めない）
 - [x] 音が出ないときの調べ方: 環境変数 `POITTO_AUDIOCHECK=1` を付けて実機で起動すると、効果音を順に鳴らして実際の出力を記録する（`AudioCheck.cs`）
 - [ ] M PLUS Rounded 1c の著作権表示とライセンスを、公開時にアプリ内かストア説明へ載せる（`Assets/UI/Fonts/README.txt`）
 - [x] お客さんの猫: お菓子を欲しがっているのは猫、という設定。3 びき（ミルク = 白、キャラメル = 茶トラ、クッキー = はちわれ）× 6 表情（`python3 ArtSource/scripts/generate_cat_sprites.py`）。毛は 1 本ずつ描いている（`fur`。長さと向きは `flow`）。注文カードは猫の吹き出しで、届いたお菓子は猫が食べる。表情と動きは `CatView.cs`、ことばは `Stages.wish`（使う文字は自動でフォントに入る）
