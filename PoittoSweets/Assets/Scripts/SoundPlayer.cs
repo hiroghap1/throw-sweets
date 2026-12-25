@@ -10,12 +10,14 @@ public class SoundPlayer : MonoBehaviour
     [Tooltip("合成音。先頭がティア 2（できあがるお菓子）")]
     public AudioClip[] mergeClips;
     public AudioClip gameOverClip;
+    public AudioClip deliverClip;
+    public AudioClip clearClip;
 
     [Tooltip("同時にぶつかっても着地音が重なりすぎない間隔（秒）")]
     public float landInterval = 0.07f;
 
     /// <summary>鳴らした回数（自動テスト用）</summary>
-    public static int ThrowCount, LandCount, MergeCount, GameOverCount;
+    public static int ThrowCount, LandCount, MergeCount, GameOverCount, DeliverCount, ClearCount;
 
     private AudioSource main;    // 音程を変えない音
     private AudioSource varied;  // 毎回少し音程を変える音
@@ -64,6 +66,20 @@ public class SoundPlayer : MonoBehaviour
         if (instance == null) return;
         GameOverCount++;
         instance.main.PlayOneShot(instance.gameOverClip, 0.9f);
+    }
+
+    public static void Deliver()
+    {
+        if (instance == null) return;
+        DeliverCount++;
+        instance.main.PlayOneShot(instance.deliverClip, 0.8f);
+    }
+
+    public static void Clear()
+    {
+        if (instance == null) return;
+        ClearCount++;
+        instance.main.PlayOneShot(instance.clearClip, 0.9f);
     }
 
     // 大きいお菓子ほど低い音にし、毎回わずかに揺らして機械的に聞こえないようにする

@@ -29,6 +29,7 @@ public static class Playtest
     private static void Boot()
     {
         if (!Application.isBatchMode || Arg("-playtestOut") == null) return;
+        StageFlow.Current = StageFlow.Endless; // 選択画面を飛ばす（ステージは CheckStages で確かめる）
         new GameObject("__Playtest").AddComponent<Runner>();
     }
 
@@ -112,7 +113,64 @@ public static class Playtest
             Debug.Log($"[Playtest] ラインを越えて置いてから終わるまで={took:0.0}秒");
             yield return Shot(Path.Combine(dir, "gameover.png"), 1080, 1920);
             Debug.Log($"[Playtest] ゲームオーバー={GameManager.Instance.IsGameOver} 音={SoundPlayer.GameOverCount}");
+            yield return CheckStages(dir);
             EditorApplication.Exit(0);
+        }
+
+        // 選択 → 注文を届ける → クリア → 次のステージ → 投げる数切れ
+        private static IEnumerator CheckStages(string dir)
+        {
+            yield return Click("ResultStagesButton");
+            for (int i = 0; i < 20; i++) yield return null;
+            Debug.Log($"[Playtest] 選択画面={StageFlow.Instance.selectPanel.activeSelf} お菓子なし={SweetController.All.Count == 0}");
+            yield return Shot(Path.Combine(dir, "stage_select.png"), 1080, 1920);
+            yield return Shot(Path.Combine(dir, "stage_select_iphone.png"), 1179, 2556);
+
+            yield return Click("Stage4");
+            for (int i = 0; i < 20; i++) yield return null;
+            var flow = StageFlow.Instance;
+            var spawner = FindFirstObjectByType<SweetSpawner>();
+            Debug.Log($"[Playtest] ステージ={StageFlow.Current} 残り={flow.ThrowsLeft} 手持ち={spawner.Current?.data.tier}");
+            yield return Shot(Path.Combine(dir, "stage_play.png"), 1080, 1920);
+            yield return Shot(Path.Combine(dir, "stage_play_iphone.png"), 1179, 2556);
+            yield return Pair(4);
+            for (int n = 0; n < 5; n++)
+            {
+                for (int f = 0; f < 10; f++) yield return null;
+                yield return Shot(Path.Combine(dir, $"stage_fly{n}.png"), 1080, 1920);
+            }
+            for (int f = 0; f < 60; f++) yield return null;
+            Debug.Log($"[Playtest] 1 品目: 届いた音={SoundPlayer.DeliverCount} カウンターに残っていない={SweetController.All.All(s => !s.Launched)} まだ続く={!GameManager.Instance.IsGameOver}");
+            yield return Shot(Path.Combine(dir, "stage_half.png"), 1080, 1920);
+            yield return Pair(5);
+            for (int f = 0; f < 220; f++) yield return null;
+            Debug.Log($"[Playtest] クリア={GameManager.Instance.Cleared} 結果={flow.resultPanel.activeSelf} 音={SoundPlayer.ClearCount}");
+            yield return Shot(Path.Combine(dir, "stage_clear.png"), 1080, 1920);
+
+            Stages.All[4].throws = 2;
+            yield return Click("NextStageButton");
+            for (int i = 0; i < 20; i++) yield return null;
+            flow = StageFlow.Instance;
+            var input = FindFirstObjectByType<InputHandler>();
+            for (int n = 0; n < 2; n++)
+            {
+                while (input.spawner.Current == null) yield return null;
+                input.SetAim(n - 0.5f, 0.5f);
+                yield return null;
+                if (n == 1) yield return Shot(Path.Combine(dir, "stage_last.png"), 1080, 1920);
+                input.spawner.Throw(input.ThrowVelocity(input.spawner.Current.data.radius));
+            }
+            for (int f = 0; f < 340; f++) yield return null;
+            Debug.Log($"[Playtest] 次のステージ={StageFlow.Current} 投げる数切れ={GameManager.Instance.IsGameOver && !GameManager.Instance.Cleared} 題={flow.resultTitle.text}");
+            yield return Shot(Path.Combine(dir, "stage_fail.png"), 1080, 1920);
+        }
+
+        private static IEnumerator Pair(int tier)
+        {
+            SweetData d = MergeSystem.Instance.tiers[tier - 1];
+            for (int s = -1; s <= 1; s += 2)
+                Instantiate(d.prefab, new Vector3(s * d.radius * 0.8f, InputHandler.SurfaceY(4f) + d.radius, 4f), Quaternion.identity).GetComponent<SweetController>().OnLaunched();
+            yield return null;
         }
 
         // ポーズ中は時間が止まり、再開で戻ること。ボタンは本物のクリックと同じ経路で押す

@@ -32,11 +32,13 @@ public class SweetSpawner : MonoBehaviour
 
     private SweetData PickWeighted()
     {
+        int max = StageFlow.Instance != null ? StageFlow.Instance.MaxDrop : int.MaxValue;
         float total = 0f;
-        foreach (var t in tiers) total += t.dropWeight;
+        foreach (var t in tiers) if (t.tier <= max) total += t.dropWeight;
         float r = Random.value * total;
         foreach (var t in tiers)
         {
+            if (t.tier > max) break;
             r -= t.dropWeight;
             if (r <= 0f) return t;
         }
@@ -46,6 +48,8 @@ public class SweetSpawner : MonoBehaviour
     private void SpawnHeld()
     {
         if (GameManager.Instance == null || GameManager.Instance.IsGameOver) return;
+        var flow = StageFlow.Instance;
+        if (flow != null && !flow.CanSpawn) return;
 
         SweetData data = NextData;
         int variant = nextVariant;
@@ -57,7 +61,7 @@ public class SweetSpawner : MonoBehaviour
         var face = go.GetComponentInChildren<SweetFace>();
         if (face != null) face.SetVariant(variant);
 
-        GameManager.Instance.ShowNext(NextData, nextVariant);
+        GameManager.Instance.ShowNext(flow != null && flow.ThrowsLeft <= 1 ? null : NextData, nextVariant); // 最後の 1 投なら次は無い
     }
 
     public void Throw(Vector3 velocity)
@@ -70,6 +74,7 @@ public class SweetSpawner : MonoBehaviour
         Current.OnLaunched();
         SoundPlayer.Throw(Current.data.radius);
         Current = null;
+        if (StageFlow.Instance != null) StageFlow.Instance.OnThrown();
 
         StartCoroutine(Respawn());
     }

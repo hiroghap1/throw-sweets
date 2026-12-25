@@ -5,6 +5,8 @@
   Land.wav         着地「ぽふっ」     : 低く丸い音 + ごく短い当たり
   Merge_2..11.wav   合成（数字 = できあがるティア）: 木琴とベルの駆け上がり。大きいほど音数ときらめきが増える
   GameOver.wav     ゲームオーバー     : やさしく下がる 4 音
+  Deliver.wav      注文のお届け       : 店のベル「チリン」
+  Clear.wav        ステージクリア     : 明るいファンファーレ
 """
 import wave
 from pathlib import Path
@@ -126,9 +128,24 @@ def game_over():
     return room(mix(parts), .22)
 
 
+def deliver():
+    return room(mix([(0, bell(note(88), .8, .8)), (.09, bell(note(93), 1.1, .9))]), .2)
+
+
+def clear():
+    """タタタ・ターン。最後は和音とベルのきらめき"""
+    parts = [(s, marimba(note(n), .8, .8)) for s, n in ((0, 67), (.13, 72), (.26, 76))]
+    parts += [(.42, marimba(note(n), 1.0, .6)) for n in (65, 69, 77)]
+    parts += [(.70, marimba(note(n), 1.8, .7)) for n in (60, 67, 72, 76, 79)]
+    parts += [(.70 + i * .07, bell(note(84 + n), 1.4, .20)) for i, n in enumerate((0, 4, 7, 12, 16, 19))]
+    return room(mix(parts), .2)
+
+
 if __name__ == "__main__":
     save("Throw", throw(), .55)
     save("Land", land(), .60)
     for tier in range(2, 12):
         save(f"Merge_{tier}", merge(tier), .60 + .02 * tier)
     save("GameOver", game_over(), .70)
+    save("Deliver", deliver(), .55)
+    save("Clear", clear(), .80)

@@ -6,7 +6,10 @@
   CardFrame.png   : 角丸カード（サーモンピンク + クリーム縁）。9-slice 用 128x128
   MenuButton.png  : メニュー用の丸ボタン（白。Unity 側で色を付ける）。9-slice 用 128x128
   CardInner.png   : 角丸の内側パネル（クリーム）。9-slice 用 128x128
+  StarOn / StarOff.png : ステージの評価の星（獲得 / まだ）192x192
+  Check.png       : 届け終わった注文のチェック 128x128
 """
+import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
@@ -65,12 +68,60 @@ def rounded(size, radius, fill, border=None, border_w=0):
     return finish(img, (size, size))
 
 
+def soften(mask, radius):
+    """角を丸める（ぼかしてから、しきい値で切り直す）"""
+    return mask.filter(ImageFilter.GaussianBlur(radius)).point(lambda v: max(0, min(255, (v - 118) * 12)))
+
+
+def star(fill, light, border, size=192):
+    s = size * SS
+    c = s / 2
+
+    def shape(outer):
+        m = Image.new("L", (s, s), 0)
+        pts = []
+        for i in range(10):
+            r = outer * (1 if i % 2 == 0 else .56)
+            a = -math.pi / 2 + i * math.pi / 5
+            pts.append((c + r * math.cos(a), c * 1.04 + r * math.sin(a)))
+        ImageDraw.Draw(m).polygon(pts, fill=255)
+        return soften(m, s * .022)
+
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    img.paste(Image.new("RGBA", (s, s), border), (0, 0), shape(s * .50))
+    body = shape(s * .405)
+    img.paste(Image.new("RGBA", (s, s), fill), (0, 0), body)
+    if light:
+        hl = Image.new("L", (s, s), 0)
+        ImageDraw.Draw(hl).ellipse([s * .20, s * .10, s * .72, s * .50], fill=150)
+        hl = hl.filter(ImageFilter.GaussianBlur(s * .05))
+        img.paste(Image.new("RGBA", (s, s), light), (0, 0), Image.composite(hl, Image.new("L", (s, s), 0), body))
+    return finish(img, (size, size))
+
+
+def check(size=128):
+    s = size * SS
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.ellipse([0, 0, s - 1, s - 1], fill=CREAM)
+    d.ellipse([s * .07, s * .07, s * .93, s * .93], fill=(120, 189, 148, 255))
+    pts = [(s * .29, s * .52), (s * .44, s * .67), (s * .72, s * .36)]
+    w = int(s * .12)
+    d.line(pts, fill=CREAM, width=w, joint="curve")
+    for x, y in pts:
+        d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=CREAM)
+    return finish(img, (size, size))
+
+
 def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     pause_button()
     rounded(128, 28, PINK, border=CREAM, border_w=6).save(OUT_DIR / "CardFrame.png")
     rounded(128, 62, (255, 255, 255, 255)).save(OUT_DIR / "MenuButton.png")
     rounded(128, 20, CREAM).save(OUT_DIR / "CardInner.png")
+    star((255, 205, 84, 255), (255, 238, 170, 255), (122, 70, 38, 255)).save(OUT_DIR / "StarOn.png")
+    star((226, 204, 184, 255), None, (190, 160, 138, 255)).save(OUT_DIR / "StarOff.png")
+    check().save(OUT_DIR / "Check.png")
     print(f"[ui] {OUT_DIR}")
 
 

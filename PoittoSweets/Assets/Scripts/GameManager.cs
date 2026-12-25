@@ -1,7 +1,5 @@
 using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 
 public class GameManager : MonoBehaviour
 {
@@ -26,10 +24,11 @@ public class GameManager : MonoBehaviour
     [Header("UI")]
     public TextMeshProUGUI scoreText;
     public TextMeshProUGUI comboText;
-    public TextMeshProUGUI gameOverText;
     public NextPreview nextPreview;
 
+    /// <summary>ゲームが終わった（クリアも含む）。以後は投げられない</summary>
     public bool IsGameOver { get; private set; }
+    public bool Cleared { get; private set; }
 
     private int score;
     private float overTimer;
@@ -55,7 +54,7 @@ public class GameManager : MonoBehaviour
         float mult = Mathf.Min(1f + comboStep * (comboCount - 1), comboMax);
         AddScore(Mathf.RoundToInt(baseScore * mult));
 
-        if (comboCount >= 2)
+        if (comboCount >= 2 && StageFlow.Stage == null) // ステージでは得点を出さないので、倍率も出さない
         {
             comboText.text = $"×{mult:0.0}";
             comboText.gameObject.SetActive(true);
@@ -69,13 +68,7 @@ public class GameManager : MonoBehaviour
 
     private void Update()
     {
-        if (IsGameOver)
-        {
-            var pointer = Pointer.current;
-            if (pointer != null && pointer.press.wasPressedThisFrame)
-                SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-            return;
-        }
+        if (IsGameOver) return;
         if (comboText.gameObject.activeSelf && Time.time - lastMergeTime > comboWindow)
             comboText.gameObject.SetActive(false);
 
@@ -99,12 +92,18 @@ public class GameManager : MonoBehaviour
         // ぶつかって一瞬だけ押し戻されても帳消しにせず、ゆっくり減らす。越えたまま遊び続けられないようにするため
         overTimer = Mathf.Max(0f, overTimer + (anyOverLine ? Time.deltaTime : -0.5f * Time.deltaTime));
         ShowDanger(anyOverLine ? Mathf.Clamp01(overTimer / overDuration) : 0f);
-        if (overTimer >= overDuration)
-        {
-            IsGameOver = true;
-            gameOverText.gameObject.SetActive(true);
-            SoundPlayer.GameOver();
-        }
+        if (overTimer >= overDuration) End(false, "GAME OVER");
+    }
+
+    /// <summary>遊びを終え、結果を出す。クリア・ライン越え・投げる数切れのどれでも、先に来た 1 回だけ</summary>
+    public void End(bool cleared, string title)
+    {
+        if (IsGameOver) return;
+        IsGameOver = true;
+        Cleared = cleared;
+        ShowDanger(0f);
+        if (!cleared) SoundPlayer.GameOver();
+        if (StageFlow.Instance != null) StageFlow.Instance.ShowResult(cleared, title, score);
     }
 
     // 越えている間はラインを点滅させ、もうすぐ終わることを知らせる

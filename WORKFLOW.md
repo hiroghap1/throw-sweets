@@ -249,6 +249,10 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 - [x] バランス計測: `BalanceSim.Run -sim "名前:傾き:摩擦:大きさ:奥の壁" -simGames 4` でボットに遊ばせて比べる
 - [x] 実機の耐久テスト: `IosBuild.Export` に `-autoplay` を付けて書き出すと、自動で投げ続けてメモリなどを記録する版になる（`AutoPlay.cs`）
 - [x] 投げ方: 上下で「すべる〜高く飛ぶ」、左右は端に寄せるほど外向き
+- [x] ぶつかったときの跳ね飛びを抑える（`SweetController.Calm`）
+- [x] 注文をこなすステージ制（最初の 5 ステージ + エンドレス）。内容は `Stages.cs`、流れと画面は `StageFlow.cs`。注文の品は合成できた瞬間に届き、投げた数で星 1〜3
+- [x] ステージの難しさの計測: `BalanceSim.Run -simStages -simGames 20`（クリアまでに投げた数の分布と、いまの上限での成功率）
+- [ ] ステージ 6〜10（箱入りお菓子などのしかけ、10 はグランドいちごケーキと奥のケーキのお祝い）
 - [ ] BGM
 
 ---

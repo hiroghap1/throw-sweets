@@ -26,6 +26,7 @@ public class MergeSystem : MonoBehaviour
         GameManager.Instance.AddMergeScore(next.scoreOnMerge);
         if (MergeEffect.Instance != null) MergeEffect.Instance.Play(mid, next.radius, next.tier, Camera.main);
         SoundPlayer.Merge(next.tier);
+        if (StageFlow.Instance != null && StageFlow.Instance.TryDeliver(next, mid)) return; // 注文の品は届けるので、カウンターには置かない
         StartCoroutine(SpawnMerged(next, mid, velocity, startScale));
     }
 

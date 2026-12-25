@@ -18,6 +18,7 @@ public class AutoPlay : MonoBehaviour
     {
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
         Application.lowMemory += () => Debug.Log("[AutoPlay] メモリ警告");
+        StageFlow.Current = StageFlow.Endless;
         DontDestroyOnLoad(new GameObject("__AutoPlay").AddComponent<AutoPlay>());
     }
 
@@ -44,6 +45,7 @@ public class AutoPlay : MonoBehaviour
             if (gm.IsGameOver)
             {
                 games++;
+                StageFlow.Current = games % (Stages.All.Length + 1); // エンドレスと各ステージを順に
                 yield return new WaitForSecondsRealtime(1f);
                 SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
                 yield return new WaitForSecondsRealtime(0.5f);

@@ -12,6 +12,7 @@ using UnityEngine.SceneManagement;
 /// 遊びのバランスを測る。ボットに何ゲームも遊ばせ、投げた数・得点・到達ティア・カウンターの埋まり方と、
 /// 「ラインを越えたお菓子があるのに続いた時間」を記録する。
 ///   Unity -batchmode -executeMethod BalanceSim.Run -sim "名前:奥への傾き(度):摩擦:大きさの倍率:奥の壁のz;..." -simGames 4 （-quit は付けない）
+/// -simStages を付けると、代わりに各ステージを -simGames 回ずつ遊び、クリアまでに投げた数を出す（投げる数の上限と星の基準を決めるため、上限は外して測る）。
 /// 傾き・摩擦を負の値にする（大きさと壁は省く）と、いまのゲームの設定のまま測る。
 /// </summary>
 public static class BalanceSim
@@ -23,6 +24,8 @@ public static class BalanceSim
         return i >= 0 && i + 1 < a.Length ? a[i + 1] : null;
     }
 
+    private static bool HasStages => Array.IndexOf(Environment.GetCommandLineArgs(), "-simStages") >= 0;
+
     public static void Run()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Game.unity");
@@ -32,7 +35,8 @@ public static class BalanceSim
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
     {
-        if (!Application.isBatchMode || Arg("-sim") == null) return;
+        if (!Application.isBatchMode || (Arg("-sim") == null && !HasStages)) return;
+        StageFlow.Current = StageFlow.Endless;
         UnityEngine.Object.DontDestroyOnLoad(new GameObject("__BalanceSim").AddComponent<Runner>());
     }
 
@@ -81,6 +85,12 @@ public static class BalanceSim
         {
             Time.captureDeltaTime = 1f / 60f;
             int games = int.Parse(Arg("-simGames") ?? "4");
+            if (HasStages)
+            {
+                yield return RunStages(games);
+                EditorApplication.Exit(0);
+                yield break;
+            }
             foreach (string v in Arg("-sim").Split(';'))
             {
                 string[] p = v.Split(':');
@@ -110,6 +120,35 @@ public static class BalanceSim
             }
             Resize(1f); // Prefab への変更は終了時に保存されてしまうため、必ず元へ戻す
             EditorApplication.Exit(0);
+        }
+
+        private IEnumerator RunStages(int games)
+        {
+            for (int s = 1; s <= Stages.All.Length; s++)
+            {
+                var stage = Stages.All[s - 1];
+                int limit = stage.throws;
+                stage.throws = 400;
+                foreach (bool smart in new[] { false, true })
+                {
+                    var used = new List<int>();
+                    int failed = 0;
+                    for (int g = 0; g < games; g++)
+                    {
+                        UnityEngine.Random.InitState(500 + g);
+                        StageFlow.Current = s;
+                        SceneManager.LoadScene(0);
+                        yield return null;
+                        yield return null;
+                        yield return Game(smart, -1f, new List<float[]>());
+                        if (GameManager.Instance.Cleared) used.Add(StageFlow.Instance.Used); else failed++;
+                    }
+                    used.Sort();
+                    int At(float q) => used.Count == 0 ? -1 : used[Mathf.Min(used.Count - 1, (int)(q * used.Count))];
+                    Debug.Log($"[Sim] ステージ{s} {(smart ? "狙う" : "適当")}: クリアまで 最少={At(0f)} 25%={At(0.25f)} 中央={At(0.5f)} 75%={At(0.75f)} 90%={At(0.9f)} 最多={At(1f)} ライン越え={failed}/{games} " +
+                              $"上限{limit}投なら成功={100f * used.Count(u => u <= limit) / games:0}% 星3={100f * used.Count(u => u <= stage.star3) / games:0}% 星2以上={100f * used.Count(u => u <= stage.star2) / games:0}%");
+                }
+            }
         }
 
         private void Resize(float size)

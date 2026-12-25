@@ -40,6 +40,8 @@ public static class Phase1SceneSetup
     private static readonly Color HudBrown = new(0.29f, 0.16f, 0.09f);
     private static readonly Color HudCream = new(0.99f, 0.95f, 0.88f);
     private static readonly Color HudPink = new(0.94f, 0.48f, 0.48f);
+    private static readonly Color HudGreen = new(0.47f, 0.74f, 0.58f);
+    private static readonly Color HudCaramel = new(0.87f, 0.64f, 0.40f);
 
     // 顔クアッドの直径比（ArtSource/scripts/generate_face_atlas.py の QUAD と一致させる）
     private const float FaceQuadScale = 0.72f;
@@ -197,6 +199,7 @@ public static class Phase1SceneSetup
                 ti.textureCompression = TextureImporterCompression.Uncompressed;
             });
         ConfigureSprite("Assets/UI/PauseButton.png", Vector4.zero);
+        foreach (string name in new[] { "StarOn", "StarOff", "Check" }) ConfigureSprite($"Assets/UI/{name}.png", Vector4.zero);
         ConfigureSprite("Assets/UI/MenuButton.png", new Vector4(62, 62, 62, 62));
         ConfigureSprite("Assets/UI/CardFrame.png", new Vector4(40, 40, 40, 40));
         ConfigureSprite("Assets/UI/CardInner.png", new Vector4(30, 30, 30, 30));
@@ -808,14 +811,17 @@ public static class Phase1SceneSetup
         rawRt.anchoredPosition = Vector2.zero;
         rawRt.sizeDelta = new Vector2(150, 150);
 
-        gm.gameOverText = CreateText(hud.transform, "GameOverText", "GAME OVER\nTAP TO RETRY", 96,
-            anchor: new Vector2(0.5f, 0.5f), pos: Vector2.zero, size: new Vector2(900, 400), HudPink, scoreFont);
-        gm.gameOverText.gameObject.SetActive(false);
+        var flow = gmGo.AddComponent<StageFlow>();
+        BuildOrderHud(hud, flow, labelFont);
+        flow.playOnly = new[] { pauseImage.gameObject, card.gameObject };
+        BuildResultPanel(hud, flow, scoreFont, labelFont);
+        BuildSelectPanel(hud, flow, tiers, scoreFont, labelFont);
 
         BuildPauseMenu(hud, pauseImage, scoreFont, labelFont);
         hud.AddComponent<SafeAreaTop>().targets = new[]
         {
             gm.scoreText.rectTransform, gm.comboText.rectTransform, pauseImage.rectTransform, card.rectTransform,
+            (RectTransform)flow.orderCard.transform, (RectTransform)flow.throwsCard.transform,
         };
     }
 
@@ -823,31 +829,147 @@ public static class Phase1SceneSetup
     // 一時停止メニュー: 暗幕の上に NEXT カードと同じ見た目のカードを出す
     private static void BuildPauseMenu(GameObject hud, Image pauseImage, Material scoreFont, Material labelFont)
     {
-        var center = new Vector2(0.5f, 0.5f);
-        Image veil = CreateImage(hud.transform, "PausePanel", null, center, Vector2.zero, Vector2.zero, Image.Type.Simple);
-        veil.color = new Color(0.29f, 0.16f, 0.09f, 0.55f);
-        veil.raycastTarget = true;
-        veil.rectTransform.anchorMin = Vector2.zero;
-        veil.rectTransform.anchorMax = Vector2.one;
-
-        Image card = CreateImage(veil.transform, "Card", "Assets/UI/CardFrame.png", center, Vector2.zero, new Vector2(680, 640), Image.Type.Sliced);
-        card.pixelsPerUnitMultiplier = 0.55f;
-        CreateText(card.transform, "Title", "PAUSE", 104, new Vector2(0.5f, 1f), new Vector2(0, -34), new Vector2(600, 130), HudCream, scoreFont)
-            .fontStyle = FontStyles.Bold;
-        Image inner = CreateImage(card.transform, "Inner", "Assets/UI/CardInner.png", new Vector2(0.5f, 0f), new Vector2(0, 44), new Vector2(592, 420), Image.Type.Sliced);
-        inner.pixelsPerUnitMultiplier = 0.55f;
+        var (veil, inner, _) = CreatePanel(hud, "PausePanel", "PAUSE", new Vector2(680, 800), scoreFont);
 
         var menu = hud.AddComponent<PauseMenu>();
         menu.panel = veil.gameObject;
         menu.pauseButton = pauseImage.rectTransform;
         AddButton(pauseImage, menu.Pause);
-        AddButton(CreateMenuButton(inner.transform, "ResumeButton", "RESUME", 88, HudPink, labelFont), menu.Resume);
-        AddButton(CreateMenuButton(inner.transform, "RetryButton", "RETRY", -88, new Color(0.47f, 0.74f, 0.58f), labelFont), menu.Retry);
+        AddButton(CreateMenuButton(inner.transform, "ResumeButton", "RESUME", 172, HudPink, labelFont), menu.Resume);
+        AddButton(CreateMenuButton(inner.transform, "RetryButton", "RETRY", 0, HudGreen, labelFont), menu.Retry);
+        AddButton(CreateMenuButton(inner.transform, "StagesButton", "STAGES", -172, HudCaramel, labelFont), menu.ToStages);
         veil.gameObject.SetActive(false);
 
         var events = new GameObject("EventSystem");
         events.AddComponent<EventSystem>();
         events.AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
+    }
+
+    // 暗幕の上に、NEXT と同じ見た目の大きなカードを出す
+    private static (Image veil, Image inner, TextMeshProUGUI title) CreatePanel(GameObject hud, string name, string title, Vector2 size, Material font)
+    {
+        var center = new Vector2(0.5f, 0.5f);
+        Image veil = CreateImage(hud.transform, name, null, center, Vector2.zero, Vector2.zero, Image.Type.Simple);
+        veil.color = new Color(0.29f, 0.16f, 0.09f, 0.55f);
+        veil.raycastTarget = true;
+        veil.rectTransform.anchorMin = Vector2.zero;
+        veil.rectTransform.anchorMax = Vector2.one;
+
+        Image card = CreateImage(veil.transform, "Card", "Assets/UI/CardFrame.png", center, Vector2.zero, size, Image.Type.Sliced);
+        card.pixelsPerUnitMultiplier = 0.55f;
+        var text = CreateText(card.transform, "Title", title, 104, new Vector2(0.5f, 1f), new Vector2(0, -34), new Vector2(size.x - 80, 130), HudCream, font);
+        text.fontStyle = FontStyles.Bold;
+        text.enableAutoSizing = true;
+        text.fontSizeMin = 50;
+        text.fontSizeMax = 104;
+        text.textWrappingMode = TextWrappingModes.NoWrap;
+        Image inner = CreateImage(card.transform, "Inner", "Assets/UI/CardInner.png", new Vector2(0.5f, 0f), new Vector2(0, 44), new Vector2(size.x - 88, size.y - 220), Image.Type.Sliced);
+        inner.pixelsPerUnitMultiplier = 0.55f;
+        return (veil, inner, text);
+    }
+
+    // 上の中央: 注文カード。右の NEXT の下: 残りの投げる数
+    private static void BuildOrderHud(GameObject hud, StageFlow flow, Material labelFont)
+    {
+        var top = new Vector2(0.5f, 1f);
+        var mid = new Vector2(0.5f, 0.5f);
+        Image card = CreateImage(hud.transform, "OrderCard", "Assets/UI/CardFrame.png", top, new Vector2(-38, -35), new Vector2(520, 210), Image.Type.Sliced);
+        flow.orderCard = card.gameObject;
+        flow.orderTitle = CreateText(card.transform, "Title", "STAGE 1", 40, top, new Vector2(0, -9), new Vector2(500, 50), HudCream, labelFont);
+        flow.orderTitle.fontStyle = FontStyles.Bold;
+        Image inner = CreateImage(card.transform, "Inner", "Assets/UI/CardInner.png", top, new Vector2(0, -61), new Vector2(492, 135), Image.Type.Sliced);
+        flow.slots = Enumerable.Range(0, 2).Select(i =>
+        {
+            var root = new GameObject($"Order{i}", typeof(RectTransform)).GetComponent<RectTransform>();
+            root.SetParent(inner.transform, false);
+            root.sizeDelta = new Vector2(240, 130);
+            RawImage icon = CreateRaw(root, "Icon", new Vector2(-52, 0), 122);
+            var count = CreateText(root, "Count", "×1", 66, mid, new Vector2(58, 0), new Vector2(120, 90), HudBrown, labelFont);
+            count.fontStyle = FontStyles.Bold;
+            Image check = CreateImage(root, "Check", "Assets/UI/Check.png", mid, new Vector2(56, 0), new Vector2(76, 76), Image.Type.Simple);
+            return new StageFlow.Slot { root = root, icon = icon, count = count, check = check.gameObject };
+        }).ToArray();
+
+        Image throws = CreateImage(hud.transform, "ThrowsCard", "Assets/UI/CardFrame.png", Vector2.one, new Vector2(-45, -292), new Vector2(200, 158), Image.Type.Sliced);
+        flow.throwsCard = throws.gameObject;
+        CreateText(throws.transform, "Label", "THROWS", 34, top, new Vector2(0, -9), new Vector2(186, 44), HudCream, labelFont).fontStyle = FontStyles.Bold;
+        Image throwsInner = CreateImage(throws.transform, "Inner", "Assets/UI/CardInner.png", top, new Vector2(0, -55), new Vector2(172, 89), Image.Type.Sliced);
+        flow.throwsText = CreateText(throwsInner.transform, "Count", "12", 74, mid, new Vector2(0, 0), new Vector2(160, 90), HudBrown, labelFont);
+        flow.throwsText.fontStyle = FontStyles.Bold;
+        flow.flyLayer = hud.GetComponent<RectTransform>();
+    }
+
+    private static void BuildResultPanel(GameObject hud, StageFlow flow, Material scoreFont, Material labelFont)
+    {
+        var (veil, inner, title) = CreatePanel(hud, "ResultPanel", "CLEAR!", new Vector2(760, 1080), scoreFont);
+        flow.resultPanel = veil.gameObject;
+        flow.resultTitle = title;
+        flow.starOn = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/UI/StarOn.png");
+        flow.starOff = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/UI/StarOff.png");
+        var mid = new Vector2(0.5f, 0.5f);
+        flow.resultStars = Enumerable.Range(0, 3)
+            .Select(i => CreateImage(inner.transform, $"Star{i}", "Assets/UI/StarOff.png", mid, new Vector2((i - 1) * 195, i == 1 ? 325 : 300), Vector2.one * 185, Image.Type.Simple)).ToArray();
+        flow.resultInfo = CreateText(inner.transform, "Info", "12 THROWS", 62, mid, new Vector2(0, 160), new Vector2(640, 150), HudBrown, labelFont);
+        flow.resultInfo.fontStyle = FontStyles.Bold;
+        flow.nextButton = CreateMenuButton(inner.transform, "NextStageButton", "NEXT", 10, HudPink, labelFont).gameObject;
+        AddButton(flow.nextButton.GetComponent<Image>(), flow.NextStage);
+        AddButton(CreateMenuButton(inner.transform, "ResultRetryButton", "RETRY", -155, HudGreen, labelFont), flow.Retry);
+        AddButton(CreateMenuButton(inner.transform, "ResultStagesButton", "STAGES", -320, HudCaramel, labelFont), flow.ToSelect);
+        veil.gameObject.SetActive(false);
+    }
+
+    // 3 列 × 2 段。最後のマスはエンドレス
+    private static void BuildSelectPanel(GameObject hud, StageFlow flow, SweetData[] tiers, Material scoreFont, Material labelFont)
+    {
+        var (veil, inner, _) = CreatePanel(hud, "SelectPanel", "STAGE", new Vector2(920, 1080), scoreFont);
+        flow.selectPanel = veil.gameObject;
+        var top = new Vector2(0.5f, 1f);
+        var bottom = new Vector2(0.5f, 0f);
+        flow.tiles = new StageFlow.Tile[Stages.All.Length];
+        for (int i = 0; i <= Stages.All.Length; i++)
+        {
+            bool endless = i == Stages.All.Length;
+            Image tile = CreateImage(inner.transform, endless ? "Endless" : $"Stage{i + 1}", "Assets/UI/CardInner.png", new Vector2(0.5f, 0.5f),
+                new Vector2((i % 3 - 1) * 266, i < 3 ? 208 : -208), new Vector2(248, 392), Image.Type.Sliced);
+            tile.pixelsPerUnitMultiplier = 0.8f;
+            tile.color = endless ? new Color(0.98f, 0.86f, 0.70f) : new Color(1f, 0.85f, 0.84f);
+            CreateText(tile.transform, "Label", endless ? "ENDLESS" : (i + 1).ToString(), endless ? 44 : 84, top, new Vector2(0, -14), new Vector2(240, 90), HudBrown, labelFont)
+                .fontStyle = FontStyles.Bold;
+
+            var orders = endless ? new[] { (tier: tiers.Length, count: 1) } : Stages.All[i].orders;
+            for (int k = 0; k < orders.Length; k++)
+            {
+                RawImage icon = CreateRaw(tile.transform, $"Icon{k}", new Vector2((k - (orders.Length - 1) * 0.5f) * 116, -2), orders.Length > 1 ? 126 : 172);
+                StageFlow.SetIcon(icon, tiers[orders[k].tier - 1]);
+                if (orders[k].count > 1)
+                    CreateText(icon.transform, "Count", $"×{orders[k].count}", 50, new Vector2(1f, 0f), new Vector2(30, -22), new Vector2(90, 60), HudBrown, labelFont).fontStyle = FontStyles.Bold;
+            }
+            if (endless)
+            {
+                flow.bestText = CreateText(tile.transform, "Best", "BEST 12,345", 34, bottom, new Vector2(0, 24), new Vector2(240, 60), HudBrown, labelFont);
+                flow.bestText.fontStyle = FontStyles.Bold;
+            }
+            else
+            {
+                flow.tiles[i] = new StageFlow.Tile
+                {
+                    stars = Enumerable.Range(0, 3).Select(s => CreateImage(tile.transform, $"Star{s}", "Assets/UI/StarOff.png", bottom, new Vector2((s - 1) * 76, 24), Vector2.one * 72, Image.Type.Simple)).ToArray(),
+                };
+            }
+            AddButton(tile, flow.Play, endless ? StageFlow.Endless : i + 1);
+        }
+        veil.gameObject.SetActive(false);
+    }
+
+    private static RawImage CreateRaw(Transform parent, string name, Vector2 pos, float size)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        var raw = go.AddComponent<RawImage>();
+        raw.raycastTarget = false;
+        raw.rectTransform.anchoredPosition = pos;
+        raw.rectTransform.sizeDelta = new Vector2(size, size);
+        return raw;
     }
 
     private static Image CreateMenuButton(Transform parent, string name, string label, float y, Color color, Material font)
@@ -859,7 +981,13 @@ public static class Phase1SceneSetup
         return image;
     }
 
-    private static void AddButton(Image image, UnityEngine.Events.UnityAction onClick)
+    private static void AddButton(Image image, UnityEngine.Events.UnityAction onClick) =>
+        UnityEditor.Events.UnityEventTools.AddPersistentListener(MakeButton(image).onClick, onClick);
+
+    private static void AddButton(Image image, UnityEngine.Events.UnityAction<int> onClick, int value) =>
+        UnityEditor.Events.UnityEventTools.AddIntPersistentListener(MakeButton(image).onClick, onClick, value);
+
+    private static Button MakeButton(Image image)
     {
         image.raycastTarget = true;
         var button = image.gameObject.AddComponent<Button>();
@@ -867,7 +995,7 @@ public static class Phase1SceneSetup
         var nav = button.navigation;
         nav.mode = Navigation.Mode.None;
         button.navigation = nav;
-        UnityEditor.Events.UnityEventTools.AddPersistentListener(button.onClick, onClick);
+        return button;
     }
 
     // 効果音（ArtSource/scripts/generate_sounds.py で生成）
@@ -878,6 +1006,8 @@ public static class Phase1SceneSetup
         sound.landClip = LoadSound("Land");
         sound.mergeClips = Enumerable.Range(2, 10).Select(t => LoadSound($"Merge_{t}")).ToArray();
         sound.gameOverClip = LoadSound("GameOver");
+        sound.deliverClip = LoadSound("Deliver");
+        sound.clearClip = LoadSound("Clear");
     }
 
     private static AudioClip LoadSound(string name)

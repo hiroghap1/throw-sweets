@@ -41,6 +41,12 @@ public class PauseMenu : MonoBehaviour
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
+    public void ToStages()
+    {
+        SetPaused(false);
+        StageFlow.Instance.ToSelect();
+    }
+
     private void SetPaused(bool on)
     {
         IsPaused = on;
