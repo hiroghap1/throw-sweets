@@ -55,6 +55,7 @@ public static class Playtest
             {
                 DontDestroyOnLoad(gameObject);
                 yield return CheckTitle(dir);
+                yield return CheckClose(dir);
                 EditorApplication.Exit(0);
                 yield break;
             }
@@ -130,10 +131,71 @@ public static class Playtest
             Debug.Log($"[Playtest] ゲームオーバー={GameManager.Instance.IsGameOver} 音={SoundPlayer.GameOverCount}");
             yield return CheckStages(dir);
             yield return CheckTitle(dir);
+            yield return CheckClose(dir);
             EditorApplication.Exit(0);
         }
 
         // タイトル → あそびかた → （はじめての人は）ステージ 1 のお手本 → 投げる → 合わせる
+        // どのパネルも × で閉じて、1 つ前へ戻れること
+        private static IEnumerator CheckClose(string dir)
+        {
+            StageFlow.Instance.ToTitle();
+            yield return Frames(40);
+            yield return Click("TitleHowToButton");
+            yield return Frames(30);
+            yield return Click("HowToClose");
+            Closed("あそびかた → タイトル", !FindFirstObjectByType<TitleView>().howToPanel.activeSelf && StageFlow.Current == StageFlow.Title);
+            StageFlow.Instance.ToSelect();
+            yield return Frames(20);
+            yield return Shot(Path.Combine(dir, "close_select.png"), 1179, 2556);
+            yield return Click("SelectClose");
+            yield return Frames(20);
+            Closed("選択 → タイトル", StageFlow.Current == StageFlow.Title);
+            StageFlow.Instance.Play(10);
+            yield return Frames(40);
+            yield return Shot(Path.Combine(dir, "close_intro.png"), 1179, 2556);
+            yield return Click("IntroClose");
+            yield return Frames(20);
+            Closed("説明 → 選択", StageFlow.Current == StageFlow.Select);
+            StageFlow.Instance.Play(4);
+            yield return Frames(40);
+            yield return Click("StartButton");
+            yield return Frames(20);
+            yield return Click("PauseButton");
+            yield return Shot(Path.Combine(dir, "close_pause.png"), 1179, 2556);
+            yield return Click("PauseHowToButton");
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Click("HowToClose");
+            Closed("あそびかた → ポーズ", PauseMenu.IsPaused && !FindFirstObjectByType<TitleView>().howToPanel.activeSelf);
+            yield return Click("PauseClose");
+            yield return Frames(3);
+            Closed("ポーズ → 再開（投げていない）", !PauseMenu.IsPaused && StageFlow.Instance.Used == 0 && StageFlow.Current == 4);
+            foreach (bool cleared in new[] { false, true })
+            {
+                StageFlow.Instance.Play(cleared ? 10 : 4); // 10 は猫が 3 びき座る
+                yield return Frames(40);
+                yield return Click("StartButton");
+                GameManager.Instance.End(cleared, cleared ? "CLEAR!" : "NO MORE THROWS");
+                for (int f = 0; f < 900 && !StageFlow.Instance.resultPanel.activeSelf; f++) yield return null;
+                yield return Frames(40);
+                yield return Shot(Path.Combine(dir, $"close_{(cleared ? "clear" : "fail")}.png"), 1179, 2556);
+                yield return Click("ResultClose");
+                yield return Frames(20);
+                Closed(cleared ? "クリア → 選択" : "失敗 → 選択", StageFlow.Current == StageFlow.Select);
+            }
+        }
+
+        private static void Closed(string what, bool ok)
+        {
+            if (ok) Debug.Log($"[Playtest] × {what}=True");
+            else Debug.LogError($"[Playtest] × {what}: 戻れていない（いま {StageFlow.Current}）");
+        }
+
+        private static IEnumerator Frames(int count)
+        {
+            for (int f = 0; f < count; f++) yield return null;
+        }
+
         private static IEnumerator CheckTitle(string dir)
         {
             StageFlow.Instance.ToTitle();
@@ -153,7 +215,8 @@ public static class Playtest
                 for (int f = 0; f < 14; f++) yield return null;
             }
             yield return Shot(Path.Combine(dir, "title_169.png"), 1080, 1920);
-            yield return Shot(Path.Combine(dir, "title_tablet.png"), 1536, 2048);
+            for (int n = 0; n < 2; n++) // 横広の画面は HUD の倍率が変わるので、落ち着いてからもう一度撮る
+                yield return Shot(Path.Combine(dir, "title_tablet.png"), 1536, 2048);
             yield return Shot(Path.Combine(dir, "title_iphone.png"), 1179, 2556);
             yield return Click("TitleHowToButton");
             for (int f = 0; f < 40; f++) yield return null;
@@ -349,7 +412,7 @@ public static class Playtest
                 for (int f = 0; f < 200 && !bar.giftOk.activeInHierarchy; f++) yield return null;
                 for (int f = 0; f < 30; f++) yield return null;
                 yield return Shot(Path.Combine(dir, $"gift_{n + 2}.png"), 1080, 1920);
-                yield return Click("GiftOkButton");
+                yield return Click(n == 0 ? "GiftOkButton" : "GiftClose");
                 for (int f = 0; f < 10; f++) yield return null;
             }
             for (int f = 0; f < 60; f++) yield return null;

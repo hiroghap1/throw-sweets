@@ -32,7 +32,8 @@ public class ItemBar : MonoBehaviour
     public GameObject[] giftIcons;
     public TextMeshProUGUI giftName, giftText;
     public CatView giftCat;
-    public GameObject giftOk;
+    [Tooltip("箱が開いてから出すボタン")]
+    public GameObject giftOk, giftClose;
 
     private const int PawTargets = 3;
     private bool punching, waiting;
@@ -192,6 +193,7 @@ public class ItemBar : MonoBehaviour
         giftName.gameObject.SetActive(false);
         giftText.gameObject.SetActive(false);
         giftOk.SetActive(false);
+        giftClose.SetActive(false);
         giftPicture.gameObject.SetActive(false);
         giftBox.gameObject.SetActive(true);
         giftPanel.SetActive(true);
@@ -211,6 +213,7 @@ public class ItemBar : MonoBehaviour
         giftName.gameObject.SetActive(true);
         giftText.gameObject.SetActive(true);
         giftOk.SetActive(true);
+        giftClose.SetActive(true);
         giftCat.Set(giftCat.coat, CatView.Mood.Happy);
         giftCat.Hop();
         SoundPlayer.OpenBox();

@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from generate_ui_sprites import OUT_DIR, music_mark, pause_mark, sound_mark
+from generate_ui_sprites import OUT_DIR, close_mark, music_mark, pause_mark, sound_mark
 
 OUT = OUT_DIR / "Panels"
 SS = 2                                                                           # 描くときの倍率
@@ -39,6 +39,7 @@ CARDS = {
 CREAM = ((255, 254, 248), (255, 236, 214))
 CUSHION = ((255, 253, 246), (255, 240, 224))
 PINK = ((255, 170, 180), (246, 118, 136))
+STRAWBERRY = ((250, 132, 146), (226, 74, 100))                                   # 見出しの帯の上でも目立つ、濃いピンク
 GREEN = ((158, 224, 184), (92, 186, 138))
 CARAMEL = ((255, 210, 144), (236, 158, 84))
 GRAY = ((222, 208, 200), (180, 162, 154))
@@ -341,6 +342,7 @@ SLICED = {
 }
 OTHERS = {
     "Pause_Button": lambda: round_button("Pause_Button", pause_mark, PINK),
+    "Close": lambda: round_button("Close", close_mark, STRAWBERRY),
     "MusicOn": lambda: round_button("MusicOn", music_mark, PINK),
     "MusicOff": lambda: round_button("MusicOff", music_mark, GRAY),
     "SoundOn": lambda: round_button("SoundOn", sound_mark, PINK),

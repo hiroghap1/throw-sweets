@@ -40,8 +40,6 @@ public static class Phase1SceneSetup
     private static readonly Color HudBrown = new(0.29f, 0.16f, 0.09f);
     private static readonly Color HudCream = new(0.99f, 0.95f, 0.88f);
     private static readonly Color HudPink = new(0.94f, 0.48f, 0.48f);
-    private static readonly Color HudGreen = new(0.47f, 0.74f, 0.58f);
-    private static readonly Color HudCaramel = new(0.87f, 0.64f, 0.40f);
 
     // 顔クアッドの直径比（ArtSource/scripts/generate_face_atlas.py の QUAD と一致させる）
     private const float FaceQuadScale = 0.72f;
@@ -852,6 +850,7 @@ public static class Phase1SceneSetup
         scaler.matchWidthOrHeight = 0.5f;
         hud.AddComponent<GraphicRaycaster>();
         hud.AddComponent<HudFit>();
+        hud.AddComponent<PauseMenu>(); // 各パネルの × が「戻る」を呼ぶので、先に作る
 
         hudFont = CreateJapaneseFont();
         Material scoreFont = CreateOutlineFontMaterial("Assets/UI/ScoreFont.mat", outlineWidth: 0.26f, dilate: 0.24f, hudFont);
@@ -924,6 +923,7 @@ public static class Phase1SceneSetup
         BuildHowTo(hud, title, tiers, scoreFont, labelFont);
         Tutorial tutorial = BuildTutorial(hud, flow);
         BuildUiFx(hud, flow, scoreFont);
+        foreach (Image x in hud.GetComponentsInChildren<Image>(true).Where(i => i.name.EndsWith("Close"))) x.transform.SetAsLastSibling(); // カードに座る猫より手前
         items.paw = CreateImage(flow.flyLayer, "Paw", "Assets/UI/Paw.png", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(500, 1500), Image.Type.Simple).rectTransform;
         items.paw.pivot = new Vector2(0.5f, (2f + 0.68f) / 3f); // 肉球の真ん中
         hud.AddComponent<SafeAreaTop>().targets = new[]
@@ -939,7 +939,7 @@ public static class Phase1SceneSetup
     {
         var (veil, inner, _) = CreatePanel(hud, "PausePanel", "Pause", "PAUSE", new Vector2(680, 1120), scoreFont);
 
-        var menu = hud.AddComponent<PauseMenu>();
+        var menu = hud.GetComponent<PauseMenu>();
         menu.panel = veil.gameObject;
         menu.pauseButton = pauseImage.rectTransform;
         menu.title = title;
@@ -1106,9 +1106,12 @@ public static class Phase1SceneSetup
         veil.rectTransform.anchorMax = Vector2.one;
 
         Image card = CreatePuff(veil.transform, "Card", art, center, Vector2.zero, size);
-        var text = CreateText(card.transform, "Title", title, 100, new Vector2(0.5f, 1f), new Vector2(0, -42), new Vector2(size.x - 200, 126), HudCream, font);
+        var text = CreateText(card.transform, "Title", title, 100, new Vector2(0.5f, 1f), new Vector2(0, -42), new Vector2(size.x - 250, 126), HudCream, font);
         FitText(text, 50, 100);
         RectTransform inner = CreateRect(card.transform, "Inner", new Vector2(0.5f, 0f), new Vector2(0, 44), new Vector2(size.x - 92, size.y - 220));
+        // 右上の角の ×。「戻る」と同じで、いちばん手前のパネルを閉じて 1 つ前へ戻る
+        Image close = CreateImage(card.transform, name.Replace("Panel", "Close"), PanelPath("Close"), Vector2.one, new Vector2(12, 6), Vector2.one * 124, Image.Type.Simple);
+        AddButton(close, hud.GetComponent<PauseMenu>().Back);
         return (veil, inner, text);
     }
 
@@ -1373,6 +1376,7 @@ public static class Phase1SceneSetup
         Image ok = CreateMenuButton(inner, "GiftOkButton", "OK", -334, "Pink", labelFont);
         AddButton(ok, bar.GiftOk);
         bar.giftOk = ok.gameObject;
+        bar.giftClose = bar.giftCard.Find("GiftClose").gameObject;
         veil.gameObject.SetActive(false);
         return bar;
     }
@@ -1448,8 +1452,8 @@ public static class Phase1SceneSetup
         var (veil, inner, _) = CreatePanel(hud, "SelectPanel", "Select", "STAGE", new Vector2(900, 1500), scoreFont);
         flow.selectPanel = veil.gameObject;
         for (int c = 0; c < 3; c++) CreateCat(inner.parent, $"Cat{c}", c, new Vector2(0.5f, 1f), new Vector2((c - 1) * 280, -8), 230);
-        CreateSoundToggle(inner.parent, "SelectMusic", true, new Vector2(0f, 1f), new Vector2(48, -44), 126);
-        CreateSoundToggle(inner.parent, "SelectSound", false, new Vector2(1f, 1f), new Vector2(-48, -44), 126);
+        CreateSoundToggle(inner.parent, "SelectMusic", true, new Vector2(0f, 1f), new Vector2(40, -48), 116);
+        CreateSoundToggle(inner.parent, "SelectSound", false, new Vector2(0f, 1f), new Vector2(158, -48), 116);
         var top = new Vector2(0.5f, 1f);
         var bottom = new Vector2(0.5f, 0f);
         flow.tiles = new StageFlow.Tile[Stages.All.Length];

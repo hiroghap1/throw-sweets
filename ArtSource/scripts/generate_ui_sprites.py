@@ -29,6 +29,16 @@ def pause_mark(d, s):
         d.rounded_rectangle([cx - bw / 2, s / 2 - bh / 2, cx + bw / 2, s / 2 + bh / 2], radius=bw / 2, fill=CREAM)
 
 
+def close_mark(d, s):
+    """×。線の端は丸い"""
+    a, w = s * 0.125, s * 0.082
+    for k in (-1, 1):
+        ends = [(s / 2 - a, s / 2 - a * k), (s / 2 + a, s / 2 + a * k)]
+        d.line(ends, width=round(w), fill=CREAM)
+        for x, y in ends:
+            d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=CREAM)
+
+
 def music_mark(d, s):
     """つながった 2 つの音符"""
     p = lambda x, y: (s * x, s * y)
