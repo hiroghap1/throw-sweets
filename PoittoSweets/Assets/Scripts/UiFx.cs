@@ -25,7 +25,7 @@ public class UiFx : MonoBehaviour
     private class Bit
     {
         public Image image;
-        public Vector2 velocity;
+        public Vector2 velocity, pull;
         public float age, life, size, spin, gravity, sway;
         public bool flutter;
     }
@@ -64,6 +64,7 @@ public class UiFx : MonoBehaviour
         b.image.rectTransform.localPosition = at;
         b.image.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
         b.velocity = velocity;
+        b.pull = Vector2.zero;
         b.age = 0f;
         b.life = life;
         b.size = size;
@@ -95,6 +96,20 @@ public class UiFx : MonoBehaviour
     {
         for (int i = 0; i < 2; i++)
             Spawn(i == 0 ? sparkle : star, at + Random.insideUnitCircle * (size * 0.35f), Random.insideUnitCircle * 60f, size * Random.Range(0.18f, 0.38f), Random.Range(0.35f, 0.65f));
+    }
+
+    /// <summary>from から to へ、弧を描いて流れる光（入れ替え）</summary>
+    public void Stream(Vector2 from, Vector2 to)
+    {
+        Vector2 side = Vector2.Perpendicular(to - from) * 0.55f;
+        for (int i = 0; i < 16; i++)
+        {
+            const float life = 0.55f;
+            // 減速（Update の 1.3）を見込んで、消えるころに届く速さにする
+            var b = Spawn(i % 3 == 0 ? star : sparkle, from + Random.insideUnitCircle * 45f, (to - from) * Random.Range(1.6f, 2.7f) + side, Random.Range(34f, 64f), life);
+            if (b == null) return;
+            b.pull = -side * (2.6f / life);
+        }
     }
 
     /// <summary>左右のクラッカーと、上から降る紙ふぶき</summary>
@@ -180,6 +195,7 @@ public class UiFx : MonoBehaviour
                 continue;
             }
             b.velocity.y -= b.gravity * dt;
+            b.velocity += b.pull * dt;
             b.velocity *= Mathf.Exp(-1.3f * dt);
             var rt = b.image.rectTransform;
             rt.localPosition += (Vector3)(b.velocity * dt) + Vector3.right * (b.sway * Mathf.Sin(b.age * 5f + b.spin) * dt);

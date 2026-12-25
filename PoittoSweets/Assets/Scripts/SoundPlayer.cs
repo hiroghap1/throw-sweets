@@ -12,12 +12,13 @@ public class SoundPlayer : MonoBehaviour
     public AudioClip gameOverClip;
     public AudioClip deliverClip;
     public AudioClip clearClip;
+    public AudioClip swapClip;
 
     [Tooltip("同時にぶつかっても着地音が重なりすぎない間隔（秒）")]
     public float landInterval = 0.07f;
 
     /// <summary>鳴らした回数（自動テスト用）</summary>
-    public static int ThrowCount, LandCount, MergeCount, GameOverCount, DeliverCount, ClearCount;
+    public static int ThrowCount, LandCount, MergeCount, GameOverCount, DeliverCount, ClearCount, SwapCount;
 
     private AudioSource main;    // 音程を変えない音
     private AudioSource varied;  // 毎回少し音程を変える音
@@ -73,6 +74,13 @@ public class SoundPlayer : MonoBehaviour
         if (instance == null) return;
         DeliverCount++;
         instance.main.PlayOneShot(instance.deliverClip, 0.8f);
+    }
+
+    public static void Swap()
+    {
+        if (instance == null) return;
+        SwapCount++;
+        instance.main.PlayOneShot(instance.swapClip, 0.8f);
     }
 
     public static void Clear()

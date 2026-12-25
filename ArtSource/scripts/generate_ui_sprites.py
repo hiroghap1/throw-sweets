@@ -8,6 +8,7 @@
   CardInner.png   : 角丸の内側パネル（クリーム）。9-slice 用 128x128
   StarOn / StarOff.png : ステージの評価の星（獲得 / まだ）192x192
   Check.png       : 届け終わった注文のチェック 128x128
+  Swap.png        : 入れ替えの矢印（白）128x128
   Sparkle / Heart / Paper.png : お祝いのキラキラ・ハート・紙ふぶき（白。Unity 側で色を付ける）
   Rays.png        : 後ろで回る光の筋（白）512x512。Textures/Effects にも同じものを置く
 """
@@ -116,6 +117,19 @@ def check(size=128):
     return finish(img, (size, size))
 
 
+def swap(size=128):
+    """左右の矢印を上下に並べた、入れ替えの印"""
+    s = size * SS
+    m = Image.new("L", (s, s), 0)
+    d = ImageDraw.Draw(m)
+    for y, way in ((.34, 1), (.66, -1)):
+        x0, x1 = (.14, .66) if way > 0 else (.86, .34)
+        d.line([(s * x0, s * y), (s * x1, s * y)], fill=255, width=int(s * .13))
+        d.ellipse([s * (x0 - .065), s * (y - .065), s * (x0 + .065), s * (y + .065)], fill=255)
+        d.polygon([(s * (x1 + .24 * way), s * y), (s * x1, s * (y - .17)), (s * x1, s * (y + .17))], fill=255)
+    return white(np.asarray(soften(m, s * .012).resize((size, size), Image.LANCZOS)) / 255)
+
+
 def white(alpha):
     a = np.clip(alpha, 0, 1)
     img = np.full((*a.shape, 4), 255, np.uint8)
@@ -169,6 +183,7 @@ def main():
     star((255, 205, 84, 255), (255, 238, 170, 255), (122, 70, 38, 255)).save(OUT_DIR / "StarOn.png")
     star((226, 204, 184, 255), None, (190, 160, 138, 255)).save(OUT_DIR / "StarOff.png")
     check().save(OUT_DIR / "Check.png")
+    swap().save(OUT_DIR / "Swap.png")
     sparkle().save(OUT_DIR / "Sparkle.png")
     heart().save(OUT_DIR / "Heart.png")
     rounded(64, 12, (255, 255, 255, 255)).save(OUT_DIR / "Paper.png")

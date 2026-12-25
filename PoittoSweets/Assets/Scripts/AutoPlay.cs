@@ -61,6 +61,7 @@ public class AutoPlay : MonoBehaviour
                 yield return null;
             }
             if (input == null || input.spawner.Current == null) continue;
+            if (thrown % 7 == 3) input.spawner.Swap();
             input.PlaceLauncher();
             input.spawner.Throw(input.ThrowVelocity(input.spawner.Current.data.radius));
             thrown++;

@@ -38,6 +38,8 @@ public static class Playtest
         private IEnumerator Start()
         {
             string dir = Arg("-playtestOut");
+            // 途中で例外が出ると進まなくなるので、記録して終わる
+            Application.logMessageReceived += (message, _, type) => { if (type == LogType.Exception) EditorApplication.Exit(1); };
             Directory.CreateDirectory(dir);
             UnityEngine.Random.InitState(3);
             Time.captureDeltaTime = 1f / 60f;
@@ -138,6 +140,19 @@ public static class Playtest
             Debug.Log($"[Playtest] ステージ={StageFlow.Current} 残り={flow.ThrowsLeft} 手持ち={spawner.Current?.data.tier}");
             yield return Shot(Path.Combine(dir, "stage_play.png"), 1080, 1920);
             yield return Shot(Path.Combine(dir, "stage_play_iphone.png"), 1179, 2556);
+            for (int n = 0; n < 4; n++) // 3 回まで入れ替わり、4 回目は何も起きない
+            {
+                int held = spawner.Current.data.tier, next = spawner.NextData.tier, left = flow.ThrowsLeft;
+                yield return Click(n == 1 ? "SwapBadge" : "NextCard"); // はみ出した印の部分でも効くこと
+                if (n == 0)
+                {
+                    for (int f = 0; f < 8; f++) yield return null;
+                    yield return Shot(Path.Combine(dir, "swap.png"), 1080, 1920);
+                }
+                for (int f = 0; f < 5; f++) yield return null;
+                Debug.Log($"[Playtest] 入れ替え{n + 1}回目: 手元 {held}→{spawner.Current.data.tier} NEXT {next}→{spawner.NextData.tier} 残り{spawner.swaps}回 投げる数は変わらない={left == flow.ThrowsLeft} 手元は1つ={SweetController.All.Count == 1}");
+            }
+            yield return Shot(Path.Combine(dir, "swap_empty.png"), 1080, 1920);
             yield return Pair(4);
             for (int n = 0; n < 6; n++)
             {
@@ -206,7 +221,7 @@ public static class Playtest
         private static IEnumerator Click(string name)
         {
             Camera cam = Camera.main;
-            var canvas = FindFirstObjectByType<Canvas>();
+            var canvas = GameObject.Find("HUD").GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = cam;
             canvas.planeDistance = 1f;
@@ -221,8 +236,8 @@ public static class Playtest
             canvas.GetComponent<UnityEngine.UI.GraphicRaycaster>().Raycast(data, hits);
             string top = hits.Count > 0 ? hits[0].gameObject.name : "なし";
             if (top != name) Debug.LogError($"[Playtest] {name} を押せない（一番手前: {top}）");
-            else UnityEngine.EventSystems.ExecuteEvents.Execute(hits[0].gameObject, data, UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
-            Debug.Log($"[Playtest] {name} の上は投げる操作にしない={PauseMenu.IsOverPauseButton(at)}");
+            else UnityEngine.EventSystems.ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, data, UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+            Debug.Log($"[Playtest] {name} の上は投げる操作にしない={PauseMenu.IsOverButton(at)}");
         }
 
         // 何も無いカウンターに投げ、最高点と、落ちた場所・止まった場所を測る
@@ -283,7 +298,7 @@ public static class Playtest
         {
             Camera cam = Camera.main;
             var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
-            var canvas = FindFirstObjectByType<Canvas>();
+            var canvas = GameObject.Find("HUD").GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = cam;
             canvas.planeDistance = 1f;

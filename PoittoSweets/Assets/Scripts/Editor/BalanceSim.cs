@@ -13,6 +13,7 @@ using UnityEngine.SceneManagement;
 /// 「ラインを越えたお菓子があるのに続いた時間」を記録する。
 ///   Unity -batchmode -executeMethod BalanceSim.Run -sim "名前:奥への傾き(度):摩擦:大きさの倍率:奥の壁のz;..." -simGames 4 （-quit は付けない）
 /// -simStages を付けると、代わりに各ステージを -simGames 回ずつ遊び、クリアまでに投げた数を出す（投げる数の上限と星の基準を決めるため、上限は外して測る）。
+/// さらに -simSwap 3 を付けると、狙うボットが NEXT との入れ替えを 3 回まで使う。
 /// 傾き・摩擦を負の値にする（大きさと壁は省く）と、いまのゲームの設定のまま測る。
 /// </summary>
 public static class BalanceSim
@@ -141,6 +142,7 @@ public static class BalanceSim
                         SceneManager.LoadScene(0);
                         yield return null;
                         yield return null;
+                        if (Arg("-simSwap") is { } n) FindFirstObjectByType<SweetSpawner>().swaps = int.Parse(n);
                         yield return Game(smart, -1f, new List<float[]>());
                         if (GameManager.Instance.Cleared) used.Add(StageFlow.Instance.Used); else failed++;
                     }
@@ -227,14 +229,30 @@ public static class BalanceSim
         private static void Aim(InputHandler input)
         {
             var held = input.spawner.Current;
-            float r = held.data.radius, best = float.MinValue, bestAim = 0f, bestLift = 0f;
-            var others = SweetController.All.Where(s => s != held && s.Launched).ToArray();
+            var plan = Plan(input, held.data);
+            if (plan.score < 100f && input.spawner.CanSwap && Arg("-simSwap") != null)
+            {
+                var other = Plan(input, input.spawner.NextData);
+                if (other.score >= 100f)
+                {
+                    input.spawner.Swap();
+                    plan = other;
+                }
+            }
+            input.SetAim(plan.aim, plan.lift);
+        }
+
+        private static (float score, float aim, float lift) Plan(InputHandler input, SweetData data)
+        {
+            float r = data.radius;
+            (float score, float aim, float lift) best = (float.MinValue, 0f, 0f);
+            var others = SweetController.All.Where(s => s.Launched).ToArray();
             for (int a = -10; a <= 10; a++)
                 foreach (float lift in new[] { 0f, 0.25f, 0.4f, 0.55f, 0.7f, 0.85f, 1f })
                 {
                     input.SetAim(a / 10f, lift);
-                    input.PlaceLauncher();
                     Vector3 p = input.transform.position + Vector3.up * r, v = input.ThrowVelocity(r);
+                    p.x = input.Aim * (input.launchHalfWidth - r);
                     bool air = v.y > 0f;
                     float score = 0f;
                     for (int i = 0; i < 200; i++)
@@ -245,13 +263,13 @@ public static class BalanceSim
                         if (air && v.y < 0f && p.y < InputHandler.SurfaceY(p.z) + r) { air = false; v.y = 0f; v *= 0.7f; }
                         var hit = others.FirstOrDefault(o => (o.transform.position - p).sqrMagnitude < Mathf.Pow(o.data.radius + r, 2f));
                         if (hit == null) continue;
-                        if (hit.data.tier == held.data.tier) score = 100f;
+                        if (hit.data.tier == data.tier) score = 100f;
                         break;
                     }
                     score += p.z + UnityEngine.Random.value * 0.5f;
-                    if (score > best) { best = score; bestAim = a / 10f; bestLift = lift; }
+                    if (score > best.score) best = (score, a / 10f, lift);
                 }
-            input.SetAim(bestAim, bestLift);
+            return best;
         }
     }
 }

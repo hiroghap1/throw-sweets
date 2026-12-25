@@ -84,7 +84,7 @@ public class InputHandler : MonoBehaviour
         if (pointer == null || !hasSweet) return;
 
         Vector2 position = pointer.position.ReadValue();
-        if (pointer.press.wasPressedThisFrame) dragging = !PauseMenu.IsOverPauseButton(position);
+        if (pointer.press.wasPressedThisFrame) dragging = !PauseMenu.IsOverButton(position);
 
         if (dragging && pointer.press.isPressed)
         {

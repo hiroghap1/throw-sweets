@@ -1,6 +1,8 @@
 using System.Collections;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class SweetSpawner : MonoBehaviour
 {
@@ -11,13 +13,26 @@ public class SweetSpawner : MonoBehaviour
     public SweetController Current { get; private set; }
     public SweetData NextData { get; private set; }
 
+    [Header("入れ替え（NEXT をタップ）")]
+    [Tooltip("1 ゲームで使える回数。いずれアイテムにするときは、持っている数をここへ入れる")]
+    public int swaps = 3;
+    public RectTransform nextCard;
+    public Image swapBadge;
+    public TextMeshProUGUI swapText;
+
     private int nextVariant; // NEXT に見せた色ちがいを、そのまま次に出す
+    private int heldVariant;
+
+    /// <summary>最後の 1 投では次のお菓子が無いので、入れ替えられない</summary>
+    public bool CanSwap => swaps > 0 && Current != null && !PauseMenu.IsPaused && !GameManager.Instance.IsGameOver && HasNext;
+    private static bool HasNext => StageFlow.Instance == null || StageFlow.Instance.ThrowsLeft > 1;
 
     private readonly List<int> bag = new(); // ステージで、まだ出していないお菓子
 
     private void Start()
     {
         PickNext();
+        ShowSwaps();
         Begin();
     }
 
@@ -70,14 +85,48 @@ public class SweetSpawner : MonoBehaviour
         SweetData data = NextData;
         int variant = nextVariant;
         PickNext();
+        Hold(data, variant);
+    }
 
+    /// <summary>手元のお菓子と NEXT を入れ替える。投げる数は減らない</summary>
+    public void Swap()
+    {
+        if (!CanSwap) return;
+        swaps--;
+        SweetData data = NextData;
+        int variant = nextVariant;
+        NextData = Current.data;
+        nextVariant = heldVariant;
+        Destroy(Current.gameObject);
+        Hold(data, variant);
+
+        Current.GetComponentInChildren<SweetFace>().Pop();
+        SoundPlayer.Swap();
+        var fx = UiFx.Instance;
+        if (fx == null) return;
+        Vector2 card = fx.FromUi(nextCard), hand = fx.FromWorld(Current.transform.position, Camera.main);
+        fx.Stream(card, hand);
+        fx.Stream(hand, card);
+    }
+
+    private void ShowSwaps()
+    {
+        if (swapBadge == null) return;
+        swapText.text = $"×{swaps}";
+        swapBadge.color = swaps > 0 && HasNext ? new Color(0.47f, 0.74f, 0.58f) : new Color(0.72f, 0.66f, 0.62f);
+    }
+
+    private void Hold(SweetData data, int variant)
+    {
+        heldVariant = variant;
         GameObject go = Instantiate(data.prefab, transform.position + Vector3.up * data.radius, Quaternion.identity);
         go.GetComponent<Rigidbody>().isKinematic = true;
         Current = go.GetComponent<SweetController>();
         var face = go.GetComponentInChildren<SweetFace>();
         if (face != null) face.SetVariant(variant);
 
-        GameManager.Instance.ShowNext(flow != null && flow.ThrowsLeft <= 1 ? null : NextData, nextVariant); // 最後の 1 投なら次は無い
+        GameManager.Instance.ShowNext(HasNext ? NextData : null, nextVariant); // 最後の 1 投なら次は無い
+        ShowSwaps();
     }
 
     public void Throw(Vector3 velocity)

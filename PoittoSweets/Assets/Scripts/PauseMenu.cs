@@ -10,6 +10,8 @@ public class PauseMenu : MonoBehaviour
     public GameObject panel;
     [Tooltip("この範囲から始まった指の動きは、投げる操作として扱わない")]
     public RectTransform pauseButton;
+    [Tooltip("同じく、投げる操作として扱わない範囲（NEXT の入れ替え）")]
+    public RectTransform[] swapButton;
 
     private static PauseMenu instance;
 
@@ -54,11 +56,14 @@ public class PauseMenu : MonoBehaviour
         panel.SetActive(on);
     }
 
-    public static bool IsOverPauseButton(Vector2 screenPoint)
+    public static bool IsOverButton(Vector2 screenPoint) =>
+        instance != null && (Contains(instance.pauseButton, screenPoint) || System.Array.Exists(instance.swapButton, rt => Contains(rt, screenPoint)));
+
+    private static bool Contains(RectTransform rt, Vector2 screenPoint)
     {
-        if (instance == null || instance.pauseButton == null) return false;
-        var canvas = instance.pauseButton.GetComponentInParent<Canvas>().rootCanvas;
+        if (rt == null || !rt.gameObject.activeInHierarchy) return false;
+        var canvas = rt.GetComponentInParent<Canvas>().rootCanvas;
         Camera cam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-        return RectTransformUtility.RectangleContainsScreenPoint(instance.pauseButton, screenPoint, cam);
+        return RectTransformUtility.RectangleContainsScreenPoint(rt, screenPoint, cam);
     }
 }

@@ -255,6 +255,8 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 - [x] 演出の強化: HUD 側は `UiFx.cs`（光の筋・はじけるキラキラ・紙ふぶき・ほめ言葉）、カウンター側は `MergeEffect.cs`（光の筋・投げた尾・店内のきらめき・大きいケーキの揺れ）
 - [x] ステージで手元に出るお菓子は、決まった組み合わせ（`Stages.bag`）を混ぜて出す。くじ引きより運の差が小さい
 - [x] 開始前に注文と星の条件を表示、プレイ中は「いまクリアすればもらえる星」を THROWS に表示
+- [x] NEXT をタップで手元と入れ替え（1 ゲーム 3 回。`SweetSpawner.swaps`）。計測は `BalanceSim.Run -simStages -simSwap 3`
+- [ ] 入れ替えをアイテムにする（持っている数を `SweetSpawner.swaps` に入れる。入手方法は未定）
 - [ ] M PLUS Rounded 1c の著作権表示とライセンスを、公開時にアプリ内かストア説明へ載せる（`Assets/UI/Fonts/README.txt`）
 - [ ] ステージ 6〜10（箱入りお菓子などのしかけ、10 はグランドいちごケーキと奥のケーキのお祝い）
 - [ ] BGM

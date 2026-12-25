@@ -199,7 +199,7 @@ public static class Phase1SceneSetup
                 ti.textureCompression = TextureImporterCompression.Uncompressed;
             });
         ConfigureSprite("Assets/UI/PauseButton.png", Vector4.zero);
-        foreach (string name in new[] { "StarOn", "StarOff", "Check", "Sparkle", "Heart", "Paper", "Rays" }) ConfigureSprite($"Assets/UI/{name}.png", Vector4.zero);
+        foreach (string name in new[] { "StarOn", "StarOff", "Check", "Swap", "Sparkle", "Heart", "Paper", "Rays" }) ConfigureSprite($"Assets/UI/{name}.png", Vector4.zero);
         ConfigureSprite("Assets/UI/MenuButton.png", new Vector4(62, 62, 62, 62));
         ConfigureSprite("Assets/UI/CardFrame.png", new Vector4(40, 40, 40, 40));
         ConfigureSprite("Assets/UI/CardInner.png", new Vector4(30, 30, 30, 30));
@@ -806,10 +806,23 @@ public static class Phase1SceneSetup
         rawGo.transform.SetParent(inner.transform, false);
         var raw = rawGo.AddComponent<RawImage>();
         raw.texture = preview.previewCamera.targetTexture;
+        raw.raycastTarget = false;
         var rawRt = raw.rectTransform;
         rawRt.anchorMin = rawRt.anchorMax = rawRt.pivot = new Vector2(0.5f, 0.5f);
         rawRt.anchoredPosition = Vector2.zero;
         rawRt.sizeDelta = new Vector2(150, 150);
+
+        // NEXT をタップすると手元と入れ替え。残りの回数をカードの下端に出す
+        var spawner = UnityEngine.Object.FindFirstObjectByType<SweetSpawner>();
+        AddButton(card, spawner.Swap);
+        spawner.nextCard = inner.rectTransform;
+        spawner.swapBadge = CreateImage(card.transform, "SwapBadge", "Assets/UI/MenuButton.png", new Vector2(0.5f, 0f), new Vector2(0, -46), new Vector2(156, 64), Image.Type.Sliced);
+        spawner.swapBadge.pixelsPerUnitMultiplier = 2f;
+        spawner.swapBadge.color = HudGreen;
+        spawner.swapBadge.raycastTarget = true; // 印を押しても、親の NEXT カードのボタンとして働く
+        CreateImage(spawner.swapBadge.transform, "Icon", "Assets/UI/Swap.png", new Vector2(0.5f, 0.5f), new Vector2(-34, 0), new Vector2(54, 54), Image.Type.Simple).color = HudCream;
+        spawner.swapText = CreateText(spawner.swapBadge.transform, "Count", "×3", 42, new Vector2(0.5f, 0.5f), new Vector2(32, 1), new Vector2(80, 60), HudCream, labelFont);
+        spawner.swapText.fontStyle = FontStyles.Bold;
 
         var flow = gmGo.AddComponent<StageFlow>();
         BuildOrderHud(hud, flow, labelFont);
@@ -839,6 +852,7 @@ public static class Phase1SceneSetup
         var menu = hud.AddComponent<PauseMenu>();
         menu.panel = veil.gameObject;
         menu.pauseButton = pauseImage.rectTransform;
+        menu.swapButton = new[] { "NextCard", "SwapBadge" }.Select(n => GameObject.Find(n).GetComponent<RectTransform>()).ToArray();
         AddButton(pauseImage, menu.Pause);
         AddButton(CreateMenuButton(inner.transform, "ResumeButton", "RESUME", 172, HudPink, labelFont), menu.Resume);
         AddButton(CreateMenuButton(inner.transform, "RetryButton", "RETRY", 0, HudGreen, labelFont), menu.Retry);
@@ -895,7 +909,7 @@ public static class Phase1SceneSetup
             return new StageFlow.Slot { root = root, icon = icon, count = count, check = check.gameObject };
         }).ToArray();
 
-        Image throws = CreateImage(hud.transform, "ThrowsCard", "Assets/UI/CardFrame.png", Vector2.one, new Vector2(-45, -292), new Vector2(200, 212), Image.Type.Sliced);
+        Image throws = CreateImage(hud.transform, "ThrowsCard", "Assets/UI/CardFrame.png", Vector2.one, new Vector2(-45, -338), new Vector2(200, 212), Image.Type.Sliced);
         flow.throwsCard = throws.gameObject;
         CreateText(throws.transform, "Label", "THROWS", 34, top, new Vector2(0, -9), new Vector2(186, 44), HudCream, labelFont).fontStyle = FontStyles.Bold;
         Image throwsInner = CreateImage(throws.transform, "Inner", "Assets/UI/CardInner.png", top, new Vector2(0, -55), new Vector2(172, 143), Image.Type.Sliced);
@@ -932,24 +946,24 @@ public static class Phase1SceneSetup
     // 始める前に、届けるお菓子と星の条件を見せる
     private static void BuildIntroPanel(GameObject hud, StageFlow flow, Material scoreFont, Material labelFont, TMP_FontAsset japanese)
     {
-        var (veil, inner, title) = CreatePanel(hud, "IntroPanel", "STAGE 1", new Vector2(760, 1180), scoreFont);
+        var (veil, inner, title) = CreatePanel(hud, "IntroPanel", "STAGE 1", new Vector2(760, 1270), scoreFont);
         flow.introPanel = veil.gameObject;
         flow.introCard = (RectTransform)inner.transform.parent;
         flow.introTitle = title;
         var mid = new Vector2(0.5f, 0.5f);
-        CreateText(inner.transform, "OrderLabel", "お届けするお菓子", 48, mid, new Vector2(0, 415), new Vector2(620, 70), HudBrown).font = japanese;
+        CreateText(inner.transform, "OrderLabel", "お届けするお菓子", 48, mid, new Vector2(0, 460), new Vector2(620, 70), HudBrown).font = japanese;
         flow.introSlots = Enumerable.Range(0, 2).Select(i =>
         {
             var root = new GameObject($"Order{i}", typeof(RectTransform)).GetComponent<RectTransform>();
             root.SetParent(inner.transform, false);
-            root.anchoredPosition = new Vector2(0, 280);
+            root.anchoredPosition = new Vector2(0, 325);
             root.sizeDelta = new Vector2(280, 200);
             var count = CreateText(root, "Count", "×1", 76, mid, new Vector2(88, 0), new Vector2(140, 100), HudBrown, labelFont);
             count.fontStyle = FontStyles.Bold;
             return new StageFlow.Slot { root = root, icon = CreateRaw(root, "Icon", new Vector2(-50, 0), 188), count = count };
         }).ToArray();
 
-        Image rules = CreateImage(inner.transform, "Rules", "Assets/UI/CardInner.png", mid, new Vector2(0, -50), new Vector2(600, 400), Image.Type.Sliced);
+        Image rules = CreateImage(inner.transform, "Rules", "Assets/UI/CardInner.png", mid, new Vector2(0, 5), new Vector2(600, 380), Image.Type.Sliced);
         rules.color = new Color(1f, 0.85f, 0.84f);
         CreateText(rules.transform, "RuleLabel", "少ない数でクリアすると 星アップ！", 36, mid, new Vector2(0, 150), new Vector2(590, 60), HudBrown).font = japanese;
         flow.introRules = Enumerable.Range(0, 3).Select(row =>
@@ -961,7 +975,8 @@ public static class Phase1SceneSetup
             text.font = japanese;
             return text;
         }).ToArray();
-        AddButton(CreateMenuButton(inner.transform, "StartButton", "START", -370, HudPink, labelFont), flow.StartStage);
+        AddButton(CreateMenuButton(inner.transform, "StartButton", "START", -410, HudPink, labelFont), flow.StartStage);
+        CreateText(inner.transform, "SwapHint", "NEXTをタップすると 入れ替え！", 40, mid, new Vector2(0, -252), new Vector2(640, 70), HudBrown).font = japanese;
         veil.gameObject.SetActive(false);
     }
 
@@ -995,7 +1010,7 @@ public static class Phase1SceneSetup
     }
 
     // 画面に出す日本語。ここに無い文字は表示できないので、文言を増やしたら足す
-    private const string JapaneseText = "お届けするお菓子少ない数でクリアすると 星アップ！いいね！すごい！さいこう！てんさい！投以内投でクリア！パーフェクト！あと投へらすと つもう一度チャレンジ！0123456789";
+    private const string JapaneseText = "お届けするお菓子少ない数でクリアすると 星アップ！いいね！すごい！さいこう！てんさい！投以内投でクリア！パーフェクト！あと投へらすと つもう一度チャレンジ！NEXTをタップすると 入れ替え！0123456789";
 
     // M PLUS Rounded 1c（SIL Open Font License。Assets/UI/Fonts/README.txt）から、使う文字だけの字形を作る
     private static TMP_FontAsset CreateJapaneseFont()
@@ -1107,6 +1122,7 @@ public static class Phase1SceneSetup
         sound.gameOverClip = LoadSound("GameOver");
         sound.deliverClip = LoadSound("Deliver");
         sound.clearClip = LoadSound("Clear");
+        sound.swapClip = LoadSound("Swap");
     }
 
     private static AudioClip LoadSound(string name)

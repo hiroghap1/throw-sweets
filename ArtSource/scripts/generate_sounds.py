@@ -6,6 +6,7 @@
   Merge_2..11.wav   合成（数字 = できあがるティア）: 木琴とベルの駆け上がり。大きいほど音数ときらめきが増える
   GameOver.wav     ゲームオーバー     : やさしく下がる 4 音
   Deliver.wav      注文のお届け       : 店のベル「チリン」
+  Swap.wav         入れ替え           : くるっと入れ替わる 2 音
   Clear.wav        ステージクリア     : 明るいファンファーレ
 """
 import wave
@@ -132,6 +133,12 @@ def deliver():
     return room(mix([(0, bell(note(88), .8, .8)), (.09, bell(note(93), 1.1, .9))]), .2)
 
 
+def swap():
+    t = t_(.20)
+    air = band(rng.standard_normal(len(t)), 1200, 5000) * np.sin(np.pi * t / .20) ** 2
+    return room(mix([(0, .16 * air / np.abs(air).max()), (0, marimba(note(79), .5, .7)), (.08, marimba(note(86), .6, .8))]), .14)
+
+
 def clear():
     """タタタ・ターン。最後は和音とベルのきらめき"""
     parts = [(s, marimba(note(n), .8, .8)) for s, n in ((0, 67), (.13, 72), (.26, 76))]
@@ -148,4 +155,5 @@ if __name__ == "__main__":
         save(f"Merge_{tier}", merge(tier), .60 + .02 * tier)
     save("GameOver", game_over(), .70)
     save("Deliver", deliver(), .55)
+    save("Swap", swap(), .55)
     save("Clear", clear(), .80)
