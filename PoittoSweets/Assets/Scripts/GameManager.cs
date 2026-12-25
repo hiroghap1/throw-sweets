@@ -47,7 +47,8 @@ public class GameManager : MonoBehaviour
         scoreText.text = score.ToString("N0");
     }
 
-    public void AddMergeScore(int baseScore)
+    /// <summary>得点を足し、何回続けて合成したかを返す</summary>
+    public int AddMergeScore(int baseScore)
     {
         comboCount = Time.time - lastMergeTime <= comboWindow ? comboCount + 1 : 1;
         lastMergeTime = Time.time;
@@ -59,6 +60,7 @@ public class GameManager : MonoBehaviour
             comboText.text = $"×{mult:0.0}";
             comboText.gameObject.SetActive(true);
         }
+        return comboCount;
     }
 
     public void ShowNext(SweetData next, int variant)

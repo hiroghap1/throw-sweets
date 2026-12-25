@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class SweetSpawner : MonoBehaviour
@@ -12,10 +13,18 @@ public class SweetSpawner : MonoBehaviour
 
     private int nextVariant; // NEXT に見せた色ちがいを、そのまま次に出す
 
+    private readonly List<int> bag = new(); // ステージで、まだ出していないお菓子
+
     private void Start()
     {
         PickNext();
-        SpawnHeld();
+        Begin();
+    }
+
+    /// <summary>最初の 1 つを出す（ステージの説明を閉じたときにも呼ばれる）</summary>
+    public void Begin()
+    {
+        if (Current == null) SpawnHeld();
     }
 
     private void Update()
@@ -26,19 +35,26 @@ public class SweetSpawner : MonoBehaviour
 
     private void PickNext()
     {
-        NextData = PickWeighted();
+        NextData = StageFlow.Stage != null ? PickFromBag(StageFlow.Stage.bag) : PickWeighted();
         nextVariant = Random.Range(0, 1000); // SweetFace 側で色数の余りを取る
+    }
+
+    private SweetData PickFromBag(int[] full)
+    {
+        if (bag.Count == 0) bag.AddRange(full);
+        int i = Random.Range(0, bag.Count);
+        int tier = bag[i];
+        bag.RemoveAt(i);
+        return tiers[tier - 1];
     }
 
     private SweetData PickWeighted()
     {
-        int max = StageFlow.Instance != null ? StageFlow.Instance.MaxDrop : int.MaxValue;
         float total = 0f;
-        foreach (var t in tiers) if (t.tier <= max) total += t.dropWeight;
+        foreach (var t in tiers) total += t.dropWeight;
         float r = Random.value * total;
         foreach (var t in tiers)
         {
-            if (t.tier > max) break;
             r -= t.dropWeight;
             if (r <= 0f) return t;
         }
@@ -71,7 +87,7 @@ public class SweetSpawner : MonoBehaviour
         var rb = Current.GetComponent<Rigidbody>();
         rb.isKinematic = false;
         rb.linearVelocity = velocity;
-        Current.OnLaunched();
+        Current.OnLaunched(true);
         SoundPlayer.Throw(Current.data.radius);
         Current = null;
         if (StageFlow.Instance != null) StageFlow.Instance.OnThrown();

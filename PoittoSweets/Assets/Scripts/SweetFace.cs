@@ -49,6 +49,8 @@ public class SweetFace : MonoBehaviour
     private Expression baseExpression = Expression.Normal;
     private float blinkTimer;
     private float squintUntil;
+    private float popStart = -9f;
+    private Vector3 boardScale;
 
     private void Awake() => Init();
 
@@ -60,7 +62,11 @@ public class SweetFace : MonoBehaviour
 
     private void Init()
     {
-        if (rend == null) rend = GetComponent<Renderer>();
+        if (rend == null)
+        {
+            rend = GetComponent<Renderer>();
+            boardScale = transform.localScale;
+        }
         mpb ??= new MaterialPropertyBlock();
     }
 
@@ -74,6 +80,9 @@ public class SweetFace : MonoBehaviour
 
     public void SetSurprised(bool on) => baseExpression = on ? Expression.Surprised : Expression.Normal;
 
+    /// <summary>合成でできた瞬間に、ぷるんと弾む</summary>
+    public void Pop() => popStart = Time.time;
+
     public void Impact() => squintUntil = Time.time + squintDuration;
 
     private void LateUpdate()
@@ -81,6 +90,18 @@ public class SweetFace : MonoBehaviour
         Camera cam = targetCamera != null ? targetCamera : Camera.main;
         if (cam == null) return;
         Place(cam);
+
+        float pop = (Time.time - popStart) / 0.55f;
+        if (pop < 1f)
+        {
+            float w = Mathf.Sin(pop * Mathf.PI * 3f) * Mathf.Exp(-pop * 3.2f) * 0.30f;
+            transform.localScale = Vector3.Scale(boardScale, new Vector3(1f + w, 1f - w * 0.7f, 1f));
+        }
+        else if (popStart > 0f)
+        {
+            transform.localScale = boardScale;
+            popStart = -9f;
+        }
 
         Expression target;
         if (Time.time < squintUntil)

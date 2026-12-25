@@ -44,15 +44,25 @@ public class SweetController : MonoBehaviour
     private void OnEnable() => All.Add(this);
     private void OnDisable() => All.Remove(this);
 
-    public void OnLaunched()
+    private bool thrown; // 手から投げたもの（合成でできたものは false）
+
+    /// <summary>byHand = 手から投げた。合成でカウンターに出たものは false</summary>
+    public void OnLaunched(bool byHand = false)
     {
+        thrown = byHand;
         Launched = true;
         launchTime = Time.time;
         if (face != null) face.SetSurprised(true); // 飛んでいる間はびっくり顔
     }
 
+    private float trail;
+
     private void Update()
     {
+        // 飛んでいる間、キラキラの尾を引く
+        if (Launched && !touched && thrown && TimeSinceLaunch < 1.4f && MergeEffect.Instance != null && rb.linearVelocity.sqrMagnitude > 9f)
+            for (trail += Time.deltaTime; trail > 0.025f; trail -= 0.025f) MergeEffect.Instance.Trail(transform.position, data.radius, Camera.main);
+
         // 万一カウンター外へ落ちたときの保険
         if (transform.position.y < -5f) Destroy(gameObject);
     }

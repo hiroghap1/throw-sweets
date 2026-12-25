@@ -126,6 +126,7 @@ public static class BalanceSim
         {
             for (int s = 1; s <= Stages.All.Length; s++)
             {
+                if (Arg("-simOnly") is { } only && !only.Contains(s.ToString())) continue;
                 var stage = Stages.All[s - 1];
                 int limit = stage.throws;
                 stage.throws = 400;

@@ -8,13 +8,49 @@ public class MergeEffect : MonoBehaviour
     public ParticleSystem stars;
     public ParticleSystem glows;
     public ParticleSystem flash;
+    [Tooltip("お菓子の後ろで回る光の筋")]
+    public ParticleSystem rays;
 
     private static readonly Color[] Palette =
     {
         new(1f, 0.93f, 0.62f), new(1f, 0.74f, 0.78f), new(1f, 0.98f, 0.93f), new(0.76f, 0.94f, 0.80f),
     };
 
-    private void Awake() => Instance = this;
+    private float shake;      // 残りの揺れの強さ
+    private float nextTwinkle;
+    private Transform cam;
+    private Vector3 camHome;
+
+    private void Awake()
+    {
+        Instance = this;
+        cam = Camera.main.transform;
+        camHome = cam.localPosition;
+    }
+
+    private void LateUpdate()
+    {
+        // 大きいお菓子ができたときの、軽い揺れ
+        if (shake > 0f)
+        {
+            shake = Mathf.Max(0f, shake - Time.deltaTime * 0.22f);
+            cam.localPosition = camHome + cam.up * (Mathf.Sin(Time.time * 55f) * shake) + cam.right * (Mathf.Sin(Time.time * 43f) * shake * 0.6f);
+        }
+        // お店の中で、ときどき小さく光る
+        if (Time.time > nextTwinkle)
+        {
+            nextTwinkle = Time.time + Random.Range(0.12f, 0.38f);
+            var at = new Vector3(Random.Range(-3.4f, 3.4f), Random.Range(0.2f, 4.6f), 8.8f);
+            Emit(Random.value < 0.6f ? stars : glows, at, Vector3.up * 0.25f, Random.Range(0.8f, 1.5f), Random.Range(0.14f, 0.34f));
+        }
+    }
+
+    /// <summary>投げたお菓子の後ろに残る光</summary>
+    public void Trail(Vector3 at, float radius, Camera view)
+    {
+        Vector3 off = (view.transform.right * Random.Range(-0.6f, 0.6f) + view.transform.up * Random.Range(-0.6f, 0.6f)) * radius;
+        Emit(Random.value < 0.4f ? stars : glows, at + off, off * 0.4f, Random.Range(0.3f, 0.6f), Random.Range(0.10f, 0.24f));
+    }
 
     /// <summary>center = できあがるお菓子の中心、radius = その半径</summary>
     public void Play(Vector3 center, float radius, int tier, Camera cam)
@@ -28,15 +64,25 @@ public class MergeEffect : MonoBehaviour
             position = origin, velocity = Vector3.zero, startLifetime = 0.45f, startSize = radius * 4.2f, startColor = new Color(1f, 0.95f, 0.85f, 0.9f),
         }, 1);
 
+        // 光の筋は、お菓子より奥で回す
+        for (int i = 0; i < (tier >= 5 ? 2 : 1); i++)
+            rays.Emit(new ParticleSystem.EmitParams
+            {
+                position = center, velocity = Vector3.zero, startLifetime = 0.7f + tier * 0.06f, startSize = radius * (5.5f - i * 1.5f) + 0.6f,
+                startColor = i == 0 ? new Color(1f, 0.80f, 0.30f, 0.85f) : new Color(1f, 0.55f, 0.66f, 0.8f),
+                rotation = Random.Range(0f, 360f), angularVelocity = i == 0 ? 70f : -90f,
+            }, 1);
+        if (tier >= 5) shake = Mathf.Max(shake, 0.02f + 0.008f * (tier - 5));
+
         float spread = Mathf.Min(radius, 0.7f); // 大きいケーキでも画面の外まで飛ばさない
-        int count = 9 + tier * 2;
+        int count = 14 + tier * 3;
         for (int i = 0; i < count; i++)
         {
             // 画面上で全方向に均等に散らし、少しだけばらつかせる
             float a = (i + Random.Range(-0.3f, 0.3f)) / count * Mathf.PI * 2f;
             Vector3 dir = right * Mathf.Cos(a) + up * Mathf.Sin(a);
             Emit(stars, origin + dir * (radius * 0.75f), dir * (spread * Random.Range(2.0f, 3.2f)) + up * 0.6f,
-                Random.Range(0.55f, 0.85f), Random.Range(0.20f, 0.34f) * Mathf.Sqrt(radius / 0.4f));
+                Random.Range(0.6f, 1.05f), Random.Range(0.22f, 0.42f) * Mathf.Sqrt(radius / 0.4f));
             dir = Quaternion.AngleAxis(Random.Range(5f, 25f), cam.transform.forward) * dir;
             Emit(glows, origin + dir * (radius * 0.6f), dir * (spread * Random.Range(1.4f, 3.8f)) + up * 0.5f,
                 Random.Range(0.4f, 0.8f), Random.Range(0.08f, 0.16f) * Mathf.Sqrt(radius / 0.4f));

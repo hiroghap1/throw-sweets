@@ -189,7 +189,7 @@ public static class Phase1SceneSetup
                 ti.textureCompression = TextureImporterCompression.CompressedHQ;
             });
         foreach (string path in new[] { "Assets/Textures/Environment/SoftShadow.png", "Assets/Textures/Environment/LaunchLine.png", "Assets/Textures/Environment/GuideGlow.png", "Assets/Textures/Environment/GuideRing.png",
-                     "Assets/Textures/Effects/Star.png", "Assets/Textures/Effects/Glow.png", "Assets/Textures/Effects/Flash.png" })
+                     "Assets/Textures/Effects/Star.png", "Assets/Textures/Effects/Glow.png", "Assets/Textures/Effects/Flash.png", "Assets/Textures/Effects/Rays.png" })
             ConfigureTexture(path, ti =>
             {
                 ti.textureType = TextureImporterType.Default;
@@ -199,7 +199,7 @@ public static class Phase1SceneSetup
                 ti.textureCompression = TextureImporterCompression.Uncompressed;
             });
         ConfigureSprite("Assets/UI/PauseButton.png", Vector4.zero);
-        foreach (string name in new[] { "StarOn", "StarOff", "Check" }) ConfigureSprite($"Assets/UI/{name}.png", Vector4.zero);
+        foreach (string name in new[] { "StarOn", "StarOff", "Check", "Sparkle", "Heart", "Paper", "Rays" }) ConfigureSprite($"Assets/UI/{name}.png", Vector4.zero);
         ConfigureSprite("Assets/UI/MenuButton.png", new Vector4(62, 62, 62, 62));
         ConfigureSprite("Assets/UI/CardFrame.png", new Vector4(40, 40, 40, 40));
         ConfigureSprite("Assets/UI/CardInner.png", new Vector4(30, 30, 30, 30));
@@ -816,8 +816,13 @@ public static class Phase1SceneSetup
         flow.playOnly = new[] { pauseImage.gameObject, card.gameObject };
         BuildResultPanel(hud, flow, scoreFont, labelFont);
         BuildSelectPanel(hud, flow, tiers, scoreFont, labelFont);
+        TMP_FontAsset japanese = CreateJapaneseFont();
+        BuildIntroPanel(hud, flow, scoreFont, labelFont, japanese);
+        flow.resultInfo.font = japanese;
+        flow.resultInfo.fontSize = 50;
 
         BuildPauseMenu(hud, pauseImage, scoreFont, labelFont);
+        BuildUiFx(hud, flow, japanese);
         hud.AddComponent<SafeAreaTop>().targets = new[]
         {
             gm.scoreText.rectTransform, gm.comboText.rectTransform, pauseImage.rectTransform, card.rectTransform,
@@ -890,32 +895,126 @@ public static class Phase1SceneSetup
             return new StageFlow.Slot { root = root, icon = icon, count = count, check = check.gameObject };
         }).ToArray();
 
-        Image throws = CreateImage(hud.transform, "ThrowsCard", "Assets/UI/CardFrame.png", Vector2.one, new Vector2(-45, -292), new Vector2(200, 158), Image.Type.Sliced);
+        Image throws = CreateImage(hud.transform, "ThrowsCard", "Assets/UI/CardFrame.png", Vector2.one, new Vector2(-45, -292), new Vector2(200, 212), Image.Type.Sliced);
         flow.throwsCard = throws.gameObject;
         CreateText(throws.transform, "Label", "THROWS", 34, top, new Vector2(0, -9), new Vector2(186, 44), HudCream, labelFont).fontStyle = FontStyles.Bold;
-        Image throwsInner = CreateImage(throws.transform, "Inner", "Assets/UI/CardInner.png", top, new Vector2(0, -55), new Vector2(172, 89), Image.Type.Sliced);
-        flow.throwsText = CreateText(throwsInner.transform, "Count", "12", 74, mid, new Vector2(0, 0), new Vector2(160, 90), HudBrown, labelFont);
+        Image throwsInner = CreateImage(throws.transform, "Inner", "Assets/UI/CardInner.png", top, new Vector2(0, -55), new Vector2(172, 143), Image.Type.Sliced);
+        flow.throwsText = CreateText(throwsInner.transform, "Count", "12", 74, mid, new Vector2(0, 24), new Vector2(160, 90), HudBrown, labelFont);
         flow.throwsText.fontStyle = FontStyles.Bold;
-        flow.flyLayer = hud.GetComponent<RectTransform>();
+        flow.liveStars = Enumerable.Range(0, 3)
+            .Select(i => CreateImage(throwsInner.transform, $"Star{i}", "Assets/UI/StarOn.png", mid, new Vector2((i - 1) * 50, -40), Vector2.one * 50, Image.Type.Simple)).ToArray();
     }
 
     private static void BuildResultPanel(GameObject hud, StageFlow flow, Material scoreFont, Material labelFont)
     {
-        var (veil, inner, title) = CreatePanel(hud, "ResultPanel", "CLEAR!", new Vector2(760, 1080), scoreFont);
+        var (veil, inner, title) = CreatePanel(hud, "ResultPanel", "CLEAR!", new Vector2(760, 1170), scoreFont);
         flow.resultPanel = veil.gameObject;
+        flow.resultCard = (RectTransform)inner.transform.parent;
+        Image rays = CreateImage(veil.transform, "Rays", "Assets/UI/Rays.png", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * 2000, Image.Type.Simple);
+        rays.color = new Color(1f, 0.90f, 0.58f, 0.5f);
+        rays.transform.SetAsFirstSibling(); // カードの後ろ
+        flow.resultRays = rays.rectTransform;
         flow.resultTitle = title;
         flow.starOn = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/UI/StarOn.png");
         flow.starOff = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/UI/StarOff.png");
         var mid = new Vector2(0.5f, 0.5f);
         flow.resultStars = Enumerable.Range(0, 3)
-            .Select(i => CreateImage(inner.transform, $"Star{i}", "Assets/UI/StarOff.png", mid, new Vector2((i - 1) * 195, i == 1 ? 325 : 300), Vector2.one * 185, Image.Type.Simple)).ToArray();
+            .Select(i => CreateImage(inner.transform, $"Star{i}", "Assets/UI/StarOff.png", mid, new Vector2((i - 1) * 195, i == 1 ? 362 : 337), Vector2.one * 185, Image.Type.Simple)).ToArray();
         flow.resultInfo = CreateText(inner.transform, "Info", "12 THROWS", 62, mid, new Vector2(0, 160), new Vector2(640, 150), HudBrown, labelFont);
         flow.resultInfo.fontStyle = FontStyles.Bold;
-        flow.nextButton = CreateMenuButton(inner.transform, "NextStageButton", "NEXT", 10, HudPink, labelFont).gameObject;
+        flow.nextButton = CreateMenuButton(inner.transform, "NextStageButton", "NEXT", -20, HudPink, labelFont).gameObject;
         AddButton(flow.nextButton.GetComponent<Image>(), flow.NextStage);
-        AddButton(CreateMenuButton(inner.transform, "ResultRetryButton", "RETRY", -155, HudGreen, labelFont), flow.Retry);
-        AddButton(CreateMenuButton(inner.transform, "ResultStagesButton", "STAGES", -320, HudCaramel, labelFont), flow.ToSelect);
+        AddButton(CreateMenuButton(inner.transform, "ResultRetryButton", "RETRY", -190, HudGreen, labelFont), flow.Retry);
+        AddButton(CreateMenuButton(inner.transform, "ResultStagesButton", "STAGES", -360, HudCaramel, labelFont), flow.ToSelect);
         veil.gameObject.SetActive(false);
+    }
+
+    // 始める前に、届けるお菓子と星の条件を見せる
+    private static void BuildIntroPanel(GameObject hud, StageFlow flow, Material scoreFont, Material labelFont, TMP_FontAsset japanese)
+    {
+        var (veil, inner, title) = CreatePanel(hud, "IntroPanel", "STAGE 1", new Vector2(760, 1180), scoreFont);
+        flow.introPanel = veil.gameObject;
+        flow.introCard = (RectTransform)inner.transform.parent;
+        flow.introTitle = title;
+        var mid = new Vector2(0.5f, 0.5f);
+        CreateText(inner.transform, "OrderLabel", "お届けするお菓子", 48, mid, new Vector2(0, 415), new Vector2(620, 70), HudBrown).font = japanese;
+        flow.introSlots = Enumerable.Range(0, 2).Select(i =>
+        {
+            var root = new GameObject($"Order{i}", typeof(RectTransform)).GetComponent<RectTransform>();
+            root.SetParent(inner.transform, false);
+            root.anchoredPosition = new Vector2(0, 280);
+            root.sizeDelta = new Vector2(280, 200);
+            var count = CreateText(root, "Count", "×1", 76, mid, new Vector2(88, 0), new Vector2(140, 100), HudBrown, labelFont);
+            count.fontStyle = FontStyles.Bold;
+            return new StageFlow.Slot { root = root, icon = CreateRaw(root, "Icon", new Vector2(-50, 0), 188), count = count };
+        }).ToArray();
+
+        Image rules = CreateImage(inner.transform, "Rules", "Assets/UI/CardInner.png", mid, new Vector2(0, -50), new Vector2(600, 400), Image.Type.Sliced);
+        rules.color = new Color(1f, 0.85f, 0.84f);
+        CreateText(rules.transform, "RuleLabel", "少ない数でクリアすると 星アップ！", 36, mid, new Vector2(0, 150), new Vector2(590, 60), HudBrown).font = japanese;
+        flow.introRules = Enumerable.Range(0, 3).Select(row =>
+        {
+            float y = 70 - row * 92;
+            for (int s = 0; s < 3; s++)
+                CreateImage(rules.transform, $"Star{row}{s}", s < 3 - row ? "Assets/UI/StarOn.png" : "Assets/UI/StarOff.png", mid, new Vector2(-205 + s * 76, y), Vector2.one * 78, Image.Type.Simple);
+            var text = CreateText(rules.transform, $"Rule{row}", "38投以内", 54, mid, new Vector2(140, y), new Vector2(300, 80), HudBrown);
+            text.font = japanese;
+            return text;
+        }).ToArray();
+        AddButton(CreateMenuButton(inner.transform, "StartButton", "START", -370, HudPink, labelFont), flow.StartStage);
+        veil.gameObject.SetActive(false);
+    }
+
+    // 演出の層。HUD のいちばん手前に置き、操作のじゃまをしない
+    private static void BuildUiFx(GameObject hud, StageFlow flow, TMP_FontAsset japanese)
+    {
+        RectTransform Layer(Transform parent, string name)
+        {
+            var rt = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+            rt.SetParent(parent, false);
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
+            return rt;
+        }
+        RectTransform root = Layer(hud.transform, "FxLayer");
+        root.gameObject.AddComponent<Canvas>(); // 毎コマ動くので、ほかの HUD の描き直しを巻き込まないように分ける
+        var fx = root.gameObject.AddComponent<UiFx>();
+        fx.back = Layer(root, "Back");
+        fx.front = Layer(root, "Front");
+        Sprite Load(string name) => AssetDatabase.LoadAssetAtPath<Sprite>($"Assets/UI/{name}.png");
+        fx.sparkle = Load("Sparkle");
+        fx.heart = Load("Heart");
+        fx.paper = Load("Paper");
+        fx.star = Load("StarOn");
+        fx.rays = Load("Rays");
+        fx.praise = CreateText(fx.front, "Praise", "すごい！", 104, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(800, 200), HudCream);
+        fx.praise.font = japanese;
+        fx.praise.fontSharedMaterial = CreateOutlineFontMaterial("Assets/UI/PraiseFont.mat", outlineWidth: 0.26f, dilate: 0.24f, japanese);
+        flow.flyLayer = fx.front;
+    }
+
+    // 画面に出す日本語。ここに無い文字は表示できないので、文言を増やしたら足す
+    private const string JapaneseText = "お届けするお菓子少ない数でクリアすると 星アップ！いいね！すごい！さいこう！てんさい！投以内投でクリア！パーフェクト！あと投へらすと つもう一度チャレンジ！0123456789";
+
+    // M PLUS Rounded 1c（SIL Open Font License。Assets/UI/Fonts/README.txt）から、使う文字だけの字形を作る
+    private static TMP_FontAsset CreateJapaneseFont()
+    {
+        const string path = "Assets/UI/Fonts/JapaneseSDF.asset";
+        AssetDatabase.DeleteAsset(path);
+        var source = AssetDatabase.LoadAssetAtPath<Font>("Assets/UI/Fonts/MPLUSRounded1c-ExtraBold.ttf");
+        var font = TMP_FontAsset.CreateFontAsset(source, 90, 12, UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, false);
+        font.name = "JapaneseSDF";
+        if (!font.TryAddCharacters(JapaneseText, out string missing)) Debug.LogError($"[Phase1] 日本語フォントに入らない文字: {missing}");
+        AssetDatabase.CreateAsset(font, path);
+        font.atlasTexture.name = "JapaneseSDF Atlas";
+        font.material.name = "JapaneseSDF Material";
+        AssetDatabase.AddObjectToAsset(font.atlasTexture, font);
+        AssetDatabase.AddObjectToAsset(font.material, font);
+        font.atlasPopulationMode = AtlasPopulationMode.Static; // 元の ttf（3.6MB）をアプリに入れない
+        EditorUtility.SetDirty(font);
+        AssetDatabase.SaveAssets();
+        return font;
     }
 
     // 3 列 × 2 段。最後のマスはエンドレス
@@ -1032,6 +1131,8 @@ public static class Phase1SceneSetup
         var go = new GameObject("MergeEffect");
         var fx = go.AddComponent<MergeEffect>();
         fx.flash = CreateParticles(go.transform, "Flash", "Flash", AnimationCurve.EaseInOut(0f, 0.35f, 1f, 1f), 0f, 20);
+        // お菓子の後ろで回す。速く広がって、ゆっくり消える
+        fx.rays = CreateParticles(go.transform, "Rays", "Rays", new AnimationCurve(new Keyframe(0f, 0.2f), new Keyframe(0.3f, 1f), new Keyframe(1f, 1.1f)), 0f, -10);
         fx.glows = CreateParticles(go.transform, "Glows", "Glow", AnimationCurve.EaseInOut(0f, 1f, 1f, 0.2f), 0.10f, 21);
         fx.stars = CreateParticles(go.transform, "Stars", "Star", new AnimationCurve(new Keyframe(0f, 0.3f), new Keyframe(0.25f, 1f), new Keyframe(1f, 0f)), 0.22f, 22);
     }
@@ -1055,7 +1156,7 @@ public static class Phase1SceneSetup
         sizeOver.enabled = true;
         sizeOver.size = new ParticleSystem.MinMaxCurve(1f, size);
         var drag = ps.limitVelocityOverLifetime;
-        drag.enabled = name != "Flash";
+        drag.enabled = name is not ("Flash" or "Rays");
         drag.drag = 1.6f;
         var color = ps.colorOverLifetime;
         color.enabled = true;
@@ -1075,9 +1176,9 @@ public static class Phase1SceneSetup
         return ps;
     }
 
-    private static Material CreateOutlineFontMaterial(string path, float outlineWidth, float dilate)
+    private static Material CreateOutlineFontMaterial(string path, float outlineWidth, float dilate, TMP_FontAsset font = null)
     {
-        TMP_FontAsset font = TMP_Settings.defaultFontAsset;
+        if (font == null) font = TMP_Settings.defaultFontAsset;
         var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (mat == null)
         {
@@ -1086,6 +1187,7 @@ public static class Phase1SceneSetup
         }
         mat.shader = font.material.shader;
         mat.SetTexture(ShaderUtilities.ID_MainTex, font.material.GetTexture(ShaderUtilities.ID_MainTex));
+        foreach (int id in new[] { ShaderUtilities.ID_GradientScale, ShaderUtilities.ID_TextureWidth, ShaderUtilities.ID_TextureHeight }) mat.SetFloat(id, font.material.GetFloat(id));
         if (outlineWidth > 0f) mat.EnableKeyword(ShaderUtilities.Keyword_Outline); // これが無いと縁取りの設定は無視される
         else mat.DisableKeyword(ShaderUtilities.Keyword_Outline);
         mat.SetFloat(ShaderUtilities.ID_OutlineWidth, outlineWidth);

@@ -23,7 +23,8 @@ public class MergeSystem : MonoBehaviour
         float startScale = a.data.radius / next.radius;
         Destroy(a.gameObject);
         Destroy(b.gameObject);
-        GameManager.Instance.AddMergeScore(next.scoreOnMerge);
+        int combo = GameManager.Instance.AddMergeScore(next.scoreOnMerge);
+        if (UiFx.Instance != null) UiFx.Instance.Praise(combo, UiFx.Instance.FromWorld(mid + Camera.main.transform.up * (next.radius * 1.5f), Camera.main));
         if (MergeEffect.Instance != null) MergeEffect.Instance.Play(mid, next.radius, next.tier, Camera.main);
         SoundPlayer.Merge(next.tier);
         if (StageFlow.Instance != null && StageFlow.Instance.TryDeliver(next, mid)) return; // 注文の品は届けるので、カウンターには置かない
@@ -35,7 +36,11 @@ public class MergeSystem : MonoBehaviour
         GameObject go = Instantiate(next.prefab, pos, Quaternion.identity);
         go.GetComponent<SweetController>().OnLaunched();
         var face = go.GetComponentInChildren<SweetFace>();
-        if (face != null) face.SetVariant(Random.Range(0, 1000)); // 色ちがいは合成のたびに選ぶ
+        if (face != null)
+        {
+            face.SetVariant(Random.Range(0, 1000)); // 色ちがいは合成のたびに選ぶ
+            face.Pop();
+        }
 
         // もとのお菓子の大きさから等倍へ成長させ、周囲をなだらかに押しのける。
         // 床へめり込んだ反動で跳ねないよう、大きくなった分だけ中心を持ち上げる

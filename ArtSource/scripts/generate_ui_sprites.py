@@ -8,10 +8,13 @@
   CardInner.png   : 角丸の内側パネル（クリーム）。9-slice 用 128x128
   StarOn / StarOff.png : ステージの評価の星（獲得 / まだ）192x192
   Check.png       : 届け終わった注文のチェック 128x128
+  Sparkle / Heart / Paper.png : お祝いのキラキラ・ハート・紙ふぶき（白。Unity 側で色を付ける）
+  Rays.png        : 後ろで回る光の筋（白）512x512。Textures/Effects にも同じものを置く
 """
 import math
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -113,6 +116,50 @@ def check(size=128):
     return finish(img, (size, size))
 
 
+def white(alpha):
+    a = np.clip(alpha, 0, 1)
+    img = np.full((*a.shape, 4), 255, np.uint8)
+    img[..., 3] = (a * 255).astype(np.uint8)
+    return Image.fromarray(img)
+
+
+def grid(size):
+    v = (np.arange(size) + .5) / size * 2 - 1
+    return np.meshgrid(v, v)
+
+
+def sparkle(size=128):
+    """四方に伸びる光。中心ほど太い"""
+    x, y = grid(size)
+    x, y = abs(x), abs(y)
+    body = np.clip((.94 - (x ** .52 + y ** .52)) * 7, 0, 1)
+    glow = np.exp(-((x ** 2 + y ** 2) / .10)) * .55
+    return white(np.maximum(body, glow) * np.clip((1 - np.maximum(x, y)) * 12, 0, 1))
+
+
+def heart(size=128):
+    s = size * SS
+    m = Image.new("L", (s, s), 0)
+    pts = []
+    for i in range(200):
+        t = i / 200 * 2 * math.pi
+        px = 16 * math.sin(t) ** 3
+        py = 13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)
+        pts.append((s / 2 + px * s * .027, s * .47 - py * s * .027))
+    ImageDraw.Draw(m).polygon(pts, fill=255)
+    m = soften(m, s * .02).resize((size, size), Image.LANCZOS)
+    return white(np.asarray(m) / 255)
+
+
+def rays(size=512, count=14):
+    x, y = grid(size)
+    d = np.hypot(x, y)
+    a = np.arctan2(y, x)
+    beam = np.clip((np.cos(a * count) + .15) * 3, 0, 1)
+    fade = np.clip((1 - d) / .75, 0, 1) ** 1.3 * np.clip(d / .10, 0, 1)
+    return white(beam * fade)
+
+
 def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     pause_button()
@@ -122,6 +169,11 @@ def main():
     star((255, 205, 84, 255), (255, 238, 170, 255), (122, 70, 38, 255)).save(OUT_DIR / "StarOn.png")
     star((226, 204, 184, 255), None, (190, 160, 138, 255)).save(OUT_DIR / "StarOff.png")
     check().save(OUT_DIR / "Check.png")
+    sparkle().save(OUT_DIR / "Sparkle.png")
+    heart().save(OUT_DIR / "Heart.png")
+    rounded(64, 12, (255, 255, 255, 255)).save(OUT_DIR / "Paper.png")
+    rays().save(OUT_DIR / "Rays.png")
+    rays().save(OUT_DIR.parent / "Textures" / "Effects" / "Rays.png")
     print(f"[ui] {OUT_DIR}")
 
 

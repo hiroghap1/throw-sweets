@@ -127,6 +127,11 @@ public static class Playtest
             yield return Shot(Path.Combine(dir, "stage_select_iphone.png"), 1179, 2556);
 
             yield return Click("Stage4");
+            for (int i = 0; i < 40; i++) yield return null;
+            Debug.Log($"[Playtest] 説明画面={StageFlow.Instance.introPanel.activeSelf} 説明中はお菓子なし={SweetController.All.Count == 0}");
+            yield return Shot(Path.Combine(dir, "stage_intro.png"), 1080, 1920);
+            yield return Shot(Path.Combine(dir, "stage_intro_iphone.png"), 1179, 2556);
+            yield return Click("StartButton");
             for (int i = 0; i < 20; i++) yield return null;
             var flow = StageFlow.Instance;
             var spawner = FindFirstObjectByType<SweetSpawner>();
@@ -134,7 +139,7 @@ public static class Playtest
             yield return Shot(Path.Combine(dir, "stage_play.png"), 1080, 1920);
             yield return Shot(Path.Combine(dir, "stage_play_iphone.png"), 1179, 2556);
             yield return Pair(4);
-            for (int n = 0; n < 5; n++)
+            for (int n = 0; n < 6; n++)
             {
                 for (int f = 0; f < 10; f++) yield return null;
                 yield return Shot(Path.Combine(dir, $"stage_fly{n}.png"), 1080, 1920);
@@ -143,12 +148,19 @@ public static class Playtest
             Debug.Log($"[Playtest] 1 品目: 届いた音={SoundPlayer.DeliverCount} カウンターに残っていない={SweetController.All.All(s => !s.Launched)} まだ続く={!GameManager.Instance.IsGameOver}");
             yield return Shot(Path.Combine(dir, "stage_half.png"), 1080, 1920);
             yield return Pair(5);
-            for (int f = 0; f < 220; f++) yield return null;
+            for (int f = 0; f < 130; f++) yield return null;
+            for (int n = 0; n < 4; n++)
+            {
+                yield return Shot(Path.Combine(dir, $"stage_clear{n}.png"), 1080, 1920);
+                for (int f = 0; f < 25; f++) yield return null;
+            }
             Debug.Log($"[Playtest] クリア={GameManager.Instance.Cleared} 結果={flow.resultPanel.activeSelf} 音={SoundPlayer.ClearCount}");
             yield return Shot(Path.Combine(dir, "stage_clear.png"), 1080, 1920);
 
             Stages.All[4].throws = 2;
             yield return Click("NextStageButton");
+            for (int i = 0; i < 40; i++) yield return null;
+            yield return Click("StartButton");
             for (int i = 0; i < 20; i++) yield return null;
             flow = StageFlow.Instance;
             var input = FindFirstObjectByType<InputHandler>();
@@ -211,7 +223,6 @@ public static class Playtest
             if (top != name) Debug.LogError($"[Playtest] {name} を押せない（一番手前: {top}）");
             else UnityEngine.EventSystems.ExecuteEvents.Execute(hits[0].gameObject, data, UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
             Debug.Log($"[Playtest] {name} の上は投げる操作にしない={PauseMenu.IsOverPauseButton(at)}");
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         }
 
         // 何も無いカウンターに投げ、最高点と、落ちた場所・止まった場所を測る
@@ -259,7 +270,7 @@ public static class Playtest
                     var p = new Vector3(s * d.radius * 0.8f, InputHandler.SurfaceY(4f) + d.radius, 4f);
                     Instantiate(d.prefab, p, Quaternion.identity).GetComponent<SweetController>().OnLaunched();
                 }
-                for (int f = 0; f < 14; f++) yield return null;
+                for (int f = 0; f < 12; f++) yield return null;
                 yield return Shot(Path.Combine(dir, $"merge_{tier + 1}.png"), 1080, 1920);
                 for (int f = 0; f < 80; f++) yield return null;
                 Debug.Log($"[Playtest] 合成 {tier}→{tier + 1}: {SweetController.All.Any(s => s.Launched && s.data.tier == tier + 1)}");
@@ -285,8 +296,7 @@ public static class Playtest
             tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
             File.WriteAllBytes(path, tex.EncodeToPNG());
             RenderTexture.active = null;
-            // 計測中の画角も 9:16 に固定したいので、描画先は残したまま次の Shot で差し替える
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            // 画角と HUD の大きさを撮影の前後で変えないため、描画先とカメラ描画の設定は残したまま次の Shot で差し替える
             Destroy(tex);
         }
     }
