@@ -1,0 +1,216 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>
+/// タイトル画面と「あそびかた」の説明。奥のケーキの下にロゴを置き、手前で猫たちにお菓子を投げて見せる。
+/// 起動直後は、起動画面（LaunchColor の地の中央にロゴ）と同じ絵から始めて、つなぎ目なくタイトルへ移る。
+/// </summary>
+public class TitleView : MonoBehaviour
+{
+    public static readonly Color LaunchColor = new(1f, 0.87f, 0.86f);
+    /// <summary>起動画面でのロゴの幅（画面の幅に対する割合）</summary>
+    public const float LaunchLogoWidth = 0.82f;
+
+    // あそびかたの文。シーンの組み立てのときに日本語フォントへ自動で入る
+    public static readonly string[] HowTo =
+    {
+        "なぞって ねらって\nはなすと ぽいっ！",
+        "おなじ お菓子を\nくっつけて 大きく！",
+        "ねこが ほしいものを\nつくって とどけよう！",
+        "赤い線の てまえに\nたまると おしまい！",
+    };
+    public const string HowToTitle = "あそびかた", TryLabel = "やってみる";
+
+    public RectTransform panel;
+    public RectTransform logo;
+    [Tooltip("上に下がる日よけ")]
+    public RectTransform awning;
+    [Tooltip("猫の列。ロゴとボタンの間に置く")]
+    public RectTransform cast;
+    public CatView[] cats;
+    public RectTransform buttons;
+    [Tooltip("投げて見せるお菓子")]
+    public RawImage sweet;
+    [Tooltip("起動画面と同じ色のおおい")]
+    public Image cover;
+
+    public GameObject howToPanel;
+    public RectTransform howToCard;
+    [Tooltip("「やってみる」。遊んでいる途中に開いたときは出さない")]
+    public GameObject tryButton;
+
+    private static bool opened; // 起動してから 1 回だけ、起動画面からつなぐ
+    private float open = 1f;    // 0 = 起動画面、1 = タイトル
+    private float logoPop = -9f;
+
+    private const float LogoAspect = 0.5346f; // Logo.png の高さ / 幅
+
+    private void Start()
+    {
+        howToPanel.SetActive(false);
+        bool title = StageFlow.Current == StageFlow.Title;
+        panel.gameObject.SetActive(title);
+        if (!title) return;
+        GameManager.Instance.launchLine.enabled = false;
+        sweet.gameObject.SetActive(false);
+        Place();
+        StartCoroutine(Show());
+    }
+
+    private IEnumerator Show()
+    {
+        if (!opened)
+        {
+            opened = true;
+            open = 0f;
+            cover.color = LaunchColor;
+            for (int i = 0; i < 3; i++) yield return null; // 読み込み直後の長い 1 コマで、動きが飛ばないように
+            for (float t = 0f; t < 0.75f; t += Mathf.Min(Time.deltaTime, 0.04f))
+            {
+                open = Mathf.SmoothStep(0f, 1f, t / 0.75f);
+                yield return null;
+            }
+            open = 1f;
+        }
+        cover.gameObject.SetActive(false);
+        logoPop = Time.time;
+        var fx = UiFx.Instance;
+        fx.Burst(fx.FromUi(logo), 22, 900f, 62f);
+        foreach (var c in cats) c.Hop();
+        StartCoroutine(Twinkle());
+        yield return new WaitForSeconds(0.8f);
+        yield return Toss();
+    }
+
+    // ロゴのまわりで、ときどき光る
+    private IEnumerator Twinkle()
+    {
+        while (true)
+        {
+            yield return new WaitForSeconds(Random.Range(0.35f, 0.8f));
+            if (howToPanel.activeSelf) continue;
+            Vector2 half = logo.rect.size * 0.5f;
+            UiFx.Instance.Trail(UiFx.Instance.FromUi(logo) + new Vector2(Random.Range(-half.x, half.x), Random.Range(-half.y, half.y)), 150f);
+        }
+    }
+
+    // お菓子を 1 つずつ、猫の口へぽいっと投げる
+    private IEnumerator Toss()
+    {
+        var fx = UiFx.Instance;
+        var tiers = MergeSystem.Instance.tiers;
+        int tier = -1, cat = -1;
+        var rt = sweet.rectTransform;
+        while (true)
+        {
+            tier = Other(tier, tiers.Length - 1);
+            cat = Other(cat, cats.Length);
+            CatView eater = cats[cat];
+            StageFlow.SetIcon(sweet, tiers[tier]);
+            sweet.gameObject.SetActive(true);
+            rt.localRotation = Quaternion.identity;
+            eater.Show(CatView.Mood.Want, 1.9f);
+            for (float t = 0f; t < 1.05f; t += Time.deltaTime)
+            {
+                rt.anchoredPosition = Hand;
+                float dip = Mathf.Clamp01((t - 0.8f) / 0.25f); // 投げる前に、しゃがむ
+                rt.localScale = Vector3.Scale(Vector3.one * UiFx.Overshoot(t / 0.3f), new Vector3(1f + 0.12f * dip, 1f - 0.16f * dip, 1f));
+                yield return null;
+            }
+            float turn = Random.value < 0.5f ? -360f : 360f, nextTrail = 0f;
+            for (float t = 0f; t < 0.7f; t += Time.deltaTime)
+            {
+                float k = t / 0.7f;
+                Vector2 at = Vector2.Lerp(Hand, panel.InverseTransformPoint(eater.Mouth), k) + Vector2.up * (Mathf.Sin(k * Mathf.PI) * 230f);
+                rt.anchoredPosition = at;
+                rt.localRotation = Quaternion.Euler(0f, 0f, turn * k);
+                rt.localScale = Vector3.one * Mathf.Lerp(1f, 0.42f, k);
+                if (t >= nextTrail)
+                {
+                    nextTrail = t + 0.06f;
+                    fx.Trail(at, 110f);
+                }
+                yield return null;
+            }
+            sweet.gameObject.SetActive(false);
+            eater.Show(CatView.Mood.Eat, 0.9f);
+            eater.Hop();
+            fx.Burst(panel.InverseTransformPoint(eater.Mouth), 10, 460f, 46f);
+            yield return new WaitForSeconds(0.9f);
+            eater.Show(CatView.Mood.Happy, 1.1f);
+            yield return new WaitForSeconds(0.7f);
+        }
+
+        static int Other(int last, int count) => (last + Random.Range(1, count)) % count;
+    }
+
+    // お菓子を持っておく場所（ボタンのすぐ上）
+    private Vector2 Hand => new(0f, buttons.anchoredPosition.y - panel.rect.height * 0.5f + buttons.rect.height + 78f);
+
+    private void LateUpdate()
+    {
+        if (panel.gameObject.activeSelf) Place();
+    }
+
+    // 画面の縦横比によって奥のケーキの位置が変わるので、それに合わせて並べる
+    private void Place()
+    {
+        Vector2 size = panel.rect.size;
+        float inset = Screen.safeArea.yMin / GetComponent<Canvas>().scaleFactor;
+        buttons.anchoredPosition = new Vector2(0f, 26f + Mathf.Max(0f, inset - 12f));
+
+        Camera cam = Camera.main;
+        Transform backdrop = cam.transform.Find("Backdrop");
+        // 背景の絵の中での、奥のケーキの皿といちごの先（絵の中央からの高さの割合）
+        float InPicture(float y) => UiFx.Instance.FromWorld(backdrop.TransformPoint(0f, y / CameraFit.BackdropMargin, 0f), cam).y;
+        float plate = InPicture(0.192f), berry = InPicture(0.312f);
+        // 日よけ: いちごにかからない所まで。ノッチの下にも、しましまが見えるように
+        float notch = (Screen.height - Screen.safeArea.yMax) / GetComponent<Canvas>().scaleFactor;
+        float hem = Mathf.Max((size.y * 0.5f - berry) * 0.52f, Mathf.Min(notch + 40f, size.y * 0.5f - berry - 20f));
+        awning.anchoredPosition = new Vector2(0f, Mathf.LerpUnclamped(awning.rect.height, awning.rect.height - 30f - hem, UiFx.Overshoot(open)));
+        awning.localScale = new Vector3(Mathf.Max(1f, size.x / 1150f), 1f, 1f);
+        float width = Mathf.Min(size.x * 0.95f, 960f), height = width * LogoAspect;
+        var home = new Vector2(0f, plate + 34f - height * 0.5f);
+        width = Mathf.Lerp(size.x * LaunchLogoWidth, width, open);
+        logo.anchoredPosition = Vector2.Lerp(Vector2.zero, home, open);
+        logo.sizeDelta = new Vector2(width, width * LogoAspect);
+        float pop = Time.time - logoPop;
+        float jelly = Mathf.Sin(pop * 17f) * Mathf.Exp(-pop * 4.5f) * 0.075f + Mathf.Sin(Time.time * 1.9f) * 0.008f * open;
+        logo.localScale = new Vector3(1f + jelly, 1f - jelly, 1f);
+        if (cover.gameObject.activeSelf)
+        {
+            Color c = LaunchColor;
+            c.a = 1f - Mathf.Clamp01(open * 1.6f);
+            cover.color = c;
+        }
+
+        float top = home.y - height * 0.5f, bottom = Hand.y + 95f;
+        float cat = Mathf.Min(top - bottom + 40f, 400f);
+        cast.localScale = Vector3.one * (cat / 400f * Mathf.Min(1f, size.x / 1020f));
+        cast.anchoredPosition = new Vector2(0f, Mathf.Lerp(bottom, top - cat, 0.45f));
+    }
+
+    // ---- ボタン ----
+    /// <summary>はじめて遊ぶ人は、選択画面を通らずにステージ 1 へ</summary>
+    public void Begin()
+    {
+        if (Tutorial.FirstTime) StageFlow.Instance.Play(1);
+        else StageFlow.Instance.ToSelect();
+    }
+
+    public void OpenHowTo()
+    {
+        tryButton.SetActive(StageFlow.Current == StageFlow.Title);
+        howToPanel.SetActive(true);
+        StartCoroutine(StageFlow.PopIn(howToCard));
+    }
+
+    public void CloseHowTo() => howToPanel.SetActive(false);
+
+    public void Try()
+    {
+        Tutorial.Requested = true;
+        StageFlow.Instance.Play(1);
+    }
+}

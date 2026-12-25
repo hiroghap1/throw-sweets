@@ -38,6 +38,9 @@ public class InputHandler : MonoBehaviour
     /// <summary>0 = 地面をすべらせる、1 = いちばん高く飛ばす</summary>
     public float Lift { get; private set; } = 0.5f;
 
+    /// <summary>指で動かしている最中</summary>
+    public bool Dragging => dragging;
+
     private bool dragging;
     private SweetController guided; // ガイドを出しているお菓子と、その絵の高さ
     private float guidedTop;

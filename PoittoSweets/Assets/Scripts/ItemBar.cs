@@ -51,7 +51,7 @@ public class ItemBar : MonoBehaviour
         foreach (var b in buttons)
         {
             int n = Items.Count(b.kind);
-            b.root.SetActive(StageFlow.Current != StageFlow.Select && n > 0);
+            b.root.SetActive(StageFlow.Playing && n > 0);
             b.count.text = $"×{n}";
         }
         foreach (var o in owned) o.count.text = $"×{Items.Count(o.kind)}";

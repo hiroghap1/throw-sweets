@@ -55,7 +55,7 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 ### Day 4–5: プロジェクト設定
 
 - [x] Unity メニュー **PoittoSweets → プロジェクト初期セットアップ** を 1 回実行（縦画面固定 / Unity ロゴ非表示 / SweetData 8 ティア分の自動作成。`Assets/Scripts/Editor/ProjectSetup.cs`）
-- [ ] タイトルロゴ画像を Splash に設定（ロゴ制作後。Phase 3 でも可）
+- [x] タイトルロゴ画像を Splash に設定（`AppIcon.Apply`。Unity の黒い画面は出さず、うすいピンクの地にロゴ → そのままタイトルへつながる）
 - [x] パッケージ導入: Input System（テンプレート同梱）/ TextMesh Pro（Unity 6 では uGUI に統合済み）/ ProBuilder 6.1.2（manifest.json に追加済み。次回 Unity 起動時に自動解決）
 - [x] `SweetData.cs`（ScriptableObject）の骨格を作成（PLAN.md §8.4 のフィールド定義）
 - [x] SweetData アセットを 8 ティア分作成 →「プロジェクト初期セットアップ」メニューが自動作成（初期値: 半径 ×1.3 刻み、スコア倍々 + 最大 1000、ドロップはティア 1〜3 のみ）
@@ -114,8 +114,8 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 
 #### Week 4
 
-- [ ] タイトル画面 → ゲーム → リザルト（スコア表示 + リトライ）の画面遷移
-- [ ] ポーズメニュー（再開 / リトライ / タイトルへ）
+- [x] タイトル画面 → ゲーム → リザルト（スコア表示 + リトライ）の画面遷移
+- [x] ポーズメニュー（再開 / リトライ / 選択へ / あそびかた）
 - [ ] SE 仮入れ: フリー素材で「投げ / 着地 / 合成」の 3 音（差し替え前提なので `Audio/Temp/` に置く）
 
 #### Week 5
@@ -266,6 +266,12 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 - [x] ステージ 6〜10: 箱に入ったお菓子（`GiftBox.cs`、絵は `generate_box_sprites.py`）。箱は動かず、となりで合成すると開いて中身が出る。リボンつきは 2 回。10 は奥のケーキのまわりでお祝い（`StageFlow.Party`）
 - [x] BGM「おかしの カフェ」（`python3 ArtSource/scripts/generate_bgm.py`。ハ長調、32 小節 約 83 秒でつなぎ目なくくり返す）。再生は `Music.cs`: リトライしても途切れない、ポーズ中とクリアの音の間は小さくなる、ほかのアプリで音楽を聴いているときは鳴らさない
 - [x] 音楽・効果音の入り切り（ポーズ画面とステージ選択。`SoundToggle.cs` / `SoundSettings.cs`、端末に保存）
+- [x] タイトル画面（`TitleView.cs`）: ロゴは `generate_logo.py`（「ぽ」の丸と「！」の点はマカロン、「っ」の上に猫）。奥のケーキの下にロゴ、手前の猫たちへお菓子を投げて見せる。並べ方は画面の縦横比に合わせて毎コマ決める。縦長の画面で見える背景の描き足し部分は、日よけで隠す
+  - はじめての人（ステージ 1 の星がなく、お手本も見ていない）は、START で選択画面を通らずにステージ 1 へ
+- [x] あそびかた: 絵 4 つの説明（タイトルとポーズから開く。ことばは `TitleView.HowTo`）と、ステージ 1 のお手本（肉球が動き、本物の点線も一緒に動く。1 回投げたら終わり）。もう一度見るにはタイトルの「あそびかた」→「やってみる」
+- [x] パネルとボタンを「ぷっくり・ふわふわ」に（`generate_panels.py`）。ふち = 絞ったクリーム、面 = いちごのグミ、中 = ステッチ入りのクッション、ボタン = キャンディ。**カードは大きさごとに 1 枚の絵**なので、大きさを変えるときは生成スクリプトの `CARDS` と `Phase1SceneSetup.cs` の両方を直す（違うと組み立てでエラーが出る）。ボタンは押すとむにっとつぶれる（`Squish.cs`）
+- [x] HUD の文字を、ロゴと同じ丸い書体（M PLUS Rounded 1c）に統一
+- [x] タイトルとお手本だけの確認: `Playtest.Run` に `-playtestOnly title` を付ける
 - [x] 合成音は BGM と同じ調の音だけを使う（`generate_sounds.py` の `RUNS`）。効果音を足すときもハ長調にそろえる
 
 ---
@@ -291,7 +297,7 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 
 ### Week 10: ストア準備
 
-- [ ] チュートリアル 1 画面（初回起動時のみ。操作説明のオーバーレイ）
+- [x] チュートリアル（初回のみ。ステージ 1 で猫がお手本を見せる。`Tutorial.cs`）
 - [ ] （任意）リワード広告の組み込み — 入れる場合は審査要件（プライバシーポリシー等）も同時に
 - [ ] アプリアイコン・スクリーンショット・ストア説明文
   - [x] アイコン: `python3 ArtSource/scripts/generate_icon.py`（案は 3 つ。`CHOICE` で選ぶ）→ Unity で `AppIcon.Apply`

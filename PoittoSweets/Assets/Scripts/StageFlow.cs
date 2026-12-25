@@ -7,15 +7,17 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// ステージ選択 → 注文をこなす → 結果 の流れ。選んだステージは static で持ち、シーンを読み直して始める。
+/// タイトル → ステージ選択 → 注文をこなす → 結果 の流れ。選んだステージは static で持ち、シーンを読み直して始める。
 /// </summary>
 [DefaultExecutionOrder(-50)]
 public class StageFlow : MonoBehaviour
 {
-    public const int Select = -1, Endless = 0;
+    public const int Title = -2, Select = -1, Endless = 0;
 
-    /// <summary>1〜 = ステージ番号、0 = エンドレス、-1 = 選択画面</summary>
-    public static int Current = Select;
+    /// <summary>1〜 = ステージ番号、0 = エンドレス、-1 = 選択画面、-2 = タイトル</summary>
+    public static int Current = Title;
+    /// <summary>お菓子を投げて遊ぶ画面（タイトルと選択画面ではない）</summary>
+    public static bool Playing => Current >= Endless;
     public static StageFlow Instance { get; private set; }
     public static Stages.Stage Stage => Current > 0 ? Stages.All[Current - 1] : null;
 
@@ -62,6 +64,8 @@ public class StageFlow : MonoBehaviour
     public CatView introCat;
     public TextMeshProUGUI introWish;
     public Image introName;
+    [Tooltip("猫ごとの名札。リボンや首輪と色をそろえる")]
+    public Sprite[] nameTags;
     public TextMeshProUGUI introNameText;
     public TextMeshProUGUI introHint;
 
@@ -89,10 +93,9 @@ public class StageFlow : MonoBehaviour
     /// <summary>あと何回投げられるか（いま持っている分を含む）</summary>
     public int ThrowsLeft { get; private set; } = int.MaxValue;
     public int Used { get; private set; }
-    public bool CanSpawn => Current != Select && ThrowsLeft > 0 && !introPanel.activeSelf;
-
-    // 名札の色。リボンや首輪とそろえる
-    private static readonly Color[] NameColors = { new(0.95f, 0.47f, 0.58f), new(0.38f, 0.70f, 0.52f), new(0.93f, 0.66f, 0.24f) };
+    /// <summary>合成した回数</summary>
+    public int Merges { get; private set; }
+    public bool CanSpawn => Playing && ThrowsLeft > 0 && !introPanel.activeSelf;
 
     private int[] left;  // まだ作っていない数
     private int[] shown; // カードに出ている数（届いてから減らす）
@@ -112,7 +115,7 @@ public class StageFlow : MonoBehaviour
     private void Start()
     {
         bool stage = Stage != null;
-        foreach (var go in playOnly) go.SetActive(Current != Select);
+        foreach (var go in playOnly) go.SetActive(Playing);
         GameManager.Instance.scoreText.gameObject.SetActive(Current == Endless);
         orderCard.SetActive(stage);
         throwsCard.SetActive(stage);
@@ -161,7 +164,7 @@ public class StageFlow : MonoBehaviour
         introCat.Hop();
         introWish.text = Stage.wish;
         introNameText.text = Stages.CatNames[Stage.cat];
-        introName.color = NameColors[Stage.cat];
+        introName.sprite = nameTags[Stage.cat];
         introHint.text = Stage.hint;
         SoundPlayer.Meow();
         int[] limits = { Stage.star3, Stage.star2, Stage.throws };
@@ -170,9 +173,9 @@ public class StageFlow : MonoBehaviour
     }
 
     // カードが弾みながら出てくる
-    private static IEnumerator PopIn(RectTransform card)
+    public static IEnumerator PopIn(RectTransform card)
     {
-        for (float t = 0f; t < 0.32f; t += Time.deltaTime)
+        for (float t = 0f; t < 0.32f; t += Mathf.Min(PauseMenu.IsPaused ? Time.unscaledDeltaTime : Time.deltaTime, 0.04f)) // ポーズ中も動く。読み込み直後の長い 1 コマでは飛ばさない
         {
             card.localScale = Vector3.one * Mathf.LerpUnclamped(0.6f, 1f, UiFx.Overshoot(t / 0.32f));
             yield return null;
@@ -199,6 +202,7 @@ public class StageFlow : MonoBehaviour
     /// <summary>合成のたびに呼ばれる。続けて合成したり、注文まであと一歩になったりすると、猫が反応する</summary>
     public void OnMerged(SweetData made, int combo)
     {
+        Merges++;
         if (Stage == null || GameManager.Instance.IsGameOver) return;
         if (combo >= 2) cat.Show(CatView.Mood.Happy, 1.0f);
         else if (Stage.orders.Any(o => o.tier == made.tier + 1)) cat.Show(CatView.Mood.Want, 1.8f);
@@ -414,6 +418,7 @@ public class StageFlow : MonoBehaviour
 
     public void Retry() => Go(Current);
     public void ToSelect() => Go(Select);
+    public void ToTitle() => Go(Title);
 
     private static void Go(int stage)
     {

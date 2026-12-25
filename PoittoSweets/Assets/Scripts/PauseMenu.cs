@@ -14,6 +14,8 @@ public class PauseMenu : MonoBehaviour
     [Tooltip("同じく、投げる操作として扱わない範囲（NEXT の入れ替えとアイテム）")]
     public RectTransform[] otherButtons;
 
+    public TitleView title;
+
     private static PauseMenu instance;
 
     private void Awake()
@@ -57,7 +59,7 @@ public class PauseMenu : MonoBehaviour
 
     private void OnBack(InputAction.CallbackContext _) => Back();
 
-    /// <summary>1 つ前へ戻る: プレゼント → 閉じる、メニュー → 再開、遊んでいる間 → メニュー、説明・結果 → 選択、選択 → アプリを閉じる</summary>
+    /// <summary>1 つ前へ戻る: プレゼント・あそびかた → 閉じる、メニュー → 再開、遊んでいる間 → メニュー、説明・結果 → 選択、選択 → タイトル、タイトル → アプリを閉じる</summary>
     public void Back()
     {
         var flow = StageFlow.Instance;
@@ -65,8 +67,10 @@ public class PauseMenu : MonoBehaviour
         {
             if (flow.items.giftOk.activeSelf) flow.items.GiftOk();
         }
+        else if (title.howToPanel.activeSelf) title.CloseHowTo();
         else if (IsPaused) Resume();
-        else if (StageFlow.Current == StageFlow.Select) Application.Quit();
+        else if (StageFlow.Current == StageFlow.Title) Application.Quit();
+        else if (StageFlow.Current == StageFlow.Select) flow.ToTitle();
         else if (flow.introPanel.activeSelf || flow.resultPanel.activeSelf) flow.ToSelect();
         else Pause();
     }

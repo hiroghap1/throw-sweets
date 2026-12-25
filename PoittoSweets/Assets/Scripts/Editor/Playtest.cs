@@ -9,6 +9,7 @@ using UnityEngine;
 /// <summary>
 /// 自動テストプレイ。Play モードで実際に投げ、途中経過の画面と、画面外・壁抜けの有無を記録する。
 ///   Unity -batchmode -projectPath PoittoSweets -executeMethod Playtest.Run -playtestOut /path/dir （-quit は付けない）
+///   -playtestOnly title を足すと、タイトル・あそびかた・ステージ 1 のお手本だけを確かめる
 /// </summary>
 public static class Playtest
 {
@@ -50,6 +51,13 @@ public static class Playtest
             Time.captureDeltaTime = 1f / 60f;
             var input = FindFirstObjectByType<InputHandler>();
             var spawner = input.spawner;
+            if (Arg("-playtestOnly") == "title")
+            {
+                DontDestroyOnLoad(gameObject);
+                yield return CheckTitle(dir);
+                EditorApplication.Exit(0);
+                yield break;
+            }
             yield return CheckPause(dir);
             yield return CheckEffect(dir);
             yield return CheckThrows(dir, input, spawner);
@@ -121,7 +129,86 @@ public static class Playtest
             yield return Shot(Path.Combine(dir, "gameover.png"), 1080, 1920);
             Debug.Log($"[Playtest] ゲームオーバー={GameManager.Instance.IsGameOver} 音={SoundPlayer.GameOverCount}");
             yield return CheckStages(dir);
+            yield return CheckTitle(dir);
             EditorApplication.Exit(0);
+        }
+
+        // タイトル → あそびかた → （はじめての人は）ステージ 1 のお手本 → 投げる → 合わせる
+        private static IEnumerator CheckTitle(string dir)
+        {
+            StageFlow.Instance.ToTitle();
+            for (int f = 0; f < 3; f++) yield return null;
+            var title = FindFirstObjectByType<TitleView>();
+            for (int n = 0; n < 6; n++) // 起動画面からのつなぎ
+            {
+                yield return Shot(Path.Combine(dir, $"title_open{n}.png"), 1179, 2556);
+                for (int f = 0; f < 7; f++) yield return null;
+            }
+            for (int f = 0; f < 60; f++) yield return null;
+            Debug.Log($"[Playtest] タイトル={title.panel.gameObject.activeSelf} お菓子なし={SweetController.All.Count == 0} おおいが消えた={!title.cover.gameObject.activeSelf}");
+            int eaten = SoundPlayer.EatCount;
+            for (int n = 0; n < 9; n++)
+            {
+                yield return Shot(Path.Combine(dir, $"title{n}.png"), 1179, 2556);
+                for (int f = 0; f < 14; f++) yield return null;
+            }
+            yield return Shot(Path.Combine(dir, "title_169.png"), 1080, 1920);
+            yield return Shot(Path.Combine(dir, "title_tablet.png"), 1536, 2048);
+            yield return Shot(Path.Combine(dir, "title_iphone.png"), 1179, 2556);
+            yield return Click("TitleHowToButton");
+            for (int f = 0; f < 40; f++) yield return null;
+            Debug.Log($"[Playtest] あそびかた={title.howToPanel.activeSelf} やってみる={title.tryButton.activeSelf}");
+            yield return Shot(Path.Combine(dir, "howto.png"), 1080, 1920);
+            yield return Shot(Path.Combine(dir, "howto_iphone.png"), 1179, 2556);
+            yield return Click("HowToOkButton");
+            yield return null;
+            bool closed = !title.howToPanel.activeSelf, first = Tutorial.FirstTime;
+            yield return Click("TitleStartButton");
+            for (int f = 0; f < 40; f++) yield return null;
+            Debug.Log($"[Playtest] あそびかたが閉じた={closed} はじめて={first} START の行き先={StageFlow.Current}（はじめてなら 1、そうでなければ -1）");
+            if (!first) yield break;
+
+            var tutorial = FindFirstObjectByType<Tutorial>();
+            bool quiet = !tutorial.bubble.gameObject.activeSelf;
+            yield return Click("StartButton");
+            float low = 1f, high = 0f, left = 0f, right = 0f;
+            for (int f = 0; f < 400; f++)
+            {
+                yield return null;
+                (low, high) = (Mathf.Min(low, tutorial.input.Lift), Mathf.Max(high, tutorial.input.Lift));
+                (left, right) = (Mathf.Min(left, tutorial.input.Aim), Mathf.Max(right, tutorial.input.Aim));
+                if (f % 45 == 40) yield return Shot(Path.Combine(dir, $"tutorial{f / 45}.png"), 1179, 2556);
+            }
+            Debug.Log($"[Playtest] お手本: 説明の間は出ない={quiet} 出ている={tutorial.Running} 左右={left:0.00}〜{right:0.00} 上下={low:0.00}〜{high:0.00} 投げた数={StageFlow.Instance.Used}（0 のまま）");
+            yield return Shot(Path.Combine(dir, "tutorial_169.png"), 1080, 1920);
+
+            tutorial.input.spawner.Throw(tutorial.input.ThrowVelocity(0.4f));
+            for (int f = 0; f < 30; f++) yield return null;
+            yield return Shot(Path.Combine(dir, "tutorial_good.png"), 1179, 2556);
+            bool palmGone = !tutorial.palm.gameObject.activeSelf;
+            for (int f = 0; f < 110; f++) yield return null;
+            yield return Shot(Path.Combine(dir, "tutorial_same.png"), 1179, 2556);
+            string said = tutorial.text.text;
+            yield return Pair(1, 0f, 4f);
+            for (int f = 0; f < 40; f++) yield return null;
+            yield return Shot(Path.Combine(dir, "tutorial_grown.png"), 1179, 2556);
+            string then = tutorial.text.text;
+            for (int f = 0; f < 150; f++) yield return null;
+            Debug.Log($"[Playtest] 投げたあと: 肉球が消えた={palmGone} ことば={said.Replace("\n", "")} → {then} 終わった={!tutorial.Running && !tutorial.bubble.gameObject.activeSelf} もう出さない={!Tutorial.FirstTime}");
+            yield return Click("PauseButton");
+            yield return null;
+            yield return Shot(Path.Combine(dir, "pause_iphone.png"), 1179, 2556);
+            yield return Click("PauseHowToButton");
+            yield return new WaitForSecondsRealtime(0.6f);
+            Debug.Log($"[Playtest] ポーズからのあそびかた={FindFirstObjectByType<TitleView>().howToPanel.activeSelf} やってみるは出ない={!FindFirstObjectByType<TitleView>().tryButton.activeSelf}");
+            yield return Shot(Path.Combine(dir, "howto_pause.png"), 1179, 2556);
+            FindFirstObjectByType<PauseMenu>().Back();
+            bool paused = PauseMenu.IsPaused;
+            yield return Click("StagesButton");
+            for (int f = 0; f < 10; f++) yield return null;
+            FindFirstObjectByType<PauseMenu>().Back();
+            for (int f = 0; f < 10; f++) yield return null;
+            Debug.Log($"[Playtest] 戻る: あそびかた → ポーズ={paused} 選択 → タイトル={StageFlow.Current == StageFlow.Title}");
         }
 
         // 選択 → 注文を届ける → クリア → 次のステージ → 投げる数切れ

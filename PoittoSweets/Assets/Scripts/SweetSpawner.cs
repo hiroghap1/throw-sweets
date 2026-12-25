@@ -18,6 +18,7 @@ public class SweetSpawner : MonoBehaviour
     public int swaps = 3;
     public RectTransform nextCard;
     public Image swapBadge;
+    public Sprite swapOn, swapOff;
     public TextMeshProUGUI swapText;
 
     private int nextVariant; // NEXT に見せた色ちがいを、そのまま次に出す
@@ -123,7 +124,7 @@ public class SweetSpawner : MonoBehaviour
     {
         if (swapBadge == null) return;
         swapText.text = $"×{SwapsLeft}";
-        swapBadge.color = SwapsLeft > 0 && HasNext ? new Color(0.47f, 0.74f, 0.58f) : new Color(0.72f, 0.66f, 0.62f);
+        swapBadge.sprite = SwapsLeft > 0 && HasNext ? swapOn : swapOff;
     }
 
     private void Hold(SweetData data, int variant)

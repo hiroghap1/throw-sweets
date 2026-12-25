@@ -9,11 +9,13 @@ using UnityEngine.UI;
 public class HudFit : MonoBehaviour
 {
     private CanvasScaler scaler;
+    private Canvas canvas;
     private float tall;
 
     private void Awake()
     {
         scaler = GetComponent<CanvasScaler>();
+        canvas = GetComponent<Canvas>();
         tall = scaler.matchWidthOrHeight;
         Fit();
     }
@@ -23,7 +25,8 @@ public class HudFit : MonoBehaviour
     private void Fit()
     {
         Vector2 basis = scaler.referenceResolution;
-        float match = Screen.width * basis.y > Screen.height * basis.x ? 1f : tall;
+        Rect screen = canvas.pixelRect;
+        float match = screen.width * basis.y > screen.height * basis.x ? 1f : tall;
         if (!Mathf.Approximately(scaler.matchWidthOrHeight, match)) scaler.matchWidthOrHeight = match;
     }
 }
