@@ -152,7 +152,7 @@ public static class Phase1SceneSetup
             ti.textureType = TextureImporterType.Default;
             ti.sRGBTexture = true;
             ti.mipmapEnabled = false;
-            ti.wrapMode = TextureWrapMode.Clamp;
+            ti.wrapMode = TextureWrapMode.Mirror; // 絵の外側は折り返して埋める（CameraFit.BackdropMargin）
             ti.npotScale = TextureImporterNPOTScale.None;
             ti.maxTextureSize = 4096;
         });
@@ -628,9 +628,11 @@ public static class Phase1SceneSetup
         backdrop.transform.SetParent(cam.transform, false);
         backdrop.transform.localPosition = new Vector3(0f, 0f, distance);
         backdrop.transform.localRotation = Quaternion.identity;
-        backdrop.transform.localScale = new Vector3(height * (1255f / 1672f), height * (2060f / 1672f), 1f);
+        backdrop.transform.localScale = new Vector3(height * (1255f / 1672f), height * (2060f / 1672f), 1f) * CameraFit.BackdropMargin;
         Material backdropMat = GetOrCreateMaterial("Assets/Materials/Backdrop.mat", "Universal Render Pipeline/Unlit", Color.white);
         backdropMat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Environment/Backdrop.png");
+        backdropMat.mainTextureScale = Vector2.one * CameraFit.BackdropMargin;
+        backdropMat.mainTextureOffset = Vector2.one * ((1f - CameraFit.BackdropMargin) * 0.5f);
         EditorUtility.SetDirty(backdropMat);
         var br = backdrop.GetComponent<MeshRenderer>();
         br.sharedMaterial = backdropMat;
@@ -848,6 +850,7 @@ public static class Phase1SceneSetup
         scaler.referenceResolution = new Vector2(1080, 1920);
         scaler.matchWidthOrHeight = 0.5f;
         hud.AddComponent<GraphicRaycaster>();
+        hud.AddComponent<HudFit>();
 
         Material scoreFont = CreateOutlineFontMaterial("Assets/UI/ScoreFont.mat", outlineWidth: 0.30f, dilate: 0.42f);
         Material labelFont = CreateOutlineFontMaterial("Assets/UI/LabelFont.mat", outlineWidth: 0f, dilate: 0.15f);

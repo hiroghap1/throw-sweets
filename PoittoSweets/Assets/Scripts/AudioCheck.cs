@@ -7,19 +7,21 @@ using UnityEngine;
 /// 音が出ないときの調査用。環境変数 POITTO_AUDIOCHECK=1 を付けて起動したときだけ働き、
 /// 効果音を順に鳴らして、実際に出力された大きさを記録する（ふだんの起動では何もしない）。
 ///   xcrun devicectl device process launch --console --environment-variables '{"POITTO_AUDIOCHECK":"1"}' ...
+/// Android は環境変数を渡せないので、起動の引数で指定する。
+///   adb shell am start -n com.stellacreate.poittosweets/com.unity3d.player.UnityPlayerGameActivity -e unity -audiocheck
 /// </summary>
 public class AudioCheck : MonoBehaviour
 {
 #if UNITY_IOS && !UNITY_EDITOR
     [DllImport("__Internal")] private static extern string PoittoAudioSession();
 #else
-    private static string PoittoAudioSession() => "（iPhone 以外）";
+    private static string PoittoAudioSession() => "（iPhone だけの項目）";
 #endif
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
     {
-        if (Environment.GetEnvironmentVariable("POITTO_AUDIOCHECK") == "1") new GameObject("__AudioCheck").AddComponent<AudioCheck>();
+        if (Environment.GetEnvironmentVariable("POITTO_AUDIOCHECK") == "1" || Array.IndexOf(Environment.GetCommandLineArgs(), "-audiocheck") >= 0) new GameObject("__AudioCheck").AddComponent<AudioCheck>();
     }
 
     private IEnumerator Start()

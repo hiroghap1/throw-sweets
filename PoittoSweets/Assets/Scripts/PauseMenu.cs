@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 /// <summary>一時停止メニュー。ポーズ中は時間を止め、投げる操作も受け付けない。</summary>
@@ -36,6 +37,39 @@ public class PauseMenu : MonoBehaviour
     }
 
     public void Resume() => SetPaused(false);
+
+    // Android の「戻る」。キーボードの Esc として届く。キーボードは最初に押された瞬間に作られるので、
+    // 毎コマ見に行く方法（wasPressedThisFrame）だと 1 回目を取りこぼす
+    private InputAction back;
+
+    private void OnEnable()
+    {
+        back ??= new InputAction("Back", InputActionType.Button, "<Keyboard>/escape");
+        back.performed += OnBack;
+        back.Enable();
+    }
+
+    private void OnDisable()
+    {
+        back.performed -= OnBack;
+        back.Disable();
+    }
+
+    private void OnBack(InputAction.CallbackContext _) => Back();
+
+    /// <summary>1 つ前へ戻る: プレゼント → 閉じる、メニュー → 再開、遊んでいる間 → メニュー、説明・結果 → 選択、選択 → アプリを閉じる</summary>
+    public void Back()
+    {
+        var flow = StageFlow.Instance;
+        if (flow.items.giftPanel.activeSelf)
+        {
+            if (flow.items.giftOk.activeSelf) flow.items.GiftOk();
+        }
+        else if (IsPaused) Resume();
+        else if (StageFlow.Current == StageFlow.Select) Application.Quit();
+        else if (flow.introPanel.activeSelf || flow.resultPanel.activeSelf) flow.ToSelect();
+        else Pause();
+    }
 
     public void Retry()
     {

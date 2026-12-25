@@ -356,7 +356,7 @@ public class StageFlow : MonoBehaviour
     {
         var fx = UiFx.Instance;
         Camera cam = Camera.main;
-        Vector2 cake = fx.FromWorld(cam.transform.Find("Backdrop").TransformPoint(0f, 0.25f, 0f), cam); // 背景の絵の中の、ケーキの中心
+        Vector2 cake = fx.FromWorld(cam.transform.Find("Backdrop").TransformPoint(0f, 0.25f / CameraFit.BackdropMargin, 0f), cam); // 背景の絵の中の、ケーキの中心
         var halo = new GameObject("PartyRays").AddComponent<Image>();
         halo.raycastTarget = false;
         halo.sprite = fx.rays;

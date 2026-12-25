@@ -275,6 +275,13 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 ### Week 9: 技術対応
 
 - [ ] iOS / Android 両ビルドを通す（署名・Bundle ID・バージョン設定）
+  - [x] Android の書き出し: `Unity -batchmode -projectPath PoittoSweets -buildTarget Android -executeMethod AndroidBuild.Export -androidOut /path/PoittoSweets.apk -quit`。`.aab` にすると Google Play 提出用。`-autoplay` で耐久テスト用（iOS と同じ）
+  - [x] コードと素材は iOS と共通。Android だけの違いは「戻る」ボタン（`PauseMenu.Back`）。消音中も鳴らす `AudioSession` は iOS だけ
+  - [x] 仮想の Android 端末（Android 16、1080x2400）で、起動・クリア・記録の保存・アプリ切り替えからの復帰・「戻る」・音の出力を確認
+  - [x] 音の測定: `adb shell am start -n com.stellacreate.poittosweets/com.unity3d.player.UnityPlayerGameActivity -e unity -audiocheck` → `adb logcat | grep AudioCheck`
+  - [ ] Android 実機で確認（重さ・発熱・手触り・スピーカーの音は仮想端末ではわからない）
+  - [ ] Google Play 用の署名の鍵を作って保管する（なくすと更新に困る。リポジトリには入れない）
+  - [ ] 開いた折りたたみの横広画面で、背景のテーブルの端がギザギザに見える（折り返しで埋めているため。直すなら背景の絵を横に描き足す）
 - [ ] Safe Area 対応（ノッチ・ホームバー）+ 複数解像度でのレイアウト確認
 - [ ] パフォーマンス: Profiler で Draw Call / 物理負荷を確認。スイーツ 50 個超で古い最小ティアを削除する上限処理（PLAN.md §11）
 - [ ] ハイスコア保存（まず PlayerPrefs。クラウドは任意）
