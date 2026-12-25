@@ -78,6 +78,19 @@ public class SweetController : MonoBehaviour
         if (Launched && face != null && TimeSinceLaunch > 0.15f) face.SetSurprised(false);
     }
 
+    // お菓子どうしと箱は「ぽんっ」、カウンターは「ぽふっ」。合体する相手なら合成の音が鳴るので、ここでは鳴らさない
+    private void PlayHit(Collision collision)
+    {
+        float speed = collision.relativeVelocity.magnitude;
+        bool sweet = collision.gameObject.TryGetComponent(out SweetController other);
+        if (sweet && other.Launched && Matches(other)) return;
+        if (sweet || collision.gameObject.TryGetComponent(out GiftBox _)) SoundPlayer.Bump(data.tier, speed);
+        else SoundPlayer.Land(data.radius, speed);
+    }
+
+    // 合体できる組み合わせか。にじいろどうしは合体しない
+    private bool Matches(SweetController other) => Wild || other.Wild ? Wild != other.Wild : other.data.tier == data.tier;
+
     private void OnCollisionEnter(Collision collision)
     {
         if (Launched && face != null)
@@ -87,7 +100,7 @@ public class SweetController : MonoBehaviour
         }
 
         // 投げた瞬間のカウンターとの接触は数えない
-        if (Launched && !isMerging && TimeSinceLaunch > 0.15f) SoundPlayer.Land(data.radius, collision.relativeVelocity.magnitude);
+        if (Launched && !isMerging && TimeSinceLaunch > 0.15f) PlayHit(collision);
 
         if (Launched && collision.gameObject.TryGetComponent(out GiftBox _))
         {
@@ -100,7 +113,7 @@ public class SweetController : MonoBehaviour
             touched = true;
             Calm();
         }
-        if (other.data.tier != data.tier && !Wild && !other.Wild || Wild && other.Wild) return;
+        if (!Matches(other)) return;
         if (!Launched || !other.Launched) return;
         if (isMerging || other.isMerging) return;
         // 衝突は両側で発火するため、片側だけが合成を処理する

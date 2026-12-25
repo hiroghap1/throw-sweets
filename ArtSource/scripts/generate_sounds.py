@@ -2,7 +2,8 @@
 
 出力（PoittoSweets/Assets/Audio/、44.1kHz 16bit モノラル）:
   Throw.wav        投げ「ぽいっ」     : 音程がすっと上がる柔らかい音 + 風切り
-  Land.wav         着地「ぽふっ」     : 低く丸い音 + ごく短い当たり
+  Bump_1..3.wav    お菓子どうし「ぽんっ」「ぽよん」「ぽこっ」: 泡がはじけるように音程が上がる。高さはド（C5）。Unity 側でお菓子の大きさに合わせて音階に乗せる
+  Land.wav         着地「ぽふっ」     : カウンターに落ちたときの、丸くて小さい音
   Merge_2..11.wav   合成（数字 = できあがるティア）: 木琴とベルの駆け上がり。大きいほど音数ときらめきが増える
   GameOver.wav     ゲームオーバー     : やさしく下がる 4 音
   Deliver.wav      注文のお届け       : 店のベル「チリン」
@@ -87,6 +88,26 @@ def save(name, x, peak):
     print(f"[sound] {name}  {len(x) / SR:.2f}s")
 
 
+def pop(f0, sec=.26, rise=.42, wobble=0., decay=17., level=1.0):
+    """泡がはじける「ぽ」。低い所から一気に f0 へ上がる。wobble を足すと「よん」とゆれる
+    スマホの小さなスピーカーは 400Hz より下がほとんど出ないので、f0 はそれより上にする"""
+    t = t_(sec)
+    f = f0 * (1 - rise * np.exp(-t * 62) + wobble * np.sin(2 * np.pi * 12 * t) * np.exp(-t * 9))
+    phase = 2 * np.pi * np.cumsum(f) / SR
+    x = np.sin(phase) * np.exp(-t * decay) + .24 * np.sin(2 * phase) * np.exp(-t * decay * 1.9) + .08 * np.sin(3 * phase) * np.exp(-t * decay * 3)
+    lip = band(rng.standard_normal(len(t)), 1400, 5200) * np.exp(-t * 260)      # はじける瞬間の「p」
+    return level * (x + .10 * lip / np.abs(lip).max()) * np.minimum(t / .0025, 1)
+
+
+def bump(kind):
+    c5 = note(72)
+    if kind == 1:                                                              # ぽんっ
+        return room(pop(c5), .08)
+    if kind == 2:                                                              # ぽよん
+        return room(pop(c5, .36, .34, .13, 11), .08)
+    return room(mix([(0, pop(c5, .12, .45, 0, 34)), (.062, pop(note(79), .22, .40, 0, 20, .85))]), .08)  # ぽこっ
+
+
 def throw():
     t = t_(.26)
     f = 330 + 520 * (1 - np.exp(-t * 16))                    # 「ぽ」から「い」へ上がる
@@ -98,10 +119,11 @@ def throw():
 
 def land():
     t = t_(.24)
-    f = 118 + 120 * np.exp(-t * 42)
-    thump = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 20) * np.minimum(t / .003, 1)
-    puff = band(rng.standard_normal(len(t)), 280, 1500) * np.exp(-t * 46) * np.minimum(t / .002, 1)
-    return thump + .40 * puff / np.abs(puff).max()
+    f = 330 + 190 * np.exp(-t * 48)
+    phase = 2 * np.pi * np.cumsum(f) / SR
+    thump = (np.sin(phase) + .30 * np.sin(2 * phase) * np.exp(-t * 20)) * np.exp(-t * 24) * np.minimum(t / .003, 1)
+    puff = band(rng.standard_normal(len(t)), 500, 2400) * np.exp(-t * 48) * np.minimum(t / .002, 1)
+    return thump + .34 * puff / np.abs(puff).max()
 
 
 # 合成音の駆け上がり。できあがるお菓子が大きいほど、高く・長く
@@ -120,6 +142,7 @@ def merge(tier):
     tier = round(1 + (tier - 2) * 7 / 9)   # 以下の豪華さは 1（ピンクマカロン）〜 8（最終の苺ケーキ）で数える
     step = .075
     parts = [(i * step, marimba(note(m), level=.8 + .06 * i)) for i, m in enumerate(run)]
+    parts.append((0, pop(note(run[0]), .20, .45, 0, 24, .75)))               # くっつく瞬間の「ぽんっ」
     end = (count - 1) * step
     parts.append((end, bell(note(run[-1] + 12), level=.20 + .025 * tier)))
     for i in range(max(0, tier - 3) * 2):   # 散らばるきらめき
@@ -172,8 +195,8 @@ def eat():
     """口を閉じてかむ音。低い「も」と、こもった「ぐ」"""
     def bite(level):
         t = t_(.15)
-        f = 185 + 70 * np.sin(np.pi * t / .15)
-        hum = (np.sin(2 * np.pi * np.cumsum(f) / SR) + .3 * np.sin(4 * np.pi * np.cumsum(f) / SR)) * np.sin(np.pi * t / .15) ** 1.5
+        f = 250 + 90 * np.sin(np.pi * t / .15)
+        hum = (np.sin(2 * np.pi * np.cumsum(f) / SR) + .75 * np.sin(4 * np.pi * np.cumsum(f) / SR) + .25 * np.sin(6 * np.pi * np.cumsum(f) / SR)) * np.sin(np.pi * t / .15) ** 1.5
         crumb = band(rng.standard_normal(len(t)), 500, 2200) * np.exp(-((t - .085) / .018) ** 2)
         return level * (hum + .45 * crumb / np.abs(crumb).max())
     return room(mix([(0, bite(1)), (.23, bite(.9)), (.46, bite(.75))]), .10)
@@ -199,7 +222,7 @@ def meow():
 def punch():
     """肉球が当たる「ぽむっ」。はずむように少し音程が戻る"""
     t = t_(.22)
-    f = 210 + 330 * np.exp(-t * 34) + 90 * np.sin(np.pi * np.clip(t / .16, 0, 1)) ** 2
+    f = 330 + 330 * np.exp(-t * 34) + 140 * np.sin(np.pi * np.clip(t / .16, 0, 1)) ** 2
     pop = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 17) * np.minimum(t / .002, 1)
     puff = band(rng.standard_normal(len(t)), 400, 2600) * np.exp(-t * 60)
     return room(mix([(0, pop), (0, .30 * puff / np.abs(puff).max())]), .10)
@@ -211,7 +234,9 @@ def star():
 
 if __name__ == "__main__":
     save("Throw", throw(), .55)
-    save("Land", land(), .60)
+    save("Land", land(), .55)
+    for kind, peak in ((1, .68), (2, .53), (3, .60)):   # 聞こえの大きさがそろう値
+        save(f"Bump_{kind}", bump(kind), peak)
     for tier in range(2, 12):
         save(f"Merge_{tier}", merge(tier), .60 + .02 * tier)
     save("GameOver", game_over(), .70)

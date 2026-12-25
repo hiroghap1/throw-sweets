@@ -1526,6 +1526,7 @@ public static class Phase1SceneSetup
         var sound = new GameObject("Sound").AddComponent<SoundPlayer>();
         sound.throwClip = LoadSound("Throw");
         sound.landClip = LoadSound("Land");
+        sound.bumpClips = Enumerable.Range(1, 3).Select(i => LoadSound($"Bump_{i}")).ToArray();
         sound.mergeClips = Enumerable.Range(2, 10).Select(t => LoadSound($"Merge_{t}")).ToArray();
         sound.gameOverClip = LoadSound("GameOver");
         sound.deliverClip = LoadSound("Deliver");

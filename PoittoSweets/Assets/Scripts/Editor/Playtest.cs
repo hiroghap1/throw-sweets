@@ -102,7 +102,7 @@ public static class Playtest
             string summary = $"[Playtest] 投げた数={thrown} 残り={SweetController.All.Count} 最大ティア={merges} スコア={GameManager.Instance.scoreText.text} 画面外={offscreen} 落下={fell} 最奥z={maxZ:0.00} ゲームオーバー={GameManager.Instance.IsGameOver}";
             Debug.Log(summary);
 
-            Debug.Log($"[Playtest] 音 投げ={SoundPlayer.ThrowCount} 着地={SoundPlayer.LandCount} 合成={SoundPlayer.MergeCount}");
+            Debug.Log($"[Playtest] 音 投げ={SoundPlayer.ThrowCount} 着地={SoundPlayer.LandCount} ぶつかる={SoundPlayer.BumpCount} 合成={SoundPlayer.MergeCount}");
 
             // リトライ: シーンを読み直し、時間が動いた状態で最初から始まること
             DontDestroyOnLoad(gameObject);
@@ -469,9 +469,11 @@ public static class Playtest
             var hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
             canvas.GetComponent<UnityEngine.UI.GraphicRaycaster>().Raycast(data, hits);
             string top = hits.Count > 0 ? hits[0].gameObject.name : "なし";
+            // 手元にお菓子があるときのボタンは、触っても投げる操作にならないこと（押すと消えるものがあるので、押す前に調べる）
+            bool canThrow = UnityEngine.Object.FindFirstObjectByType<SweetSpawner>().Current != null && !GameManager.Instance.IsGameOver && !PauseMenu.IsPaused;
+            if (canThrow && !PauseMenu.IsOverButton(at)) Debug.LogError($"[Playtest] {name} に触ると投げてしまう");
             if (top != name) Debug.LogError($"[Playtest] {name} を押せない（一番手前: {top}）");
             else UnityEngine.EventSystems.ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, data, UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
-            Debug.Log($"[Playtest] {name} の上は投げる操作にしない={PauseMenu.IsOverButton(at)}");
         }
 
         // 何も無いカウンターに投げ、最高点と、落ちた場所・止まった場所を測る

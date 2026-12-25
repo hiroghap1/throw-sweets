@@ -7,6 +7,8 @@ public class SoundPlayer : MonoBehaviour
 
     public AudioClip throwClip;
     public AudioClip landClip;
+    [Tooltip("お菓子どうしがぶつかる音。「ぽんっ」「ぽよん」「ぽこっ」。高さはド（C5）")]
+    public AudioClip[] bumpClips;
     [Tooltip("合成音。先頭がティア 2（できあがるお菓子）")]
     public AudioClip[] mergeClips;
     public AudioClip gameOverClip;
@@ -23,24 +25,34 @@ public class SoundPlayer : MonoBehaviour
     public float landInterval = 0.07f;
 
     /// <summary>鳴らした回数（自動テスト用）</summary>
-    public static int ThrowCount, LandCount, MergeCount, GameOverCount, DeliverCount, ClearCount, SwapCount, OpenBoxCount, EatCount, PunchCount;
+    public static int ThrowCount, LandCount, BumpCount, MergeCount, GameOverCount, DeliverCount, ClearCount, SwapCount, OpenBoxCount, EatCount, PunchCount;
 
     private AudioSource main;    // 音程を変えない音
     private AudioSource varied;  // 毎回少し音程を変える音
     private float lastLand = -1f;
+
+    // お菓子の大きさ（ティア 1〜11）ごとの高さ。小さいほど高い。BGM（ハ長調）と重なっても濁らない ド・レ・ミ・ソ・ラ だけを使う
+    private static readonly int[] BumpNotes = { 84, 81, 79, 76, 74, 72, 69, 67, 64, 62, 60 };
+    private const int BumpBase = 72; // 元の音の高さ
+    private readonly AudioSource[] bumps = new AudioSource[4]; // 音程を変えると鳴っている途中の音まで変わるので、順番に使い回す
+    private int bumpTurn, lastBump = -1;
 
     private void Awake()
     {
         instance = this;
         main = CreateSource();
         varied = CreateSource();
+        for (int i = 0; i < bumps.Length; i++) bumps[i] = CreateSource();
         ApplySettings();
     }
 
     /// <summary>「効果音」ボタンの入り切りを反映する</summary>
     public static void ApplySettings()
     {
-        if (instance != null) instance.main.mute = instance.varied.mute = !SoundSettings.EffectsOn;
+        if (instance == null) return;
+        bool mute = !SoundSettings.EffectsOn;
+        instance.main.mute = instance.varied.mute = mute;
+        foreach (AudioSource s in instance.bumps) s.mute = mute;
     }
 
     private AudioSource CreateSource()
@@ -58,7 +70,22 @@ public class SoundPlayer : MonoBehaviour
         instance.PlayVaried(instance.throwClip, radius, 0.7f);
     }
 
-    /// <summary>speed = ぶつかった速さ。弱い接触は鳴らさない</summary>
+    /// <summary>お菓子どうし（または箱）がぶつかった。tier = 投げたお菓子の大きさ、speed = ぶつかった速さ。弱い接触は鳴らさない</summary>
+    public static void Bump(int tier, float speed)
+    {
+        if (instance == null || instance.bumpClips.Length == 0 || speed < 0.9f || Time.time - instance.lastLand < instance.landInterval) return;
+        instance.lastLand = Time.time;
+        BumpCount++;
+        // 同じ鳴き方が続かないように選ぶ
+        int pick = Random.Range(0, instance.bumpClips.Length);
+        if (pick == instance.lastBump) pick = (pick + 1) % instance.bumpClips.Length;
+        instance.lastBump = pick;
+        AudioSource source = instance.bumps[instance.bumpTurn++ % instance.bumps.Length];
+        source.pitch = Mathf.Pow(2f, (BumpNotes[Mathf.Clamp(tier, 1, BumpNotes.Length) - 1] - BumpBase) / 12f);
+        source.PlayOneShot(instance.bumpClips[pick], Mathf.Lerp(0.25f, 0.85f, Mathf.InverseLerp(0.9f, 6f, speed)));
+    }
+
+    /// <summary>カウンターなどに落ちた。speed = ぶつかった速さ。弱い接触は鳴らさない</summary>
     public static void Land(float radius, float speed)
     {
         if (instance == null || speed < 1.2f || Time.time - instance.lastLand < instance.landInterval) return;
