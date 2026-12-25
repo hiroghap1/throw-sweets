@@ -258,7 +258,9 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 - [x] NEXT をタップで手元と入れ替え（1 ゲーム 3 回。`SweetSpawner.swaps`）。計測は `BalanceSim.Run -simStages -simSwap 3`
 - [ ] 入れ替えをアイテムにする（持っている数を `SweetSpawner.swaps` に入れる。入手方法は未定）
 - [ ] M PLUS Rounded 1c の著作権表示とライセンスを、公開時にアプリ内かストア説明へ載せる（`Assets/UI/Fonts/README.txt`）
-- [ ] ステージ 6〜10（箱入りお菓子などのしかけ、10 はグランドいちごケーキと奥のケーキのお祝い）
+- [x] お客さんの猫: お菓子を欲しがっているのは猫、という設定。3 びき（白 / 茶トラ / はちわれ）× 6 表情（`python3 ArtSource/scripts/generate_cat_sprites.py`）。注文カードは猫の吹き出しで、届いたお菓子は猫が食べる。表情と動きは `CatView.cs`、ことばは `Stages.wish`（使う文字は自動でフォントに入る）
+- [x] ステージ 6〜10: 箱に入ったお菓子（`GiftBox.cs`、絵は `generate_box_sprites.py`）。箱は動かず、となりで合成すると開いて中身が出る。リボンつきは 2 回。10 は奥のケーキのまわりでお祝い（`StageFlow.Party`）
+- [ ] 猫の名前（未定。いまは画面に出していない）
 - [ ] BGM
 
 ---

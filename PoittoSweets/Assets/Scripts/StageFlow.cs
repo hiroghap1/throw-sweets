@@ -45,6 +45,10 @@ public class StageFlow : MonoBehaviour
     [Tooltip("届けるお菓子の絵を飛ばす場所（HUD 全体）")]
     public RectTransform flyLayer;
 
+    [Tooltip("注文した猫")]
+    public CatView cat;
+    public GiftBox boxPrefab;
+
     [Tooltip("いまクリアすればもらえる星")]
     public Image[] liveStars;
 
@@ -55,6 +59,9 @@ public class StageFlow : MonoBehaviour
     public Slot[] introSlots;
     [Tooltip("星 3 / 2 / 1 の条件")]
     public TextMeshProUGUI[] introRules;
+    public CatView introCat;
+    public TextMeshProUGUI introWish;
+    public TextMeshProUGUI introHint;
 
     [Header("ステージ選択")]
     public GameObject selectPanel;
@@ -69,6 +76,8 @@ public class StageFlow : MonoBehaviour
     public GameObject nextButton;
     public RectTransform resultRays;
     public RectTransform resultCard;
+    [Tooltip("左・中央・右。ふだんは中央だけ、最後のステージは 3 びき")]
+    public CatView[] resultCats;
     public Sprite starOn, starOff;
 
     /// <summary>あと何回投げられるか（いま持っている分を含む）</summary>
@@ -101,6 +110,7 @@ public class StageFlow : MonoBehaviour
         resultPanel.SetActive(false);
         selectPanel.SetActive(Current == Select);
         introPanel.SetActive(stage && showIntro);
+        cat.gameObject.SetActive(stage && !showIntro); // 説明と結果の画面には大きな猫がいるので、同じ猫を 2 ひき見せない
         showIntro = false;
         if (Current == Select)
         {
@@ -110,6 +120,9 @@ public class StageFlow : MonoBehaviour
         if (!stage) return;
 
         orderTitle.text = $"STAGE {Current}";
+        cat.Set(Stage.cat, CatView.Mood.Wait);
+        foreach (var (tier, locks, x, z) in Stage.boxes)
+            Instantiate(boxPrefab).Setup(MergeSystem.Instance.tiers[tier - 1], locks, x, z);
         for (int i = 0; i < slots.Length; i++)
         {
             slots[i].root.gameObject.SetActive(i < left.Length);
@@ -134,6 +147,11 @@ public class StageFlow : MonoBehaviour
             SetIcon(introSlots[i].icon, MergeSystem.Instance.tiers[Stage.orders[i].tier - 1]);
             introSlots[i].count.text = $"×{left[i]}";
         }
+        introCat.Set(Stage.cat, CatView.Mood.Want);
+        introCat.Hop();
+        introWish.text = Stage.wish;
+        introHint.text = Stage.hint;
+        SoundPlayer.Meow();
         int[] limits = { Stage.star3, Stage.star2, Stage.throws };
         for (int i = 0; i < 3; i++) introRules[i].text = $"{limits[i]}投以内";
         StartCoroutine(PopIn(introCard));
@@ -166,6 +184,16 @@ public class StageFlow : MonoBehaviour
         ShowThrows();
     }
 
+    /// <summary>合成のたびに呼ばれる。続けて合成したり、注文まであと一歩になったりすると、猫が反応する</summary>
+    public void OnMerged(SweetData made, int combo)
+    {
+        if (Stage == null || GameManager.Instance.IsGameOver) return;
+        if (combo >= 2) cat.Show(CatView.Mood.Happy, 1.0f);
+        else if (Stage.orders.Any(o => o.tier == made.tier + 1)) cat.Show(CatView.Mood.Want, 1.8f);
+        else return;
+        cat.Hop();
+    }
+
     /// <summary>合成でできたお菓子が注文の品なら、カウンターに置かずに届ける</summary>
     public bool TryDeliver(SweetData made, Vector3 position)
     {
@@ -174,12 +202,14 @@ public class StageFlow : MonoBehaviour
         int i = Array.FindIndex(Stage.orders, o => o.tier == made.tier);
         if (i < 0 || left[i] == 0) return false;
         left[i]--;
+        cat.Show(CatView.Mood.Want, 1.6f);
+        cat.Hop();
         StartCoroutine(Fly(made, position, i));
         if (left.All(n => n == 0)) GameManager.Instance.End(true, "CLEAR!");
         return true;
     }
 
-    // できた場所でふくらみ、少し見せてから注文カードへ飛んでいく
+    // できた場所でふくらみ、少し見せてから、猫の口へ飛んでいく
     private IEnumerator Fly(SweetData made, Vector3 position, int slot)
     {
         var icon = new GameObject("Delivery").AddComponent<RawImage>();
@@ -207,17 +237,20 @@ public class StageFlow : MonoBehaviour
             Place(From(), Size() * (0.75f + 0.25f * k + 0.25f * Mathf.Sin(k * Mathf.PI)));
             yield return null;
         }
-        float end = slots[slot].icon.rectTransform.rect.width;
+        const float end = 56f;
         for (float t = 0f; t < 0.55f; t += Time.deltaTime)
         {
             float k = Mathf.SmoothStep(0f, 1f, t / 0.55f);
-            Vector2 to = flyLayer.InverseTransformPoint(slots[slot].icon.rectTransform.position);
+            Vector2 to = flyLayer.InverseTransformPoint(cat.Mouth);
             Place(Vector2.Lerp(From(), to, k) + Vector2.up * (Mathf.Sin(k * Mathf.PI) * 90f), Mathf.Lerp(Size(), end, k));
             yield return null;
         }
         Destroy(icon.gameObject);
         Destroy(halo.gameObject);
-        fx.Burst(fx.FromUi(slots[slot].icon.rectTransform), 18, 620f, 62f);
+        fx.Burst(flyLayer.InverseTransformPoint(cat.Mouth), 18, 620f, 62f);
+        cat.Show(CatView.Mood.Eat, 1.0f);
+        if (GameManager.Instance.Cleared) cat.mood = CatView.Mood.Happy;
+        SoundPlayer.Eat();
         shown[slot]--;
         ShowSlot(slot);
         SoundPlayer.Deliver();
@@ -258,16 +291,27 @@ public class StageFlow : MonoBehaviour
         int best = Progress.Best;
         if (Current == Endless) Progress.SaveBest(score);
 
-        yield return new WaitForSeconds(cleared ? 1.6f : 0.8f); // 届くところ、または越えたところを見せてから
+        if (Stage != null && !cleared) cat.Set(Stage.cat, CatView.Mood.Sad);
+        yield return new WaitForSeconds(cleared ? 2.3f : 0.8f); // 猫が食べるところ、または越えたところを見せてから
+        bool party = cleared && Stage.party;
+        if (party) yield return Party();
         resultPanel.SetActive(true);
-        resultTitle.text = title;
+        cat.gameObject.SetActive(false);
+        resultTitle.text = party ? "PARTY!" : title;
+        for (int i = 0; i < resultCats.Length; i++)
+        {
+            resultCats[i].gameObject.SetActive(party || i == 1);
+            resultCats[i].Set(party ? i : Stage != null ? Stage.cat : 0, cleared || Current == Endless ? CatView.Mood.Happy : CatView.Mood.Sad);
+            if (cleared) resultCats[i].Hop();
+        }
+        SoundPlayer.Meow();
         nextButton.SetActive(cleared && Current < Stages.All.Length);
         resultInfo.rectTransform.anchoredPosition = new Vector2(0f, nextButton.activeSelf ? 178f : 60f);
         foreach (var s in resultStars) s.gameObject.SetActive(Stage != null);
         SetStars(resultStars, 0);
         resultInfo.text = Current == Endless
             ? $"SCORE {score:N0}\n{(score > best ? "NEW RECORD!" : $"BEST {best:N0}")}"
-            : cleared ? $"{Used}投でクリア！\n{Advice(stars)}" : "もう一度チャレンジ！";
+            : cleared ? $"{Used}投でクリア！\n{Advice(stars)}" : "おなか すいたにゃ…\nもう一度チャレンジ！";
         resultRays.gameObject.SetActive(cleared);
         StartCoroutine(PopIn(resultCard));
         if (!cleared) yield break;
@@ -287,6 +331,38 @@ public class StageFlow : MonoBehaviour
             }
             resultStars[i].transform.localScale = Vector3.one;
         }
+        foreach (var c in resultCats) c.Hop();
+    }
+
+    // 奥のケーキのまわりで光がはじけ、紙ふぶきが降る
+    private IEnumerator Party()
+    {
+        var fx = UiFx.Instance;
+        Camera cam = Camera.main;
+        Vector2 cake = fx.FromWorld(cam.transform.Find("Backdrop").TransformPoint(0f, 0.25f, 0f), cam); // 背景の絵の中の、ケーキの中心
+        var halo = new GameObject("PartyRays").AddComponent<Image>();
+        halo.raycastTarget = false;
+        halo.sprite = fx.rays;
+        halo.rectTransform.SetParent(fx.back, false);
+        halo.rectTransform.SetAsFirstSibling();
+        halo.rectTransform.localPosition = cake;
+        StartCoroutine(fx.Confetti(3.2f));
+        SoundPlayer.Merge(MergeSystem.Instance.tiers.Length);
+        float next = 0f;
+        for (float t = 0f; t < 3.2f; t += Time.deltaTime)
+        {
+            halo.rectTransform.sizeDelta = Vector2.one * (1300f * UiFx.Overshoot(t / 0.5f));
+            halo.rectTransform.localRotation = Quaternion.Euler(0f, 0f, t * 40f);
+            halo.color = new Color(1f, 0.90f, 0.55f, 0.6f * Mathf.Clamp01((3.2f - t) * 2f));
+            if (t >= next)
+            {
+                next = t + 0.32f;
+                fx.Burst(cake + Vector2.Scale(UnityEngine.Random.insideUnitCircle, new Vector2(330f, 190f)), 14, 640f, 64f);
+                cat.Hop();
+            }
+            yield return null;
+        }
+        Destroy(halo.gameObject);
     }
 
     // 次の星まで、あと何投へらせばよいか
@@ -314,6 +390,8 @@ public class StageFlow : MonoBehaviour
     public void StartStage()
     {
         introPanel.SetActive(false);
+        cat.gameObject.SetActive(true);
+        cat.Hop();
         FindFirstObjectByType<SweetSpawner>().Begin();
     }
 
@@ -337,6 +415,7 @@ public class StageFlow : MonoBehaviour
     private void ShowThrows()
     {
         throwsText.text = ThrowsLeft.ToString();
+        if (cat.mood == CatView.Mood.Wait && ThrowsLeft <= 3) cat.mood = CatView.Mood.Sad; // もう少ししか投げられない
         throwsText.color = ThrowsLeft <= 3 ? new Color(0.90f, 0.27f, 0.30f) : new Color(0.29f, 0.16f, 0.09f);
         // 次の 1 投でクリアしたときにもらえる星。条件を過ぎたら 1 つずつ消える
         int stars = Stage.Stars(Used + 1);

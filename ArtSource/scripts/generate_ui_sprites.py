@@ -10,6 +10,8 @@
   Check.png       : 届け終わった注文のチェック 128x128
   Swap.png        : 入れ替えの矢印（白）128x128
   Sparkle / Heart / Paper.png : お祝いのキラキラ・ハート・紙ふぶき（白。Unity 側で色を付ける）
+  BubbleTail.png  : 注文カードを猫の吹き出しにする、しっぽ（カードと同じピンクとクリームの縁）120x100
+  WishTail.png    : 猫のことばの吹き出しのしっぽ（白。左向き）64x64
   Rays.png        : 後ろで回る光の筋（白）512x512。Textures/Effects にも同じものを置く
 """
 import math
@@ -130,6 +132,36 @@ def swap(size=128):
     return white(np.asarray(soften(m, s * .012).resize((size, size), Image.LANCZOS)) / 255)
 
 
+def curve_to(a, c, b, n=40):
+    return [tuple((1 - t) ** 2 * np.array(a) + 2 * t * (1 - t) * np.array(c) + t * t * np.array(b)) for t in np.linspace(0, 1, n)]
+
+
+def bubble_tail(w=120, h=100, rim=6):
+    """上の辺をカードの下端に rim だけ重ねて使う。縁取りは左右だけ"""
+    s = SS
+    pts = curve_to((34, 0), (40, 52), (12, 88)) + curve_to((12, 88), (78, 66), (96, 0))
+    m = Image.new("L", (w * s, h * s), 0)
+    d = ImageDraw.Draw(m)
+    p = [(x * s, y * s) for x, y in pts]
+    outer = m.copy()
+    od = ImageDraw.Draw(outer)
+    od.polygon(p, fill=255)
+    od.line(p, fill=255, width=2 * rim * s, joint="curve")
+    d.polygon(p, fill=255)
+    img = Image.new("RGBA", m.size, (0, 0, 0, 0))
+    img.paste(Image.new("RGBA", m.size, CREAM), (0, 0), outer)
+    img.paste(Image.new("RGBA", m.size, PINK), (0, 0), m)
+    return finish(img, (w, h))
+
+
+def wish_tail(size=64):
+    s = SS
+    pts = curve_to((64, 8), (34, 14), (2, 40)) + curve_to((2, 40), (36, 44), (64, 58))
+    m = Image.new("L", (size * s, size * s), 0)
+    ImageDraw.Draw(m).polygon([(x * s, y * s) for x, y in pts], fill=255)
+    return white(np.asarray(m.resize((size, size), Image.LANCZOS)) / 255)
+
+
 def white(alpha):
     a = np.clip(alpha, 0, 1)
     img = np.full((*a.shape, 4), 255, np.uint8)
@@ -187,6 +219,8 @@ def main():
     sparkle().save(OUT_DIR / "Sparkle.png")
     heart().save(OUT_DIR / "Heart.png")
     rounded(64, 12, (255, 255, 255, 255)).save(OUT_DIR / "Paper.png")
+    bubble_tail().save(OUT_DIR / "BubbleTail.png")
+    wish_tail().save(OUT_DIR / "WishTail.png")
     rays().save(OUT_DIR / "Rays.png")
     rays().save(OUT_DIR.parent / "Textures" / "Effects" / "Rays.png")
     print(f"[ui] {OUT_DIR}")

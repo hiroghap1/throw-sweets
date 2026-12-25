@@ -154,7 +154,7 @@ public static class Playtest
             }
             yield return Shot(Path.Combine(dir, "swap_empty.png"), 1080, 1920);
             yield return Pair(4);
-            for (int n = 0; n < 6; n++)
+            for (int n = 0; n < 9; n++)
             {
                 for (int f = 0; f < 10; f++) yield return null;
                 yield return Shot(Path.Combine(dir, $"stage_fly{n}.png"), 1080, 1920);
@@ -190,13 +190,63 @@ public static class Playtest
             for (int f = 0; f < 340; f++) yield return null;
             Debug.Log($"[Playtest] 次のステージ={StageFlow.Current} 投げる数切れ={GameManager.Instance.IsGameOver && !GameManager.Instance.Cleared} 題={flow.resultTitle.text}");
             yield return Shot(Path.Combine(dir, "stage_fail.png"), 1080, 1920);
+            yield return CheckBoxes(dir);
         }
 
-        private static IEnumerator Pair(int tier)
+        // 箱: となりの合成で開く / 遠い合成では開かない / リボンは 2 回 / 最後のステージのお祝い
+        private static IEnumerator CheckBoxes(string dir)
+        {
+            yield return Enter(6, "ResultStagesButton", dir);
+            Debug.Log($"[Playtest] 箱の数={GiftBox.All.Count} 中身={GiftBox.All[0].Content.tier}");
+            yield return Pair(1, 0f, 1.5f);
+            for (int f = 0; f < 60; f++) yield return null;
+            Debug.Log($"[Playtest] 遠くの合成では開かない={GiftBox.All.Count == 1}");
+            yield return Pair(2, 1.3f, 5.4f);
+            for (int n = 0; n < 4; n++)
+            {
+                for (int f = 0; f < 12; f++) yield return null;
+                yield return Shot(Path.Combine(dir, $"box_open{n}.png"), 1080, 1920);
+            }
+            Debug.Log($"[Playtest] となりの合成で開いた={GiftBox.All.Count == 0} 中身が出た={SweetController.All.Any(s => s.Launched && s.data.tier == 6)} 音={SoundPlayer.OpenBoxCount}");
+
+            yield return Enter(8, "PauseButton", dir);
+            yield return Pair(2, 1.3f, 5.0f);
+            for (int f = 0; f < 60; f++) yield return null;
+            Debug.Log($"[Playtest] リボン 1 回目: まだ箱がある={GiftBox.All.Count == 1} 残り={GiftBox.All.Select(b => b.Locks).DefaultIfEmpty(-1).First()}");
+            yield return Shot(Path.Combine(dir, "box_ribbon.png"), 1080, 1920);
+            yield return Pair(2, -1.3f, 5.0f);
+            for (int f = 0; f < 60; f++) yield return null;
+            Debug.Log($"[Playtest] リボン 2 回目で開いた={GiftBox.All.Count == 0}");
+
+            foreach (int stage in new[] { 7, 9, 10 }) yield return Enter(stage, "PauseButton", dir);
+            yield return Pair(10, 0f, 2.2f);
+            for (int n = 0; n < 8; n++)
+            {
+                for (int f = 0; f < 45; f++) yield return null;
+                yield return Shot(Path.Combine(dir, $"party{n}.png"), 1080, 1920);
+            }
+            Debug.Log($"[Playtest] 最後のステージ クリア={GameManager.Instance.Cleared} 題={StageFlow.Instance.resultTitle.text} 猫={StageFlow.Instance.resultCats.Count(c => c.gameObject.activeSelf)} 次へボタンなし={!StageFlow.Instance.nextButton.activeSelf}");
+        }
+
+        // 選択画面からステージに入る。from = いまの画面から選択へ戻るためのボタン
+        private static IEnumerator Enter(int stage, string from, string dir)
+        {
+            yield return Click(from);
+            if (from == "PauseButton") yield return Click("StagesButton");
+            for (int i = 0; i < 20; i++) yield return null;
+            yield return Click($"Stage{stage}");
+            for (int i = 0; i < 40; i++) yield return null;
+            yield return Shot(Path.Combine(dir, $"intro_{stage}.png"), 1080, 1920);
+            yield return Click("StartButton");
+            for (int i = 0; i < 20; i++) yield return null;
+            yield return Shot(Path.Combine(dir, $"begin_{stage}.png"), 1080, 1920);
+        }
+
+        private static IEnumerator Pair(int tier, float x = 0f, float z = 4f)
         {
             SweetData d = MergeSystem.Instance.tiers[tier - 1];
             for (int s = -1; s <= 1; s += 2)
-                Instantiate(d.prefab, new Vector3(s * d.radius * 0.8f, InputHandler.SurfaceY(4f) + d.radius, 4f), Quaternion.identity).GetComponent<SweetController>().OnLaunched();
+                Instantiate(d.prefab, new Vector3(x + s * d.radius * 0.8f, InputHandler.SurfaceY(z) + d.radius, z), Quaternion.identity).GetComponent<SweetController>().OnLaunched();
             yield return null;
         }
 

@@ -8,6 +8,9 @@
   Deliver.wav      注文のお届け       : 店のベル「チリン」
   Swap.wav         入れ替え           : くるっと入れ替わる 2 音
   Clear.wav        ステージクリア     : 明るいファンファーレ
+  OpenBox.wav      箱が開く           : ふたが「ぽんっ」と外れ、きらめきが上がる
+  Eat.wav          猫が食べる         : 「もぐ、もぐ、もぐ」
+  Meow.wav         猫のひと声         : 「にゃ」
 """
 import wave
 from pathlib import Path
@@ -148,6 +151,42 @@ def clear():
     return room(mix(parts), .2)
 
 
+def open_box():
+    t = t_(.16)
+    f = 240 + 620 * np.exp(-((t - .035) / .03) ** 2)
+    pop = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.minimum(t / .002, 1) * np.exp(-t * 26)
+    parts = [(0, 1.1 * pop)] + [(.06 + i * .055, bell(note(79 + n), .8, .34)) for i, n in enumerate((0, 4, 7, 12, 16))]
+    return room(mix(parts), .2)
+
+
+def eat():
+    """口を閉じてかむ音。低い「も」と、こもった「ぐ」"""
+    def bite(level):
+        t = t_(.15)
+        f = 185 + 70 * np.sin(np.pi * t / .15)
+        hum = (np.sin(2 * np.pi * np.cumsum(f) / SR) + .3 * np.sin(4 * np.pi * np.cumsum(f) / SR)) * np.sin(np.pi * t / .15) ** 1.5
+        crumb = band(rng.standard_normal(len(t)), 500, 2200) * np.exp(-((t - .085) / .018) ** 2)
+        return level * (hum + .45 * crumb / np.abs(crumb).max())
+    return room(mix([(0, bite(1)), (.23, bite(.9)), (.46, bite(.75))]), .10)
+
+
+def meow():
+    """声帯の音（倍音の束）に、口の形が「に→や→あ」と変わる共鳴をかける"""
+    sec = .46
+    t = t_(sec)
+    k = t / sec
+    f0 = np.interp(k, [0, .18, .45, 1], [620, 830, 780, 520]) * (1 + .012 * np.sin(2 * np.pi * 6.5 * t))
+    phase = 2 * np.pi * np.cumsum(f0) / SR
+    f1, f2 = np.interp(k, [0, .22, .5, 1], [420, 700, 1050, 800]), np.interp(k, [0, .22, .5, 1], [2900, 2500, 1800, 1500])
+    x = np.zeros_like(t)
+    for h in range(1, 13):
+        f = f0 * h
+        gain = np.exp(-((f - f1) / 420) ** 2) + .55 * np.exp(-((f - f2) / 520) ** 2) + .10 / h
+        x += gain * np.sin(phase * h) / h ** .35 * (f < 9000)
+    env = np.interp(k, [0, .10, .30, .60, 1], [0, .55, 1, .75, 0]) ** 1.2
+    return room(x * env, .12)
+
+
 if __name__ == "__main__":
     save("Throw", throw(), .55)
     save("Land", land(), .60)
@@ -157,3 +196,6 @@ if __name__ == "__main__":
     save("Deliver", deliver(), .55)
     save("Swap", swap(), .55)
     save("Clear", clear(), .80)
+    save("OpenBox", open_box(), .60)
+    save("Eat", eat(), .55)
+    save("Meow", meow(), .50)

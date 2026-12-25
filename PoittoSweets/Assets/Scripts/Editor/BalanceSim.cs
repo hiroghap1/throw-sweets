@@ -13,7 +13,9 @@ using UnityEngine.SceneManagement;
 /// 「ラインを越えたお菓子があるのに続いた時間」を記録する。
 ///   Unity -batchmode -executeMethod BalanceSim.Run -sim "名前:奥への傾き(度):摩擦:大きさの倍率:奥の壁のz;..." -simGames 4 （-quit は付けない）
 /// -simStages を付けると、代わりに各ステージを -simGames 回ずつ遊び、クリアまでに投げた数を出す（投げる数の上限と星の基準を決めるため、上限は外して測る）。
+/// -simOnly 6,7 で、測るステージを選べる。
 /// さらに -simSwap 3 を付けると、狙うボットが NEXT との入れ替えを 3 回まで使う。
+/// -simBag 4,4,5 で、手元に出る組み合わせを変えて試せる。
 /// 傾き・摩擦を負の値にする（大きさと壁は省く）と、いまのゲームの設定のまま測る。
 /// </summary>
 public static class BalanceSim
@@ -127,14 +129,15 @@ public static class BalanceSim
         {
             for (int s = 1; s <= Stages.All.Length; s++)
             {
-                if (Arg("-simOnly") is { } only && !only.Contains(s.ToString())) continue;
+                if (Arg("-simOnly") is { } only && !only.Split(',').Contains(s.ToString())) continue;
                 var stage = Stages.All[s - 1];
                 int limit = stage.throws;
+                if (Arg("-simBag") is { } bag) stage.bag = bag.Split(',').Select(int.Parse).ToArray();
                 stage.throws = 400;
                 foreach (bool smart in new[] { false, true })
                 {
                     var used = new List<int>();
-                    int failed = 0;
+                    int failed = 0, boxesLeft = 0;
                     for (int g = 0; g < games; g++)
                     {
                         UnityEngine.Random.InitState(500 + g);
@@ -144,11 +147,12 @@ public static class BalanceSim
                         yield return null;
                         if (Arg("-simSwap") is { } n) FindFirstObjectByType<SweetSpawner>().swaps = int.Parse(n);
                         yield return Game(smart, -1f, new List<float[]>());
+                        boxesLeft += GiftBox.All.Count;
                         if (GameManager.Instance.Cleared) used.Add(StageFlow.Instance.Used); else failed++;
                     }
                     used.Sort();
                     int At(float q) => used.Count == 0 ? -1 : used[Mathf.Min(used.Count - 1, (int)(q * used.Count))];
-                    Debug.Log($"[Sim] ステージ{s} {(smart ? "狙う" : "適当")}: クリアまで 最少={At(0f)} 25%={At(0.25f)} 中央={At(0.5f)} 75%={At(0.75f)} 90%={At(0.9f)} 最多={At(1f)} ライン越え={failed}/{games} " +
+                    Debug.Log($"[Sim] ステージ{s} {(smart ? "狙う" : "適当")}: クリアまで 最少={At(0f)} 25%={At(0.25f)} 中央={At(0.5f)} 75%={At(0.75f)} 90%={At(0.9f)} 最多={At(1f)} ライン越え={failed}/{games} 開けずに残った箱={(float)boxesLeft / games:0.0} " +
                               $"上限{limit}投なら成功={100f * used.Count(u => u <= limit) / games:0}% 星3={100f * used.Count(u => u <= stage.star3) / games:0}% 星2以上={100f * used.Count(u => u <= stage.star2) / games:0}%");
                 }
             }
@@ -261,9 +265,10 @@ public static class BalanceSim
                         else { float sp = v.magnitude - InputHandler.SlideDeceleration * 0.03f; if (sp <= 0f) break; v = v.normalized * sp; }
                         p += v * 0.03f;
                         if (air && v.y < 0f && p.y < InputHandler.SurfaceY(p.z) + r) { air = false; v.y = 0f; v *= 0.7f; }
+                        if (GiftBox.All.Any(b => (b.transform.position - p).magnitude < GiftBox.Radius + r)) break; // 箱に当たって止まる
                         var hit = others.FirstOrDefault(o => (o.transform.position - p).sqrMagnitude < Mathf.Pow(o.data.radius + r, 2f));
                         if (hit == null) continue;
-                        if (hit.data.tier == data.tier) score = 100f;
+                        if (hit.data.tier == data.tier) score = GiftBox.All.Any(b => GiftBox.IsNear(hit.transform.position, r * 1.25f, b)) ? 120f : 100f; // 箱が開く合成を優先
                         break;
                     }
                     score += p.z + UnityEngine.Random.value * 0.5f;

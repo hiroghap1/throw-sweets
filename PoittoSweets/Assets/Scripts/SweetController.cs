@@ -86,6 +86,11 @@ public class SweetController : MonoBehaviour
         // 投げた瞬間のカウンターとの接触は数えない
         if (Launched && !isMerging && TimeSinceLaunch > 0.15f) SoundPlayer.Land(data.radius, collision.relativeVelocity.magnitude);
 
+        if (Launched && collision.gameObject.TryGetComponent(out GiftBox _))
+        {
+            touched = true; // 箱に当たったときも、大きく跳ね返らない
+            Calm();
+        }
         if (!collision.gameObject.TryGetComponent(out SweetController other)) return;
         if (Launched && other.Launched)
         {

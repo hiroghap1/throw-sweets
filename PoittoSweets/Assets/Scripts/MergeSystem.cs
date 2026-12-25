@@ -27,9 +27,17 @@ public class MergeSystem : MonoBehaviour
         if (UiFx.Instance != null) UiFx.Instance.Praise(combo, UiFx.Instance.FromWorld(mid + Camera.main.transform.up * (next.radius * 1.5f), Camera.main));
         if (MergeEffect.Instance != null) MergeEffect.Instance.Play(mid, next.radius, next.tier, Camera.main);
         SoundPlayer.Merge(next.tier);
-        if (StageFlow.Instance != null && StageFlow.Instance.TryDeliver(next, mid)) return; // 注文の品は届けるので、カウンターには置かない
-        StartCoroutine(SpawnMerged(next, mid, velocity, startScale));
+        GiftBox.OnMerged(mid, next.radius);
+        if (StageFlow.Instance != null)
+        {
+            StageFlow.Instance.OnMerged(next, combo);
+            if (StageFlow.Instance.TryDeliver(next, mid)) return; // 注文の品は届けるので、カウンターには置かない
+        }
+        Appear(next, mid, velocity, startScale);
     }
+
+    /// <summary>お菓子をカウンターに出し、startScale 倍から等倍へふくらませる（合成と、箱が開いたとき）</summary>
+    public void Appear(SweetData data, Vector3 pos, Vector3 velocity, float startScale) => StartCoroutine(SpawnMerged(data, pos, velocity, startScale));
 
     private IEnumerator SpawnMerged(SweetData next, Vector3 pos, Vector3 velocity, float startScale)
     {

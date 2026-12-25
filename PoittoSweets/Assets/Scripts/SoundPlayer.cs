@@ -13,12 +13,15 @@ public class SoundPlayer : MonoBehaviour
     public AudioClip deliverClip;
     public AudioClip clearClip;
     public AudioClip swapClip;
+    public AudioClip openBoxClip;
+    public AudioClip eatClip;
+    public AudioClip meowClip;
 
     [Tooltip("同時にぶつかっても着地音が重なりすぎない間隔（秒）")]
     public float landInterval = 0.07f;
 
     /// <summary>鳴らした回数（自動テスト用）</summary>
-    public static int ThrowCount, LandCount, MergeCount, GameOverCount, DeliverCount, ClearCount, SwapCount;
+    public static int ThrowCount, LandCount, MergeCount, GameOverCount, DeliverCount, ClearCount, SwapCount, OpenBoxCount, EatCount;
 
     private AudioSource main;    // 音程を変えない音
     private AudioSource varied;  // 毎回少し音程を変える音
@@ -81,6 +84,29 @@ public class SoundPlayer : MonoBehaviour
         if (instance == null) return;
         SwapCount++;
         instance.main.PlayOneShot(instance.swapClip, 0.8f);
+    }
+
+    public static void OpenBox()
+    {
+        if (instance == null) return;
+        OpenBoxCount++;
+        instance.main.PlayOneShot(instance.openBoxClip, 0.85f);
+    }
+
+    /// <summary>猫がもぐもぐ食べる</summary>
+    public static void Eat()
+    {
+        if (instance == null) return;
+        EatCount++;
+        instance.main.PlayOneShot(instance.eatClip, 0.7f);
+    }
+
+    /// <summary>猫のひと声。毎回少し高さを変える</summary>
+    public static void Meow()
+    {
+        if (instance == null) return;
+        instance.varied.pitch = Random.Range(0.95f, 1.08f);
+        instance.varied.PlayOneShot(instance.meowClip, 0.6f);
     }
 
     public static void Clear()

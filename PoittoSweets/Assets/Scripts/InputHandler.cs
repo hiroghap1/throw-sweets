@@ -165,6 +165,8 @@ public class InputHandler : MonoBehaviour
             float d = s.data.radius + r;
             if ((s.transform.position - p).sqrMagnitude < d * d) return true;
         }
+        foreach (var box in GiftBox.All)
+            if ((box.transform.position - p).magnitude < GiftBox.Radius + r) return true;
         return false;
     }
 
