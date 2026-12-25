@@ -14,8 +14,8 @@ public class CatView : MonoBehaviour
     [Tooltip("ふだんの表情")]
     public Mood mood = Mood.Wait;
 
-    private Mood flash;
-    private float flashUntil = -1f, hopStart = -9f, blinkAt, phase;
+    private Mood flash, posed;
+    private float flashUntil = -1f, hopStart = -9f, popStart = -9f, blinkAt, phase;
     private Vector2 home;
     private bool ready;
 
@@ -28,7 +28,7 @@ public class CatView : MonoBehaviour
         get
         {
             Rect r = art.rectTransform.rect;
-            return art.rectTransform.TransformPoint(new Vector3(r.xMin + r.width * 0.5f, r.yMin + r.height * 0.43f));
+            return art.rectTransform.TransformPoint(new Vector3(r.xMin + r.width * 0.5f, r.yMin + r.height * 0.37f));
         }
     }
 
@@ -68,10 +68,16 @@ public class CatView : MonoBehaviour
             else if (Time.time > blinkAt) now = Mood.Blink;
         }
         Draw(now);
+        // ポーズが変わる瞬間に、ぷるんと弾ませる（絵の切り替わりを自然に見せる）
+        Mood pose = now == Mood.Blink ? Mood.Wait : now;
+        if (pose != posed && now != Mood.Blink) popStart = Time.time;
+        if (now != Mood.Blink) posed = pose;
 
         float breath = Mathf.Sin(Time.time * 2.6f + phase) * 0.014f, up = 0f, wide = 0f;
         if (now == Mood.Eat) wide = Mathf.Sin(Time.time * 26f) * 0.030f;
         if (now == Mood.Want) breath *= 1.8f;
+        float pop = (Time.time - popStart) / 0.4f;
+        if (pop < 1f) wide += Mathf.Sin(pop * Mathf.PI * 3f) * Mathf.Exp(-pop * 3f) * 0.12f;
         float hop = (Time.time - hopStart) / HopTime;
         if (hop < Hops)
         {

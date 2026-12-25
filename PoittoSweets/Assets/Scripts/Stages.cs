@@ -9,6 +9,9 @@ using UnityEngine;
 /// </summary>
 public static class Stages
 {
+    /// <summary>白 / 茶トラ / はちわれ</summary>
+    public static readonly string[] CatNames = { "ミルク", "キャラメル", "クッキー" };
+
     public class Stage
     {
         public (int tier, int count)[] orders;
@@ -17,7 +20,7 @@ public static class Stages
         public int throws;
         /// <summary>この数以内でクリアすると星 3 つ / 2 つ</summary>
         public int star3, star2;
-        /// <summary>注文する猫（CatView.coats の番号。0 = 白、1 = 茶トラ、2 = はちわれ）</summary>
+        /// <summary>注文する猫（CatNames と CatView.coats の番号）</summary>
         public int cat;
         /// <summary>猫のことば</summary>
         public string wish;

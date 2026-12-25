@@ -62,7 +62,7 @@ public static class Phase1SceneSetup
         { 10, (new[] { "T10_WholeCake" }, 1.12f, 0.47f, 1f) },
         { 11, (new[] { "T11_GrandCake" }, 1.08f, 0.47f, 1f) },
     };
-    private static readonly string[] CatNames = { "Shiro", "Tora", "Hachi" }; // Stages の cat の番号順
+    private static readonly string[] CatNames = { "Milk", "Caramel", "Cookie" }; // Stages の cat の番号順
     private static string CatPath(string name) => $"Assets/Textures/Cats/Cat_{name}.png";
 
     // 箱（ArtSource/scripts/generate_box_sprites.py）。ステージで使う中身だけ読み込む
@@ -953,7 +953,7 @@ public static class Phase1SceneSetup
         root.sizeDelta = Vector2.one * size;
         var art = CreateRaw(root, "Art", Vector2.zero, size);
         art.rectTransform.anchorMin = art.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-        art.rectTransform.pivot = new Vector2(0.5f, 0.045f); // 足元を軸に伸び縮みする
+        art.rectTransform.pivot = new Vector2(0.5f, 0.05f); // 足元を軸に伸び縮みする
         art.rectTransform.anchoredPosition = Vector2.zero;
         var cat = root.gameObject.AddComponent<CatView>();
         cat.art = art;
@@ -1035,12 +1035,18 @@ public static class Phase1SceneSetup
         // 猫と、その吹き出し
         flow.introCat = CreateCat(inner.transform, "Cat", 0, mid, new Vector2(-196, 296), 310);
         Color pale = new(1f, 0.85f, 0.84f);
-        CreateImage(inner.transform, "WishTail", "Assets/UI/WishTail.png", mid, new Vector2(-72, 418), new Vector2(64, 64), Image.Type.Simple).color = pale;
-        Image wish = CreateImage(inner.transform, "Wish", "Assets/UI/CardInner.png", mid, new Vector2(133, 438), new Vector2(362, 216), Image.Type.Sliced);
+        CreateImage(inner.transform, "WishTail", "Assets/UI/WishTail.png", mid, new Vector2(-72, 400), new Vector2(64, 64), Image.Type.Simple).color = pale;
+        Image wish = CreateImage(inner.transform, "Wish", "Assets/UI/CardInner.png", mid, new Vector2(133, 420), new Vector2(362, 216), Image.Type.Sliced);
         wish.color = pale;
-        flow.introWish = CreateText(wish.transform, "Text", "シュークリームが\n食べたいにゃ！", 46, mid, Vector2.zero, new Vector2(340, 200), HudBrown);
+        flow.introWish = CreateText(wish.transform, "Text", "シュークリームが\n食べたいにゃ！", 46, mid, new Vector2(0, -11), new Vector2(330, 180), HudBrown);
         flow.introWish.font = japanese;
-        FitText(flow.introWish, 28, 44);
+        FitText(flow.introWish, 28, 41);
+        // 猫の名札
+        flow.introName = CreateImage(wish.transform, "Name", "Assets/UI/MenuButton.png", new Vector2(0.5f, 1f), new Vector2(0, 36), new Vector2(230, 58), Image.Type.Sliced);
+        flow.introName.pixelsPerUnitMultiplier = 2.2f;
+        var nameText = CreateText(flow.introName.transform, "Text", Stages.CatNames[0], 36, mid, new Vector2(0, 1), new Vector2(220, 56), HudCream);
+        nameText.font = japanese;
+        flow.introNameText = nameText;
         flow.introSlots = Enumerable.Range(0, 2).Select(i =>
         {
             var root = new GameObject($"Order{i}", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -1110,7 +1116,7 @@ public static class Phase1SceneSetup
     }
 
     // 画面に出す日本語。ここに無い文字は表示できないので、文言を増やしたら足す
-    private static string JapaneseText => FixedText + string.Concat(Stages.All.Select(s => s.wish + s.hint)).Replace("\n", "");
+    private static string JapaneseText => FixedText + string.Concat(Stages.CatNames) + string.Concat(Stages.All.Select(s => s.wish + s.hint)).Replace("\n", "");
     private const string FixedText = "おなか すいたにゃ…少ない数でクリアすると 星アップ！いいね！すごい！さいこう！てんさい！投以内投でクリア！パーフェクト！あと投へらすと つもう一度チャレンジ！0123456789";
 
     // M PLUS Rounded 1c（SIL Open Font License。Assets/UI/Fonts/README.txt）から、使う文字だけの字形を作る

@@ -61,6 +61,8 @@ public class StageFlow : MonoBehaviour
     public TextMeshProUGUI[] introRules;
     public CatView introCat;
     public TextMeshProUGUI introWish;
+    public Image introName;
+    public TextMeshProUGUI introNameText;
     public TextMeshProUGUI introHint;
 
     [Header("ステージ選択")]
@@ -84,6 +86,9 @@ public class StageFlow : MonoBehaviour
     public int ThrowsLeft { get; private set; } = int.MaxValue;
     public int Used { get; private set; }
     public bool CanSpawn => Current != Select && ThrowsLeft > 0 && !introPanel.activeSelf;
+
+    // 名札の色。リボンや首輪とそろえる
+    private static readonly Color[] NameColors = { new(0.95f, 0.47f, 0.58f), new(0.38f, 0.70f, 0.52f), new(0.93f, 0.66f, 0.24f) };
 
     private int[] left;  // まだ作っていない数
     private int[] shown; // カードに出ている数（届いてから減らす）
@@ -150,6 +155,8 @@ public class StageFlow : MonoBehaviour
         introCat.Set(Stage.cat, CatView.Mood.Want);
         introCat.Hop();
         introWish.text = Stage.wish;
+        introNameText.text = Stages.CatNames[Stage.cat];
+        introName.color = NameColors[Stage.cat];
         introHint.text = Stage.hint;
         SoundPlayer.Meow();
         int[] limits = { Stage.star3, Stage.star2, Stage.throws };
