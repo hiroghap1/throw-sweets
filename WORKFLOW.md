@@ -321,7 +321,7 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 - [ ] アプリアイコン・スクリーンショット・ストア説明文
   - [x] アイコン: `python3 ArtSource/scripts/generate_icon.py`（案は 3 つ。`CHOICE` で選ぶ）→ Unity で `AppIcon.Apply`
   - [x] ホーム画面の名前は「ぽいっと！ｽｲｰﾂ」（スイーツは半角カタカナ。全部全角だと iPhone で「スイ…」と切れる。これなら幅の狭い iPhone SE でも入る。Android の標準的なホーム画面では「ぽいっと…」と切れる）。変えるときは ProjectSettings の productName。ストアに載せる名前は別に決められるので、そちらは全角でよい
-- [x] Google Play 用のファイル（.aab）: 環境変数 `POITTO_KEY_DIR` に鍵のフォルダを渡して `AndroidBuild.Export` に `-androidOut …/PoittoSweets.aab -versionCode 番号`。番号は、アップロードするたびに前回より大きくする（2026-12-26 に 1 を作成）。鍵とパスワードはリポジトリの外で保管する。書き出したあとの `Library/Bee` にはパスワードが残るので、人に渡すときは消す
+- [x] Google Play 用のファイル（.aab）: 環境変数 `POITTO_KEY_DIR` に鍵のフォルダを渡して `AndroidBuild.Export` に `-androidOut …/PoittoSweets.aab -versionCode 番号`。番号は、アップロードするたびに前回より大きくする（2026-12-26 に 2 まで作成）。対応は Android 7（SDK 24）以降。Google Play の自動保護が 24 以上を求めるため。鍵とパスワードはリポジトリの外で保管する。書き出したあとの `Library/Bee` にはパスワードが残るので、人に渡すときは消す
 - [ ] Google Play の内部テスト（Play Console → テストとリリース → テスト → 内部テスト。パッケージ名は `com.stellacreate.poittosweets`）。確認用の版が入った端末では、先にアプリを消してから入れる（署名が違うと上書きできない）
 - [ ] TestFlight（Apple Developer Program への登録が必要）
 - [ ] プライバシーポリシーページの用意
