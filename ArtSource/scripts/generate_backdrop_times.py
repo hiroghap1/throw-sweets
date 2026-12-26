@@ -2,12 +2,16 @@
 
 奥のケーキは主役なので、どの時間でも明るいまま残す。
 """
+from pathlib import Path
+
 import cv2
 import numpy as np
 
 from generate_ground_fx import OUT
 
 SRC = OUT / "Backdrop.png"
+MASK = Path(__file__).resolve().parent.parent / "Environment" / "BackCake_mask.png"
+MASK_AT = (584, 481)
 K = 1882 / 548                                                                   # 下の座標は、幅 548 の縮小版で測ったもの
 
 
@@ -18,18 +22,12 @@ def field(shape):
 
 
 def cake_mask(img):
-    """奥のケーキと皿（GrabCut）"""
-    small = cv2.resize(img, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA)
-    k = K * .5
-    m = np.zeros(small.shape[:2], np.uint8)
-    rect = [round(v * k) for v in (208, 166, 134, 118)]
-    cv2.grabCut(small, m, rect, np.zeros((1, 65)), np.zeros((1, 65)), 6, cv2.GC_INIT_WITH_RECT)
-    m = ((m == 1) | (m == 3)).astype(np.uint8)
-    n, lab, stat, _ = cv2.connectedComponentsWithStats(m)
-    m = (lab == 1 + np.argmax(stat[1:, 4])).astype(np.uint8)
-    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
-    m = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.6)
-    return cv2.resize(m, (img.shape[1], img.shape[0]))[..., None]
+    """奥のケーキと皿。マスクは、絵の MASK_AT から始まる範囲を切り出して foreground_mask.swift（macOS の切り抜き）で作ったもの"""
+    part = cv2.imread(str(MASK), cv2.IMREAD_GRAYSCALE).astype(np.float32) / 255
+    m = np.zeros(img.shape[:2], np.float32)
+    x, y = MASK_AT
+    m[y:y + part.shape[0], x:x + part.shape[1]] = part
+    return m[..., None]
 
 
 def glow(x, y, cx, cy, r):
@@ -45,8 +43,35 @@ def window(img, x, y):
 
 
 def finish(name, img, cake, base):
-    out = img * (1 - cake) + base * cake
-    cv2.imwrite(str(OUT / f"Backdrop_{name}.png"), (np.clip(out, 0, 1) * 255 + .5).astype(np.uint8))
+    out = (np.clip(img * (1 - cake) + base * cake, 0, 1) * 255 + .5).astype(np.uint8)
+    if name:
+        cv2.imwrite(str(OUT / f"Backdrop_{name}.png"), out)
+    cut_cake(name, out, cake)
+
+
+# 奥のケーキだけの切り抜き（縮小版の座標で 左, 上, 右, 下）。クロスの上に重ねる。Phase1SceneSetup.cs の CakeRect と合わせる
+CAKE = (196, 160, 354, 300)
+
+
+def cut_cake(name, img, cake):
+    """ケーキと皿と、皿の下の影"""
+    l, t, r_, b = (round(v * K) for v in CAKE)
+    m = cake[..., 0]
+    y = (np.arange(m.shape[0], dtype=np.float32) / K)[:, None]
+    low = np.where(y > 262, m, 0).astype(np.float32)                              # 皿のあたりだけが影を落とす
+    shadow = cv2.GaussianBlur(np.roll(low, round(3.2 * K), 0), (0, 0), 3.0 * K) * .55
+    a = np.clip(m + shadow * (1 - m), 0, 1)
+    k = (m / np.maximum(a, 1e-4))[..., None]
+    # 切り口の外側の画素に、まわりの色（白い机）が混ざらないよう、ケーキの色を外へ広げておく
+    solid = (m > .92).astype(np.float32)[..., None]
+    f, wide, fill = img.astype(np.float32), solid, img.astype(np.float32) * solid
+    for _ in range(3):
+        fill, wide = cv2.GaussianBlur(fill, (0, 0), 3), cv2.GaussianBlur(wide, (0, 0), 3)[..., None]
+        edge = np.where(solid > 0, f, fill / np.maximum(wide, 1e-3))
+        fill, wide = edge * np.minimum(wide * 50, 1), np.minimum(wide * 50, 1)
+    rgb_ = edge * k + np.array([52, 62, 104], np.float32) * (1 - k)
+    out = np.dstack([rgb_, a * 255])[t:b, l:r_]
+    cv2.imwrite(str(OUT / f"BackCake{'_' + name if name else ''}.png"), np.clip(out + .5, 0, 255).astype(np.uint8))
 
 
 def rgb(r, g, b):
@@ -61,6 +86,8 @@ def main():
     lum = f.mean(2, keepdims=True)
     lamps = glow(x, y, 351, 130, 26) + .8 * glow(x, y, 351, 32, 30)
     case = glow(x, y, 104, 205, 70)
+
+    finish("", f, cake, f)
 
     # 夕方: 窓はオレンジからピンクへ。室内は桃色がかる
     t = np.clip(y / 238, 0, 1)[..., None]

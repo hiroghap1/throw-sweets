@@ -161,6 +161,16 @@ public static class Phase1SceneSetup
             ti.npotScale = TextureImporterNPOTScale.None;
             ti.maxTextureSize = 4096;
         });
+        foreach (string time in ShopTimes)
+            ConfigureTexture(EnvPath("BackCake" + time), ti =>
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.alphaIsTransparency = false;
+                ti.npotScale = TextureImporterNPOTScale.None;
+                ti.mipmapEnabled = true;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+            });
         foreach (string cloth in Cloths)
             foreach (string part in new[] { "_End", "_Tile" })
                 ConfigureTexture(EnvPath("Cloth" + cloth + part), ti =>
@@ -612,12 +622,13 @@ public static class Phase1SceneSetup
             CreateWall(stage.transform, "WallFront" + n, new Vector2(1.36f * side, -2.7f), new Vector2(FarHalfWidth * side, WallBendZ), side);
             CreateWall(stage.transform, "WallBack" + n, new Vector2(FarHalfWidth * side, WallBendZ), new Vector2(FarHalfWidth * side, 8.4f), side);
         }
-        CreateBox(stage.transform, "WallBack", new Vector3(0, 1.5f, 8.15f), new Vector3(6f, 5f, 0.2f), null, visible: false, collider: true);
+        GameObject back = CreateBox(stage.transform, "WallBack", new Vector3(0, 1.5f, 8.15f), new Vector3(6f, 5f, 0.2f), null, visible: false, collider: true);
+        back.AddComponent<BackCake>();
         CreateBox(stage.transform, "WallFront", new Vector3(0, 1.5f, -2.7f), new Vector3(6f, 5f, 0.2f), null, visible: false, collider: true);
 
         // テーブルクロス: 奥の端と、手前へくり返す部分。長さは generate_cloth.py と合わせる
-        const float width = 4.6f, end = 1.15f, tile = 2.3f, far = 7.55f;
-        const int tiles = 5;
+        const float width = 4.6f, end = 1.15f, tile = 2.3f, far = 11.7f; // 奥のケーキの下を通って、カウンターの端まで
+        const int tiles = 7;
         CreateCloth(stage.transform, "ClothEnd", "ClothPink_End", width, end, far - end * 0.5f, 1);
         CreateCloth(stage.transform, "ClothTile", "ClothPink_Tile", width, tile * tiles, far - end - tile * tiles * 0.5f, tiles);
 
@@ -644,10 +655,7 @@ public static class Phase1SceneSetup
     {
         Material mat = GetOrCreateMaterial($"Assets/Materials/{name}.mat", "Poitto/Scenery", Color.white);
         SetScenery(mat, LoadEnv(texture), new Vector2(1f, repeat), Vector2.zero);
-        mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-        mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-        mat.SetFloat("_ZWrite", 0f);
-        mat.renderQueue = (int)RenderQueue.Transparent - 80; // 影・リボン・お菓子より先
+        SetAlphaBlend(mat, -80); // 奥のケーキ・リボン・影・お菓子より先
         GameObject go = GameObject.CreatePrimitive(PrimitiveType.Quad);
         go.name = name;
         UnityEngine.Object.DestroyImmediate(go.GetComponent<MeshCollider>());
@@ -659,6 +667,43 @@ public static class Phase1SceneSetup
         rend.sharedMaterial = mat;
         rend.shadowCastingMode = ShadowCastingMode.Off;
         rend.receiveShadows = false;
+    }
+
+    // 奥のケーキの切り抜きを、背景の絵とぴったり同じ場所に、クロスより手前（影やお菓子より後ろ）で重ねる
+    private static Renderer CreateBackCake(Transform backdrop)
+    {
+        Texture2D cut = LoadEnv("BackCake");
+        Material mat = GetOrCreateMaterial("Assets/Materials/BackCake.mat", "Poitto/Scenery", Color.white);
+        SetScenery(mat, cut, Vector2.one, Vector2.zero);
+        SetAlphaBlend(mat, -70);
+        GameObject go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        go.name = "BackCake";
+        UnityEngine.Object.DestroyImmediate(go.GetComponent<MeshCollider>());
+        go.transform.SetParent(backdrop.parent, false);
+        Texture2D room = LoadEnv("Backdrop");
+        const float nearer = 0.995f; // 背景の板のすぐ手前
+        Vector3 picture = backdrop.localScale / CameraFit.BackdropMargin * nearer; // 板のうち、絵そのものの大きさ
+        var middle = new Vector2((CakeRect.x + CakeRect.width * 0.5f) / room.width - 0.5f, 0.5f - (CakeRect.y + CakeRect.height * 0.5f) / room.height);
+        go.transform.localScale = new Vector3(picture.x * CakeRect.width / room.width, picture.y * CakeRect.height / room.height, 1f);
+        go.transform.localPosition = new Vector3(picture.x * middle.x, picture.y * middle.y, backdrop.localPosition.z * nearer);
+        if (cut.width != CakeRect.width || cut.height != CakeRect.height) Debug.LogError($"[Phase1] BackCake.png の大きさ {cut.width}x{cut.height} と CakeRect が違います");
+        var rend = go.GetComponent<Renderer>();
+        rend.sharedMaterial = mat;
+        rend.shadowCastingMode = ShadowCastingMode.Off;
+        rend.receiveShadows = false;
+        GameObject.Find("WallBack").GetComponent<BackCake>().picture = go.transform;
+        return rend;
+    }
+
+    // 背景の絵（画素、左上が原点）の中での切り抜きの範囲。generate_backdrop_times.py の CAKE × K
+    private static readonly Rect CakeRect = new(673, 549, 543, 481);
+
+    private static void SetAlphaBlend(Material mat, int queueOffset)
+    {
+        mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        mat.SetFloat("_ZWrite", 0f);
+        mat.renderQueue = (int)RenderQueue.Transparent + queueOffset;
     }
 
     private static void SetScenery(Material mat, Texture texture, Vector2 scale, Vector2 offset)
@@ -742,9 +787,10 @@ public static class Phase1SceneSetup
 
         var time = GameObject.Find("Stage").AddComponent<ShopTime>();
         time.backdrop = br;
+        time.cake = CreateBackCake(backdrop.transform);
         time.clothEnd = GameObject.Find("ClothEnd").GetComponent<Renderer>();
         time.clothTile = GameObject.Find("ClothTile").GetComponent<Renderer>();
-        time.looks = ShopTimes.Select((t, i) => new ShopTime.Look { backdrop = LoadEnv("Backdrop" + t), clothEnd = LoadEnv($"Cloth{Cloths[i]}_End"), clothTile = LoadEnv($"Cloth{Cloths[i]}_Tile") }).ToArray();
+        time.looks = ShopTimes.Select((t, i) => new ShopTime.Look { backdrop = LoadEnv("Backdrop" + t), cake = LoadEnv("BackCake" + t), clothEnd = LoadEnv($"Cloth{Cloths[i]}_End"), clothTile = LoadEnv($"Cloth{Cloths[i]}_Tile") }).ToArray();
     }
 
     private static void SetupLight()

@@ -84,6 +84,11 @@ public class SweetController : MonoBehaviour
     {
         float speed = collision.relativeVelocity.magnitude;
         if (obstacle != null && obstacle.OnHit(this, speed)) return;
+        if (collision.gameObject.TryGetComponent(out BackCake cake) && cake.Hit(transform.position.x, speed))
+        {
+            SoundPlayer.Bump(data.tier, speed);
+            return;
+        }
         bool sweet = collision.gameObject.TryGetComponent(out SweetController other);
         if (sweet && other.Launched && Matches(other)) return;
         if (sweet || obstacle != null) SoundPlayer.Bump(data.tier, speed);

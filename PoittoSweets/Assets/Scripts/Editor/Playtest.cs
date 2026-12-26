@@ -278,6 +278,21 @@ public static class Playtest
                 yield return Frames(200);
                 seen.Add(time.Now);
             }
+            foreach (float x in new[] { 0f, 1.9f }) // まん中 = ケーキに当たる、端 = 当たらない
+            {
+                int hits = BackCake.HitCount;
+                SweetData d = MergeSystem.Instance.tiers[3];
+                var sweet = Instantiate(d.prefab, new Vector3(x, InputHandler.SurfaceY(6f) + d.radius, 6f), Quaternion.identity).GetComponent<SweetController>();
+                sweet.OnLaunched();
+                sweet.GetComponent<Rigidbody>().linearVelocity = Vector3.forward * 6f;
+                for (int f = 0; f < 60 && BackCake.HitCount == hits; f++) yield return null;
+                for (int n = 0; n < 4 && x == 0f; n++)
+                {
+                    yield return Frames(3);
+                    yield return Shot(Path.Combine(dir, $"time_hit{n}.png"), 1080, 1920);
+                }
+                Debug.Log($"[Playtest] 奥のケーキ: x={x} に投げる → 当たった={BackCake.HitCount - hits}");
+            }
             Debug.Log($"[Playtest] エンドレスの時間: {string.Join(" → ", seen)}（0 → 1 → 2 → 0） 時刻: 9時={ShopTime.ByClock(9)} 17時={ShopTime.ByClock(17)} 21時={ShopTime.ByClock(21)} 3時={ShopTime.ByClock(3)}");
         }
 

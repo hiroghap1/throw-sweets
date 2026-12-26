@@ -11,12 +11,12 @@ public class ShopTime : MonoBehaviour
     [Serializable]
     public class Look
     {
-        public Texture2D backdrop, clothEnd, clothTile;
+        public Texture2D backdrop, cake, clothEnd, clothTile;
     }
 
     [Tooltip("昼・夕方・夜")]
     public Look[] looks;
-    public Renderer backdrop, clothEnd, clothTile;
+    public Renderer backdrop, cake, clothEnd, clothTile;
 
     /// <summary>エンドレスで、何投ごとに時間が進むか</summary>
     public const int ThrowsPerTime = 60;
@@ -69,6 +69,7 @@ public class ShopTime : MonoBehaviour
     private void Show(int from, int to, float blend)
     {
         Set(backdrop, looks[from].backdrop, looks[to].backdrop, blend);
+        Set(cake, looks[from].cake, looks[to].cake, blend);
         Set(clothEnd, looks[from].clothEnd, looks[to].clothEnd, blend);
         Set(clothTile, looks[from].clothTile, looks[to].clothTile, blend);
     }

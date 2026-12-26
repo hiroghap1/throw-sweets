@@ -64,6 +64,7 @@ public class MergeSystem : MonoBehaviour
         Parties++;
         GameManager.Instance.AddScore(FinaleScore);
         Haptics.Impact(1f);
+        BackCake.Instance.Wobble(1f);
         StageFlow.Instance.CelebrateFinale(FinaleScore);
     }
 
