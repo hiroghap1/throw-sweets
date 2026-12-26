@@ -14,6 +14,7 @@
   Meow.wav         猫のひと声         : 「にゃ」
   Punch.wav        ねこパンチ         : 肉球の「ぽむっ」
   Star.wav         星がたまる         : 小さなベル 1 つ
+  Button_*.wav     ボタンを押す       : Tap「ぽちっ」 / Go「ぽろんっ」（始まる・進む） / Back「ぽこっ」（閉じる） / Nope「ぽすぽす」（使えない）
 """
 import wave
 from pathlib import Path
@@ -232,6 +233,17 @@ def star():
     return room(mix([(0, bell(note(86), .6, .9)), (.05, bell(note(93), .7, .5))]), .2)
 
 
+def button(kind):
+    """何度も聞く音なので、短く、控えめに。高さは BGM（ハ長調）の和音に入る ド・ミ・ソ だけ"""
+    if kind == "Tap":
+        return room(mix([(0, pop(note(79), .12, .38, 0, 38)), (.012, marimba(note(91), .22, .22))]), .06)
+    if kind == "Go":
+        return room(mix([(0, pop(note(79), .14, .40, 0, 30, .8)), (.065, pop(note(84), .22, .30, .05, 18)), (.065, marimba(note(88), .5, .42)), (.12, bell(note(96), .5, .16))]), .12)
+    if kind == "Back":
+        return room(mix([(0, pop(note(79), .11, .34, 0, 36, .9)), (.058, pop(note(72), .16, .30, 0, 26))]), .06)
+    return room(mix([(0, pop(note(72), .10, .16, 0, 46)), (.10, pop(note(72), .12, .16, 0, 42, .9))]), .05)
+
+
 if __name__ == "__main__":
     save("Throw", throw(), .55)
     save("Land", land(), .55)
@@ -248,3 +260,5 @@ if __name__ == "__main__":
     save("Meow", meow(), .50)
     save("Punch", punch(), .62)
     save("Star", star(), .45)
+    for kind, peak in (("Tap", .42), ("Go", .46), ("Back", .42), ("Nope", .42)):
+        save(f"Button_{kind}", button(kind), peak)

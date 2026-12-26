@@ -93,7 +93,11 @@ public class SweetSpawner : MonoBehaviour
     /// <summary>手元のお菓子と NEXT を入れ替える。投げる数は減らない</summary>
     public void Swap()
     {
-        if (!CanSwap) return;
+        if (!CanSwap)
+        {
+            UiSound.Play(UiSound.Kind.Nope);
+            return;
+        }
         if (swaps > 0) swaps--;
         else Items.Use(Items.Kind.Swap);
         SweetData data = NextData;

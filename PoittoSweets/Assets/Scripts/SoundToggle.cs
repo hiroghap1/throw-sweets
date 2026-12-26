@@ -15,7 +15,6 @@ public class SoundToggle : MonoBehaviour
         if (music) SoundSettings.MusicOn = !SoundSettings.MusicOn;
         else SoundSettings.EffectsOn = !SoundSettings.EffectsOn;
         Refresh();
-        SoundPlayer.Star(); // 効果音を入れたことが、すぐわかるように
     }
 
     private void Refresh() => GetComponent<Image>().sprite = (music ? SoundSettings.MusicOn : SoundSettings.EffectsOn) ? on : off;

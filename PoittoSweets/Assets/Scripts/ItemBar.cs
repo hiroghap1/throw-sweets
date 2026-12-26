@@ -61,7 +61,11 @@ public class ItemBar : MonoBehaviour
     // ---- 使う ----
     public void UseRainbow()
     {
-        if (!CanUse || spawner.Current.Wild || !Items.Use(Items.Kind.Rainbow)) return;
+        if (!CanUse || spawner.Current.Wild || !Items.Use(Items.Kind.Rainbow))
+        {
+            UiSound.Play(UiSound.Kind.Nope);
+            return;
+        }
         spawner.Replace(rainbow);
         SoundPlayer.Swap();
         SoundPlayer.Star();
@@ -72,12 +76,21 @@ public class ItemBar : MonoBehaviour
 
     public void UsePaw()
     {
-        if (!CanUse) return;
+        if (!CanUse)
+        {
+            UiSound.Play(UiSound.Kind.Nope);
+            return;
+        }
         // 発射ラインに近いものから。いま投げたばかりのものは数えない
         var targets = SweetController.All
             .Where(s => s.Launched && !s.isMerging && s.TimeSinceLaunch > 0.8f)
             .OrderBy(s => s.transform.position.z - s.data.radius).Take(PawTargets).ToArray();
-        if (targets.Length == 0 || !Items.Use(Items.Kind.Paw)) return; // かたづけるものが無ければ、減らさない
+        if (targets.Length == 0 || !Items.Use(Items.Kind.Paw)) // かたづけるものが無ければ、減らさない
+        {
+            UiSound.Play(UiSound.Kind.Nope);
+            return;
+        }
+        UiSound.Play(UiSound.Kind.Tap);
         Refresh();
         StartCoroutine(Punch(targets));
     }

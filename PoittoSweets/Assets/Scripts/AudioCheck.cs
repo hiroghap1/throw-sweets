@@ -33,6 +33,7 @@ public class AudioCheck : MonoBehaviour
         yield return new WaitForSecondsRealtime(1.5f);
         foreach (var (name, play) in new (string, Action)[]
         {
+            ("ボタン", () => UiSound.Play(UiSound.Kind.Tap)), ("進む", () => UiSound.Play(UiSound.Kind.Go)), ("×", () => UiSound.Play(UiSound.Kind.Back)), ("使えない", () => UiSound.Play(UiSound.Kind.Nope)),
             ("投げる", () => SoundPlayer.Throw(0.5f)), ("着地", () => SoundPlayer.Land(0.5f, 6f)), ("ぶつかる", () => SoundPlayer.Bump(2, 6f)), ("合成", () => SoundPlayer.Merge(5)),
             ("箱", SoundPlayer.OpenBox), ("食べる", SoundPlayer.Eat), ("鳴き声", SoundPlayer.Meow), ("クリア", SoundPlayer.Clear),
         })

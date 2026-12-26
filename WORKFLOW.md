@@ -273,6 +273,7 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 - [x] すべてのパネルの右上に ×（`CreatePanel` が自動でつける）。動きは Android の「戻る」と同じ `PauseMenu.Back`: いちばん手前のパネルを閉じて 1 つ前へ。プレゼントは箱が開いてから出る。確認は `Playtest` の `CheckClose`
 - [x] HUD の文字を、ロゴと同じ丸い書体（M PLUS Rounded 1c）に統一
 - [x] タイトルとお手本だけの確認: `Playtest.Run` に `-playtestOnly title` を付ける
+- [x] ボタンを押す音（`UiSound.cs`、`Button_*.wav`）: ふつう / 進む / 閉じる / 使えない の 4 種類。シーンを読み直しても途切れないよう、BGM と同じくシーンをまたいで残る。新しいボタンは自動で「ふつう」になり、変えるときは `Phase1SceneSetup.ButtonSound` に名前を足す。`Playtest` は、押したボタンの音がちょうど 1 回鳴ったかも調べる
 - [x] お菓子どうしがぶつかる音は「ぽんっ」「ぽよん」「ぽこっ」の 3 種類（`Bump_1..3.wav`）。小さいお菓子ほど高く、BGM と同じ音階（ドレミソラ）に乗せる（`SoundPlayer.BumpNotes`）。カウンターに落ちる音は別（`Land.wav`）
   - スマホの小さなスピーカーは 400Hz より下がほとんど出ない。新しい音を作るときは、いちばん強い成分をそれより上に置く
 - [x] 合成音は BGM と同じ調の音だけを使う（`generate_sounds.py` の `RUNS`）。効果音を足すときもハ長調にそろえる

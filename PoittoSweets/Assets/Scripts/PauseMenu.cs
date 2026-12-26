@@ -57,7 +57,11 @@ public class PauseMenu : MonoBehaviour
         back.Disable();
     }
 
-    private void OnBack(InputAction.CallbackContext _) => Back();
+    private void OnBack(InputAction.CallbackContext _)
+    {
+        UiSound.Play(UiSound.Kind.Back);
+        Back();
+    }
 
     /// <summary>パネルの × と、Android の「戻る」。1 つ前へ戻る: プレゼント・あそびかた → 閉じる、メニュー → 再開、遊んでいる間 → メニュー、説明・結果 → 選択、選択 → タイトル、タイトル → アプリを閉じる</summary>
     public void Back()

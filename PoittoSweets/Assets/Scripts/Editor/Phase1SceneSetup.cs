@@ -924,6 +924,7 @@ public static class Phase1SceneSetup
         Tutorial tutorial = BuildTutorial(hud, flow);
         BuildUiFx(hud, flow, scoreFont);
         foreach (Image x in hud.GetComponentsInChildren<Image>(true).Where(i => i.name.EndsWith("Close"))) x.transform.SetAsLastSibling(); // カードに座る猫より手前
+        foreach (Squish button in hud.GetComponentsInChildren<Squish>(true)) button.sound = ButtonSound(button.name);
         items.paw = CreateImage(flow.flyLayer, "Paw", "Assets/UI/Paw.png", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(500, 1500), Image.Type.Simple).rectTransform;
         items.paw.pivot = new Vector2(0.5f, (2f + 0.68f) / 3f); // 肉球の真ん中
         hud.AddComponent<SafeAreaTop>().targets = new[]
@@ -1524,6 +1525,16 @@ public static class Phase1SceneSetup
         return button;
     }
 
+    // ボタンの名前ごとの、押したときの音
+    private static UiSound.Kind ButtonSound(string name) => name switch
+    {
+        "NextCard" or "RainbowButton" or "PawButton" => UiSound.Kind.None, // 使えたかどうかで音が変わる
+        "TitleStartButton" or "StartButton" or "NextStageButton" or "TryButton" or "Endless" => UiSound.Kind.Go,
+        _ when name.EndsWith("Close") => UiSound.Kind.Back,
+        _ when name.StartsWith("Stage") && char.IsDigit(name[^1]) => UiSound.Kind.Go, // ステージの升目
+        _ => UiSound.Kind.Tap,
+    };
+
     // 効果音（ArtSource/scripts/generate_sounds.py で生成）
     private static void BuildSound()
     {
@@ -1541,6 +1552,7 @@ public static class Phase1SceneSetup
         sound.meowClip = LoadSound("Meow");
         sound.punchClip = LoadSound("Punch");
         sound.starClip = LoadSound("Star");
+        new GameObject("UiSound").AddComponent<UiSound>().clips = new[] { "Tap", "Go", "Back", "Nope" }.Select(n => LoadSound($"Button_{n}")).ToArray();
         new GameObject("Music").AddComponent<Music>().clip = LoadSound("Bgm", true); // generate_bgm.py で生成
     }
 

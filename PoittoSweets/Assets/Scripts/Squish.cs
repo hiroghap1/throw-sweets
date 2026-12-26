@@ -1,14 +1,18 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 
-/// <summary>押すとむにっとつぶれ、離すとぷるんと戻るボタン。ポーズ中も動く</summary>
-public class Squish : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
+/// <summary>押すとむにっとつぶれ、離すと音が鳴ってぷるんと戻るボタン。ポーズ中も動く</summary>
+public class Squish : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerClickHandler
 {
+    public UiSound.Kind sound = UiSound.Kind.Tap;
+
     private float amount, speed; // 0 = ふつう、1 = つぶれている
     private bool pressed;
 
     public void OnPointerDown(PointerEventData _) => pressed = true;
     public void OnPointerUp(PointerEventData _) => pressed = false;
+    // Button の処理のあとに呼ばれる。「効果音」を入れたときはこの音が鳴り、切ったときは鳴らない
+    public void OnPointerClick(PointerEventData _) => UiSound.Play(sound);
 
     private void OnDisable()
     {

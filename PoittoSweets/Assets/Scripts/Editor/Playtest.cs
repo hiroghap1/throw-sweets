@@ -149,6 +149,8 @@ public static class Playtest
             yield return Frames(20);
             yield return Shot(Path.Combine(dir, "close_select.png"), 1179, 2556);
             yield return Click("SelectClose");
+            yield return Frames(2);
+            Debug.Log($"[Playtest] シーンを読み直しても、ボタンの音が途切れない={UiSound.Sounding}");
             yield return Frames(20);
             Closed("選択 → タイトル", StageFlow.Current == StageFlow.Title);
             StageFlow.Instance.Play(10);
@@ -535,8 +537,15 @@ public static class Playtest
             // 手元にお菓子があるときのボタンは、触っても投げる操作にならないこと（押すと消えるものがあるので、押す前に調べる）
             bool canThrow = UnityEngine.Object.FindFirstObjectByType<SweetSpawner>().Current != null && !GameManager.Instance.IsGameOver && !PauseMenu.IsPaused;
             if (canThrow && !PauseMenu.IsOverButton(at)) Debug.LogError($"[Playtest] {name} に触ると投げてしまう");
-            if (top != name) Debug.LogError($"[Playtest] {name} を押せない（一番手前: {top}）");
-            else UnityEngine.EventSystems.ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, data, UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+            if (top != name)
+            {
+                Debug.LogError($"[Playtest] {name} を押せない（一番手前: {top}）");
+                yield break;
+            }
+            int sounds = UiSound.Count + SoundPlayer.SwapCount;
+            UnityEngine.EventSystems.ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, data, UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+            int played = UiSound.Count + SoundPlayer.SwapCount - sounds;
+            if (played != (SoundSettings.EffectsOn ? 1 : 0)) Debug.LogError($"[Playtest] {name} を押した音が {played} 回鳴った");
         }
 
         // 何も無いカウンターに投げ、最高点と、落ちた場所・止まった場所を測る
