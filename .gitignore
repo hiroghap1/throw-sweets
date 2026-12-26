@@ -37,6 +37,8 @@ mono_crash.*
 # ビルド成果物
 *.apk
 *.aab
+*.keystore
+*.jks
 *.unitypackage
 *.app
 __pycache__/
