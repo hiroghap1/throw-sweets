@@ -53,21 +53,21 @@ public class Zukan : MonoBehaviour
         instance = this;
         panel.SetActive(false);
         toast.gameObject.SetActive(false);
-        // ずかんができる前から遊んでいる人: クリアしたステージに出てきたお菓子は、もう出会っている
+        // ずかんができる前から遊んでいる人: クリアしたステージに出てきたお菓子は、もう出会っている（見なれたお菓子なので NEW は付けない）
         for (int s = 1; s <= Stages.All.Length; s++)
         {
             if (Progress.Stars(s) == 0) continue;
             Stages.Stage stage = Stages.All[s - 1];
-            foreach (int tier in stage.bag.Concat(stage.orders.Select(o => o.tier)).Concat(stage.boxes.Select(b => b.tier))) Meet(tier);
+            foreach (int tier in stage.bag.Concat(stage.orders.Select(o => o.tier)).Concat(stage.boxes.Select(b => b.tier))) Meet(tier, 2);
         }
-        if (Progress.Load("gifts") > 0) Meet(0); // 最初のプレゼントは、にじいろマカロン
+        if (Progress.Load("gifts") > 0) Meet(0, 2); // 最初のプレゼントは、にじいろマカロン
         ShowMarks();
     }
 
-    private static bool Meet(int tier)
+    private static bool Meet(int tier, int state = 1)
     {
         if (State(tier) > 0) return false;
-        Progress.Save(Key(tier), 1);
+        Progress.Save(Key(tier), state);
         return true;
     }
 

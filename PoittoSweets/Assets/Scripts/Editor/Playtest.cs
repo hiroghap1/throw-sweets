@@ -311,12 +311,13 @@ public static class Playtest
             StageFlow.Instance.ToTitle();
             yield return Frames(20);
             int kept = Known();
+            bool calm = !FindFirstObjectByType<Zukan>().marks.Any(m => m.activeSelf);
             for (int t = 0; t <= 11; t++) Progress.Save($"zukan_{t}", 2);
             zukan = FindFirstObjectByType<Zukan>();
             zukan.Open();
             yield return Frames(40);
             yield return Shot(Path.Combine(dir, "zukan_all.png"), 1080, 1920);
-            Debug.Log($"[Playtest] ずかん: 前から遊んでいる人の最初の数={kept} 全部そろうと「{zukan.count.text}」");
+            Debug.Log($"[Playtest] ずかん: 前から遊んでいる人の最初の数={kept}（NEW は付かない={calm}） 全部そろうと「{zukan.count.text}」");
             zukan.Close();
 
             static int Known() => Enumerable.Range(0, 12).Count(t => Progress.Load($"zukan_{t}") > 0);
