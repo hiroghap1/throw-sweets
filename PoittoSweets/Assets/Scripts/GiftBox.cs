@@ -11,7 +11,7 @@ public class GiftBox : Obstacle
     public static readonly List<GiftBox> Boxes = new();
     public const float Size = 0.66f;
     /// <summary>できあがったお菓子と箱のすき間がこれ以下なら「となり」</summary>
-    private const float Reach = 0.45f;
+    private const float Reach = 0.55f;
 
     private static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
     private static readonly int BaseMapST = Shader.PropertyToID("_BaseMap_ST");

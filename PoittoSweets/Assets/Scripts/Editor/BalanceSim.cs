@@ -16,7 +16,7 @@ using UnityEngine.SceneManagement;
 /// -simOnly 6,7 で、測るステージを選べる。
 /// さらに -simSwap 3 を付けると、狙うボットが NEXT との入れ替えを 3 回まで使う。
 /// -simBag 4,4,5 で、手元に出る組み合わせを変えて試せる。
-/// -simAim を付けると、エンドレスを狙うボットだけで測る。
+/// -simAim を付けると、狙うボットだけで測る（時間が半分になる）。
 /// 傾き・摩擦を負の値にする（大きさと壁は省く）と、いまのゲームの設定のまま測る。
 /// </summary>
 public static class BalanceSim
@@ -143,6 +143,7 @@ public static class BalanceSim
                 stage.throws = 400;
                 foreach (bool smart in new[] { false, true })
                 {
+                    if (!smart && Array.IndexOf(Environment.GetCommandLineArgs(), "-simAim") >= 0) continue;
                     var used = new List<int>();
                     int failed = 0, boxesLeft = 0;
                     for (int g = 0; g < games; g++)
