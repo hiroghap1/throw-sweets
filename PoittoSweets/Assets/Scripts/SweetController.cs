@@ -7,6 +7,7 @@ public class SweetController : MonoBehaviour
 
     public SweetData data;
 
+    /// <summary>合体の途中。ライン越えにも、点線のじゃまにも数えない</summary>
     [HideInInspector] public bool isMerging;
 
     /// <summary>にじいろマカロン。どのお菓子とも合体する</summary>

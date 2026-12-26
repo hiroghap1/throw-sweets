@@ -82,7 +82,7 @@ public class GameManager : MonoBehaviour
         bool anyOverLine = false;
         foreach (var sweet in SweetController.All)
         {
-            if (!sweet.Launched || sweet.TimeSinceLaunch < graceAfterLaunch) continue;
+            if (!sweet.Launched || sweet.isMerging || sweet.TimeSinceLaunch < graceAfterLaunch) continue;
             // 中心ではなく「ボールの手前端」で判定（大きいボールは壁があるため中心がラインまで届かない）
             if (sweet.transform.position.z - sweet.data.radius < lineZ)
             {

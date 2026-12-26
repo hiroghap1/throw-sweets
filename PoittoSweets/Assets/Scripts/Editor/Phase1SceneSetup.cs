@@ -1214,6 +1214,7 @@ public static class Phase1SceneSetup
         Image card = CreatePuff(hud.transform, "OrderCard", "Order", top, new Vector2(-32, -35), new Vector2(520, 210));
         flow.orderCard = card.gameObject;
         flow.cat = CreateCat(hud.transform, "Cat", 0, new Vector2(0f, 1f), new Vector2(142, -478), 290);
+        flow.finaleCats = Enumerable.Range(0, 3).Select(i => CreateCat(hud.transform, $"FinaleCat{i}", i, new Vector2(0.5f, 0.5f), Vector2.zero, i == 1 ? 330 : 290)).ToArray();
         CreateImage(card.transform, "Tail", PanelPath("BubbleTail"), new Vector2(0f, 0f), new Vector2(-6, -84), new Vector2(96, 106), Image.Type.Simple);
         flow.orderTitle = CreateText(card.transform, "Title", "STAGE 1", 38, top, new Vector2(0, -15), new Vector2(460, 48), HudCream, labelFont);
         RectTransform inner = CreateRect(card.transform, "Inner", top, new Vector2(0, -62), new Vector2(478, 130));
@@ -1456,7 +1457,8 @@ public static class Phase1SceneSetup
     private static string JapaneseText => FixedText + string.Concat(Items.Info.Select(i => i.name + i.text)).Replace("\n", "") + string.Concat(Stages.CatNames) + string.Concat(Stages.All.Select(s => s.wish + Stages.TipText(s.tip))).Replace("\n", "")
         + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + Ascii;
     private static readonly string Ascii = string.Concat(Enumerable.Range(0x20, 0x5F).Select(c => (char)c)) + "×＋→";
-    private const string FixedText = "おなか すいたにゃ…少ない数でクリアすると 星アップ！いいね！すごい！さいこう！てんさい！投以内投でクリア！パーフェクト！あと投へらすと つもう一度チャレンジ！あとつで プレゼント！プレゼントだにゃ！0123456789";
+    private const string EndlessGoal = "ケーキ 2つで\nパーティー！";
+    private const string FixedText = "ケーキつでパティおなか すいたにゃ…少ない数でクリアすると 星アップ！いいね！すごい！さいこう！てんさい！投以内投でクリア！パーフェクト！あと投へらすと つもう一度チャレンジ！あとつで プレゼント！プレゼントだにゃ！0123456789";
 
     // M PLUS Rounded 1c（SIL Open Font License。Assets/UI/Fonts/README.txt）から、使う文字だけの字形を作る
     private static TMP_FontAsset CreateJapaneseFont()
@@ -1515,7 +1517,8 @@ public static class Phase1SceneSetup
             var label = CreateText(tile.transform, "Label", endless ? "ENDLESS" : (i + 1).ToString(), endless ? 54 : 60, top, new Vector2(0, -6), new Vector2(endless ? 480 : 240, 72), HudBrown, labelFont);
             if (endless)
             {
-                StageFlow.SetIcon(CreateRaw(tile.transform, "Icon", new Vector2(0, 0), 132), tiers[^1]);
+                for (int k = 0; k < 2; k++) StageFlow.SetIcon(CreateRaw(tile.transform, $"Icon{k}", new Vector2(-188 + k * 92, 0), 124), tiers[^1]);
+                CreateText(tile.transform, "Goal", EndlessGoal, 36, mid, new Vector2(104, 2), new Vector2(280, 110), HudBrown).textWrappingMode = TextWrappingModes.NoWrap;
                 flow.bestText = CreateText(tile.transform, "Best", "BEST 12,345", 38, bottom, new Vector2(0, 10), new Vector2(460, 52), HudBrown, labelFont);
                 AddButton(tile, flow.Play, StageFlow.Endless);
                 continue;

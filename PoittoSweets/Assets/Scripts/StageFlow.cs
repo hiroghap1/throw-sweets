@@ -64,6 +64,8 @@ public class StageFlow : MonoBehaviour
 
     [Tooltip("注文した猫")]
     public CatView cat;
+    [Tooltip("一番大きいケーキ 2 つがはじけたときに、中から飛び出す 3 びき")]
+    public CatView[] finaleCats;
     public GiftBox boxPrefab;
     public Pudding puddingPrefab;
     public ToyMouse mousePrefab;
@@ -139,6 +141,7 @@ public class StageFlow : MonoBehaviour
     {
         bool stage = Stage != null;
         foreach (var go in playOnly) go.SetActive(Playing);
+        foreach (var c in finaleCats) c.gameObject.SetActive(false);
         GameManager.Instance.scoreText.gameObject.SetActive(Current == Endless);
         orderCard.SetActive(stage);
         throwsCard.SetActive(stage);
@@ -390,9 +393,14 @@ public class StageFlow : MonoBehaviour
     // 奥のケーキのまわりで光がはじけ、紙ふぶきが降る
     private IEnumerator Party()
     {
-        var fx = UiFx.Instance;
         Camera cam = Camera.main;
-        Vector2 cake = fx.FromWorld(cam.transform.Find("Backdrop").TransformPoint(0f, 0.25f / CameraFit.BackdropMargin, 0f), cam); // 背景の絵の中の、ケーキの中心
+        Vector2 cake = UiFx.Instance.FromWorld(cam.transform.Find("Backdrop").TransformPoint(0f, 0.25f / CameraFit.BackdropMargin, 0f), cam); // 背景の絵の中の、ケーキの中心
+        return Party(cake);
+    }
+
+    private IEnumerator Party(Vector2 cake)
+    {
+        var fx = UiFx.Instance;
         var halo = new GameObject("PartyRays").AddComponent<Image>();
         halo.raycastTarget = false;
         halo.sprite = fx.rays;
@@ -416,6 +424,56 @@ public class StageFlow : MonoBehaviour
             yield return null;
         }
         Destroy(halo.gameObject);
+    }
+
+    /// <summary>一番大きいケーキ 2 つがはじけた。遊びは止めずにお祝いする</summary>
+    public void CelebrateFinale(Vector3 world, int score)
+    {
+        var fx = UiFx.Instance;
+        Vector2 half = fx.back.rect.size * 0.5f, at = fx.FromWorld(world, Camera.main);
+        at.x = Mathf.Clamp(at.x, -half.x + 400f, half.x - 400f); // 3 びきが画面からはみ出さない
+        at.y = Mathf.Min(at.y, half.y - 900f); // 上の得点やカードに、ことばを重ねない
+        StartCoroutine(Party(at));
+        StartCoroutine(FinaleCats(at));
+        fx.Shout($"パーティー！\n+{score:N0}", at + Vector2.up * 245f, 2.6f);
+    }
+
+    // ケーキの中から弧を描いて飛び出し、何度か跳ねてから、ぽんっと消える
+    private IEnumerator FinaleCats(Vector2 at)
+    {
+        SoundPlayer.Meow();
+        foreach (int i in new[] { 0, 2, 1 }) // まん中の 1 ぴきは、いちばん手前
+        {
+            finaleCats[i].gameObject.SetActive(true);
+            finaleCats[i].Set(i, CatView.Mood.Happy);
+            finaleCats[i].transform.SetParent(UiFx.Instance.front, false); // 光の筋より手前
+        }
+        const float fly = 0.5f, stay = 2.6f, leave = 0.22f;
+        float hop = fly;
+        bool fanfare = false;
+        for (float t = 0f; t < stay + leave && !GameManager.Instance.IsGameOver; t += Time.deltaTime)
+        {
+            for (int i = 0; i < finaleCats.Length; i++)
+            {
+                float k = Mathf.Clamp01(t / fly), gone = Mathf.Clamp01((t - stay) / leave);
+                var to = new Vector2((i - 1) * 255f, i == 1 ? -190f : -130f);
+                var rt = (RectTransform)finaleCats[i].transform;
+                rt.anchoredPosition = at + to * k + Vector2.up * (Mathf.Sin(k * Mathf.PI) * 260f);
+                rt.localScale = Vector3.one * (UiFx.Overshoot(k) * (1f - gone));
+            }
+            if (t >= hop)
+            {
+                hop += 0.7f;
+                foreach (var c in finaleCats) c.Hop();
+            }
+            if (!fanfare && t > 0.9f)
+            {
+                fanfare = true;
+                SoundPlayer.Clear();
+            }
+            yield return null;
+        }
+        foreach (var c in finaleCats) c.gameObject.SetActive(false);
     }
 
     // 次の星まで、あと何投へらせばよいか

@@ -59,6 +59,13 @@ public static class Playtest
                 EditorApplication.Exit(0);
                 yield break;
             }
+            if (Arg("-playtestOnly") == "finale")
+            {
+                DontDestroyOnLoad(gameObject);
+                yield return CheckFinale(dir);
+                EditorApplication.Exit(0);
+                yield break;
+            }
             if (Arg("-playtestOnly") == "toys")
             {
                 DontDestroyOnLoad(gameObject);
@@ -140,9 +147,45 @@ public static class Playtest
             yield return CheckStages(dir);
             yield return CheckPages(dir);
             yield return CheckToys(dir);
+            yield return CheckFinale(dir);
             yield return CheckTitle(dir);
             yield return CheckClose(dir);
             EditorApplication.Exit(0);
+        }
+
+        // エンドレス: 一番大きいケーキ 2 つ（または、にじいろマカロンと 1 つ）で、はじけて消えてボーナス点
+        private static IEnumerator CheckFinale(string dir)
+        {
+            StageFlow.Instance.Play(StageFlow.Endless);
+            yield return Frames(40);
+            int last = MergeSystem.Instance.tiers.Length;
+            static int Score() => int.Parse(GameManager.Instance.scoreText.text, System.Globalization.NumberStyles.Any);
+            static void Put(SweetData d, float x, float z, float speed = 0f)
+            {
+                var s = Instantiate(d.prefab, new Vector3(x, InputHandler.SurfaceY(z) + d.radius, z), Quaternion.identity).GetComponent<SweetController>();
+                s.OnLaunched();
+                s.GetComponent<Rigidbody>().linearVelocity = Vector3.forward * speed;
+            }
+            SweetData big = MergeSystem.Instance.tiers[last - 1];
+            foreach (bool wild in new[] { false, true })
+            {
+                Put(MergeSystem.Instance.tiers[2], 1.8f, 0.6f); // 近くのほかのお菓子は残る
+                Put(big, 0f, 6.0f);
+                yield return Frames(30);
+                int before = Score();
+                if (wild) Put(FindFirstObjectByType<ItemBar>().rainbow, 0f, 2.6f, 4f);
+                else Put(big, 0f, 1.6f, 2.5f);
+                string tag = wild ? "finale_rainbow" : "finale";
+                for (int f = 0; f < 200 && !SweetController.All.Any(s => s.isMerging); f++) yield return null;
+                for (int n = 0; n < 9; n++)
+                {
+                    yield return Shot(Path.Combine(dir, $"{tag}{n}.png"), 1080, 1920);
+                    yield return Frames(n < 6 ? 11 : 32);
+                }
+                yield return Shot(Path.Combine(dir, $"{tag}_iphone.png"), 1179, 2556);
+                yield return Frames(90);
+                Debug.Log($"[Playtest] 最後のケーキ{(wild ? "とにじいろ" : " 2 つ")}: 消えた={SweetController.All.All(s => s.data.tier != last && !s.Wild)} ほかは残った={SweetController.All.Count(s => s.Launched)} 得点={Score() - before} 続けられる={!GameManager.Instance.IsGameOver} 猫がひっこんだ={StageFlow.Instance.finaleCats.All(c => !c.gameObject.activeSelf)}");
+            }
         }
 
         // ステージ選択のページ: 星が足りないうちは開かない → 足りると開いて、自動でそのページになる

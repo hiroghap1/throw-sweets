@@ -153,20 +153,28 @@ public class UiFx : MonoBehaviour
         Burst(at, 8 + level * 5, 420f + level * 90f, 52f + level * 8f);
     }
 
-    private IEnumerator ShowPraise(string text, int level, Vector2 at)
+    /// <summary>とくべつな出来事のことば。ほめ言葉より長く出す</summary>
+    public void Shout(string text, Vector2 at, float seconds)
+    {
+        if (praising != null) StopCoroutine(praising);
+        praising = StartCoroutine(ShowPraise(text, 1, at, seconds));
+    }
+
+    private IEnumerator ShowPraise(string text, int level, Vector2 at, float seconds = 0.95f)
     {
         praise.gameObject.SetActive(true);
         praise.text = text;
+        praise.lineSpacing = -28f;
         praise.color = level switch { 0 => new Color(1f, 0.95f, 0.80f), 1 => new Color(1f, 0.84f, 0.45f), 2 => new Color(1f, 0.66f, 0.74f), _ => new Color(0.72f, 0.95f, 0.80f) };
         var rt = praise.rectTransform;
         float full = 1f + level * 0.14f;
-        for (float t = 0f; t < 0.95f; t += Time.deltaTime)
+        for (float t = 0f; t < seconds; t += Time.deltaTime)
         {
             float grow = t < 0.22f ? Overshoot(t / 0.22f) : 1f;
             rt.localScale = Vector3.one * (full * grow);
-            rt.localPosition = at + Vector2.up * (60f + 90f * t);
+            rt.localPosition = at + Vector2.up * (60f + 90f * 0.95f * t / seconds);
             rt.localRotation = Quaternion.Euler(0f, 0f, 6f * Mathf.Sin(t * 14f) * Mathf.Exp(-t * 4f));
-            praise.alpha = Mathf.Clamp01((0.95f - t) / 0.25f);
+            praise.alpha = Mathf.Clamp01((seconds - t) / 0.25f);
             yield return null;
         }
         praise.gameObject.SetActive(false);

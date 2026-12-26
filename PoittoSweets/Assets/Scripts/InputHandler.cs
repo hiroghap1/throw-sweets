@@ -167,7 +167,7 @@ public class InputHandler : MonoBehaviour
     {
         foreach (var s in SweetController.All)
         {
-            if (!s.Launched || s.TimeSinceLaunch < 0.5f) continue; // いま投げたばかりのものは通り過ぎるまで無視
+            if (!s.Launched || s.isMerging || s.TimeSinceLaunch < 0.5f) continue; // いま投げたばかりのものは通り過ぎるまで無視
             float d = s.data.radius + r;
             if ((s.transform.position - p).sqrMagnitude < d * d) return true;
         }
