@@ -143,9 +143,16 @@ public static class Phase1SceneSetup
     // アセット設定
     // ------------------------------------------------------------------
 
+    // お店の時間（昼・夕方・夜）と、そのときのテーブルクロス。ShopTime.looks の順
+    private static readonly string[] ShopTimes = { "", "_Evening", "_Night" };
+    private static readonly string[] Cloths = { "Pink", "Mint", "Night" };
+    private static string EnvPath(string name) => $"Assets/Textures/Environment/{name}.png";
+    private static Texture2D LoadEnv(string name) => AssetDatabase.LoadAssetAtPath<Texture2D>(EnvPath(name));
+
     private static void ConfigureTextureImports()
     {
-        ConfigureTexture("Assets/Textures/Environment/Backdrop.png", ti =>
+        foreach (string time in ShopTimes)
+        ConfigureTexture(EnvPath("Backdrop" + time), ti =>
         {
             ti.textureType = TextureImporterType.Default;
             ti.sRGBTexture = true;
@@ -153,6 +160,31 @@ public static class Phase1SceneSetup
             ti.wrapMode = TextureWrapMode.Mirror; // 絵の外側は折り返して埋める（CameraFit.BackdropMargin）
             ti.npotScale = TextureImporterNPOTScale.None;
             ti.maxTextureSize = 4096;
+        });
+        foreach (string cloth in Cloths)
+            foreach (string part in new[] { "_End", "_Tile" })
+                ConfigureTexture(EnvPath("Cloth" + cloth + part), ti =>
+                {
+                    ti.textureType = TextureImporterType.Default;
+                    ti.alphaIsTransparency = false; // 透明部の色は generate_cloth.py で塗ってある
+                    ti.npotScale = TextureImporterNPOTScale.None;
+                    ti.mipmapEnabled = true;
+                    ti.wrapModeU = TextureWrapMode.Clamp;
+                    ti.wrapModeV = part == "_Tile" ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+                    ti.filterMode = FilterMode.Trilinear;
+                    ti.anisoLevel = 8;
+                    ti.maxTextureSize = 2048;
+                    ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                });
+        ConfigureTexture(EnvPath("LaunchLine"), ti =>
+        {
+            ti.textureType = TextureImporterType.Default;
+            ti.alphaIsTransparency = true;
+            ti.mipmapEnabled = true;
+            ti.wrapModeU = TextureWrapMode.Repeat;
+            ti.wrapModeV = TextureWrapMode.Clamp;
+            ti.anisoLevel = 4;
+            ti.textureCompression = TextureImporterCompression.Uncompressed;
         });
         ConfigureTexture("Assets/Textures/Environment/Marble_Albedo.png", ti =>
         {
@@ -208,7 +240,7 @@ public static class Phase1SceneSetup
                 ti.maxTextureSize = 2048;
                 ti.textureCompression = TextureImporterCompression.CompressedHQ;
             });
-        foreach (string path in new[] { "Assets/Textures/Environment/SoftShadow.png", "Assets/Textures/Environment/LaunchLine.png", "Assets/Textures/Environment/GuideGlow.png", "Assets/Textures/Environment/GuideRing.png",
+        foreach (string path in new[] { "Assets/Textures/Environment/SoftShadow.png", "Assets/Textures/Environment/GuideGlow.png", "Assets/Textures/Environment/GuideRing.png",
                      "Assets/Textures/Effects/Star.png", "Assets/Textures/Effects/Glow.png", "Assets/Textures/Effects/Flash.png", "Assets/Textures/Effects/Rays.png" })
             ConfigureTexture(path, ti =>
             {
@@ -536,6 +568,7 @@ public static class Phase1SceneSetup
             mat = new Material(Shader.Find(shaderName));
             AssetDatabase.CreateAsset(mat, path);
         }
+        if (mat.shader.name != shaderName) mat.shader = Shader.Find(shaderName);
         mat.color = color;
         EditorUtility.SetDirty(mat);
         return mat;
@@ -582,9 +615,17 @@ public static class Phase1SceneSetup
         CreateBox(stage.transform, "WallBack", new Vector3(0, 1.5f, 8.15f), new Vector3(6f, 5f, 0.2f), null, visible: false, collider: true);
         CreateBox(stage.transform, "WallFront", new Vector3(0, 1.5f, -2.7f), new Vector3(6f, 5f, 0.2f), null, visible: false, collider: true);
 
-        // 発射ライン（光る帯の絵をカウンター面に寝かせる）
+        // テーブルクロス: 奥の端と、手前へくり返す部分。長さは generate_cloth.py と合わせる
+        const float width = 4.6f, end = 1.15f, tile = 2.3f, far = 7.55f;
+        const int tiles = 5;
+        CreateCloth(stage.transform, "ClothEnd", "ClothPink_End", width, end, far - end * 0.5f, 1);
+        CreateCloth(stage.transform, "ClothTile", "ClothPink_Tile", width, tile * tiles, far - end - tile * tiles * 0.5f, tiles);
+
+        // 発射ライン（リボンの絵をカウンター面に寝かせる）
         Material lineMat = GetOrCreateMaterial("Assets/Materials/LaunchLine.mat", "Universal Render Pipeline/Unlit", Color.white);
         lineMat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Environment/LaunchLine.png");
+        const float ribbon = 0.3f;
+        lineMat.mainTextureScale = new Vector2(8f / ribbon, 1f);
         MakeTransparentUnlit(lineMat, -60);
         GameObject line = GameObject.CreatePrimitive(PrimitiveType.Quad);
         line.name = "LaunchLine";
@@ -592,11 +633,40 @@ public static class Phase1SceneSetup
         line.transform.SetParent(stage.transform);
         line.transform.position = new Vector3(0f, InputHandler.SurfaceY(-1.8f) + 0.005f, -1.8f);
         line.transform.rotation = Quaternion.Euler(90f + InputHandler.SlopeDegrees, 0f, 0f);
-        line.transform.localScale = new Vector3(8f, 0.24f, 1f);
+        line.transform.localScale = new Vector3(8f, ribbon, 1f);
         var lineRend = line.GetComponent<Renderer>();
         lineRend.sharedMaterial = lineMat;
         lineRend.shadowCastingMode = ShadowCastingMode.Off;
         lineRend.receiveShadows = false;
+    }
+
+    private static void CreateCloth(Transform parent, string name, string texture, float width, float length, float z, int repeat)
+    {
+        Material mat = GetOrCreateMaterial($"Assets/Materials/{name}.mat", "Poitto/Scenery", Color.white);
+        SetScenery(mat, LoadEnv(texture), new Vector2(1f, repeat), Vector2.zero);
+        mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        mat.SetFloat("_ZWrite", 0f);
+        mat.renderQueue = (int)RenderQueue.Transparent - 80; // 影・リボン・お菓子より先
+        GameObject go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        go.name = name;
+        UnityEngine.Object.DestroyImmediate(go.GetComponent<MeshCollider>());
+        go.transform.SetParent(parent);
+        go.transform.position = new Vector3(0f, InputHandler.SurfaceY(z) + 0.002f, z);
+        go.transform.rotation = Quaternion.Euler(90f + InputHandler.SlopeDegrees, 0f, 0f);
+        go.transform.localScale = new Vector3(width, length / Mathf.Cos(InputHandler.SlopeDegrees * Mathf.Deg2Rad), 1f);
+        var rend = go.GetComponent<Renderer>();
+        rend.sharedMaterial = mat;
+        rend.shadowCastingMode = ShadowCastingMode.Off;
+        rend.receiveShadows = false;
+    }
+
+    private static void SetScenery(Material mat, Texture texture, Vector2 scale, Vector2 offset)
+    {
+        foreach (string slot in new[] { "_MainTex", "_NextTex" }) mat.SetTexture(slot, texture);
+        mat.mainTextureScale = scale;
+        mat.mainTextureOffset = offset;
+        EditorUtility.SetDirty(mat);
     }
 
     private const float FarHalfWidth = InputHandler.FarHalfWidth;
@@ -662,15 +732,19 @@ public static class Phase1SceneSetup
         backdrop.transform.localPosition = new Vector3(0f, 0f, distance);
         backdrop.transform.localRotation = Quaternion.identity;
         backdrop.transform.localScale = new Vector3(height * (1255f / 1672f), height * (2060f / 1672f), 1f) * CameraFit.BackdropMargin;
-        Material backdropMat = GetOrCreateMaterial("Assets/Materials/Backdrop.mat", "Universal Render Pipeline/Unlit", Color.white);
-        backdropMat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Environment/Backdrop.png");
-        backdropMat.mainTextureScale = Vector2.one * CameraFit.BackdropMargin;
-        backdropMat.mainTextureOffset = Vector2.one * ((1f - CameraFit.BackdropMargin) * 0.5f);
-        EditorUtility.SetDirty(backdropMat);
+        Material backdropMat = GetOrCreateMaterial("Assets/Materials/Backdrop.mat", "Poitto/Scenery", Color.white);
+        SetScenery(backdropMat, LoadEnv("Backdrop"), Vector2.one * CameraFit.BackdropMargin, Vector2.one * ((1f - CameraFit.BackdropMargin) * 0.5f));
+        backdropMat.renderQueue = (int)RenderQueue.Geometry;
         var br = backdrop.GetComponent<MeshRenderer>();
         br.sharedMaterial = backdropMat;
         br.shadowCastingMode = ShadowCastingMode.Off;
         br.receiveShadows = false;
+
+        var time = GameObject.Find("Stage").AddComponent<ShopTime>();
+        time.backdrop = br;
+        time.clothEnd = GameObject.Find("ClothEnd").GetComponent<Renderer>();
+        time.clothTile = GameObject.Find("ClothTile").GetComponent<Renderer>();
+        time.looks = ShopTimes.Select((t, i) => new ShopTime.Look { backdrop = LoadEnv("Backdrop" + t), clothEnd = LoadEnv($"Cloth{Cloths[i]}_End"), clothTile = LoadEnv($"Cloth{Cloths[i]}_Tile") }).ToArray();
     }
 
     private static void SetupLight()
@@ -1073,7 +1147,8 @@ public static class Phase1SceneSetup
                 default: // 線より手前（下）にたまったお菓子
                     RawImage line = CreateRaw(art, "Line", new Vector2(0, 26), 0);
                     line.texture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Environment/LaunchLine.png");
-                    line.rectTransform.sizeDelta = new Vector2(250, 30);
+                    line.rectTransform.sizeDelta = new Vector2(250, 34);
+                    line.uvRect = new Rect(0f, 0f, 250f / 34f, 1f);
                     for (int k = 0; k < 2; k++)
                     {
                         RawImage icon = CreateRaw(art, $"Sweet{k}", new Vector2(k == 0 ? -52 : 58, k == 0 ? -22 : -34), k == 0 ? 116 : 100);

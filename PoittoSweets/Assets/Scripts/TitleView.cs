@@ -18,7 +18,7 @@ public class TitleView : MonoBehaviour
         "なぞって ねらって\nはなすと ぽいっ！",
         "おなじ お菓子を\nくっつけて 大きく！",
         "ねこが ほしいものを\nつくって とどけよう！",
-        "赤い線の てまえに\nたまると おしまい！",
+        "リボンの てまえに\nたまると おしまい！",
     };
     public const string HowToTitle = "あそびかた", TryLabel = "やってみる";
 

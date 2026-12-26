@@ -66,6 +66,13 @@ public static class Playtest
                 EditorApplication.Exit(0);
                 yield break;
             }
+            if (Arg("-playtestOnly") == "time")
+            {
+                DontDestroyOnLoad(gameObject);
+                yield return CheckTime(dir);
+                EditorApplication.Exit(0);
+                yield break;
+            }
             if (Arg("-playtestOnly") == "result")
             {
                 DontDestroyOnLoad(gameObject);
@@ -163,6 +170,7 @@ public static class Playtest
             yield return CheckToys(dir);
             yield return CheckFinale(dir);
             yield return CheckResults(dir);
+            yield return CheckTime(dir);
             yield return CheckTitle(dir);
             yield return CheckClose(dir);
             yield return CheckZukan(dir); // 記録を書きかえるので最後に
@@ -226,6 +234,53 @@ public static class Playtest
         }
 
         // ステージ選択のページ: 星が足りないうちは開かない → 足りると開いて、自動でそのページになる
+        // お店の時間: ステージは 10 面ごと、エンドレスは投げた数で、背景とクロスが変わる
+        private static IEnumerator CheckTime(string dir)
+        {
+            foreach (int stage in new[] { 5, 15, 25 })
+            {
+                StageFlow.Instance.Play(stage);
+                yield return Frames(40);
+                yield return Click("StartButton");
+                yield return Frames(20);
+                for (int t = 1; t <= 7; t++)
+                {
+                    SweetData d = MergeSystem.Instance.tiers[t - 1];
+                    float x = (t % 3 - 1) * 1.1f, z = 6.4f - t * 0.75f;
+                    Instantiate(d.prefab, new Vector3(x, InputHandler.SurfaceY(z) + d.radius, z), Quaternion.identity).GetComponent<SweetController>().OnLaunched();
+                }
+                yield return Frames(12);
+                yield return Shot(Path.Combine(dir, $"time_{stage}.png"), 1080, 1920);
+                yield return Shot(Path.Combine(dir, $"time_{stage}_iphone.png"), 1179, 2556);
+                Debug.Log($"[Playtest] お店の時間: ステージ {stage} = {FindFirstObjectByType<ShopTime>().Now}（0 昼、1 夕方、2 夜）");
+            }
+            foreach (int t in new[] { 1, 2 })
+            {
+                ShopTime.Forced = t;
+                StageFlow.Instance.ToTitle();
+                yield return Frames(150);
+                yield return Shot(Path.Combine(dir, $"time_title{t}.png"), 1179, 2556);
+                StageFlow.Instance.ToSelect();
+                yield return Frames(60);
+                yield return Shot(Path.Combine(dir, $"time_select{t}.png"), 1179, 2556);
+            }
+            ShopTime.Forced = -1;
+            StageFlow.Instance.Play(StageFlow.Endless);
+            yield return Frames(40);
+            var time = FindFirstObjectByType<ShopTime>();
+            var seen = new System.Collections.Generic.List<int> { time.Now };
+            for (int i = 0; i < ShopTime.ThrowsPerTime * 3; i++)
+            {
+                StageFlow.Instance.OnThrown();
+                if (i % ShopTime.ThrowsPerTime != ShopTime.ThrowsPerTime - 1) continue;
+                yield return Frames(150);
+                yield return Shot(Path.Combine(dir, $"time_fade{seen.Count}.png"), 1080, 1920);
+                yield return Frames(200);
+                seen.Add(time.Now);
+            }
+            Debug.Log($"[Playtest] エンドレスの時間: {string.Join(" → ", seen)}（0 → 1 → 2 → 0） 時刻: 9時={ShopTime.ByClock(9)} 17時={ShopTime.ByClock(17)} 21時={ShopTime.ByClock(21)} 3時={ShopTime.ByClock(3)}");
+        }
+
         // ずかんと振動: 影 → 作ると知らせて絵になる → NEW は 1 度見たら消える。振動は合体のときだけ、大きいほど強く、切れば 0 回
         private static IEnumerator CheckZukan(string dir)
         {
