@@ -9,7 +9,7 @@ using UnityEngine;
 /// <summary>
 /// 自動テストプレイ。Play モードで実際に投げ、途中経過の画面と、画面外・壁抜けの有無を記録する。
 ///   Unity -batchmode -projectPath PoittoSweets -executeMethod Playtest.Run -playtestOut /path/dir （-quit は付けない）
-///   -playtestOnly title を足すと、タイトル・あそびかた・ステージ 1 のお手本だけを確かめる
+///   -playtestOnly title を足すと、タイトル・あそびかた・ステージ 1 のお手本だけを確かめる（ほかに zukan / result / finale / toys）
 /// </summary>
 public static class Playtest
 {
@@ -56,6 +56,13 @@ public static class Playtest
                 DontDestroyOnLoad(gameObject);
                 yield return CheckTitle(dir);
                 yield return CheckClose(dir);
+                EditorApplication.Exit(0);
+                yield break;
+            }
+            if (Arg("-playtestOnly") == "zukan")
+            {
+                DontDestroyOnLoad(gameObject);
+                yield return CheckZukan(dir);
                 EditorApplication.Exit(0);
                 yield break;
             }
@@ -158,6 +165,7 @@ public static class Playtest
             yield return CheckResults(dir);
             yield return CheckTitle(dir);
             yield return CheckClose(dir);
+            yield return CheckZukan(dir); // 記録を書きかえるので最後に
             EditorApplication.Exit(0);
         }
 
@@ -218,6 +226,102 @@ public static class Playtest
         }
 
         // ステージ選択のページ: 星が足りないうちは開かない → 足りると開いて、自動でそのページになる
+        // ずかんと振動: 影 → 作ると知らせて絵になる → NEW は 1 度見たら消える。振動は合体のときだけ、大きいほど強く、切れば 0 回
+        private static IEnumerator CheckZukan(string dir)
+        {
+            for (int i = 1; i <= Stages.All.Length; i++) Progress.Save($"stars_{i}", 0); // はじめて遊ぶ人の状態から
+            Progress.Save("gifts", 0);
+            for (int t = 0; t <= 11; t++) Progress.Save($"zukan_{t}", 0);
+            StageFlow.Instance.ToTitle();
+            yield return Frames(140);
+            var zukan = FindFirstObjectByType<Zukan>();
+            int before = Known();
+            bool quiet = !zukan.marks[0].activeSelf;
+            yield return Shot(Path.Combine(dir, "zukan_title.png"), 1179, 2556);
+            yield return Click("TitleZukanButton");
+            yield return Frames(40);
+            yield return Shot(Path.Combine(dir, "zukan_start.png"), 1080, 1920);
+            Debug.Log($"[Playtest] ずかん: 開いた={zukan.panel.activeSelf} 最初={before}（クリア済みのステージのぶん） NEW の札なし={quiet == (before == 0)} {zukan.count.text}");
+            yield return Click("ZukanOkButton");
+            Closed("ずかん → タイトル", !zukan.panel.activeSelf && StageFlow.Current == StageFlow.Title);
+
+            for (int t = 0; t <= 11; t++) Progress.Save($"zukan_{t}", 0);
+            Progress.Save("howto_done", 1);
+            StageFlow.Instance.Play(StageFlow.Endless);
+            yield return Frames(40);
+            zukan = FindFirstObjectByType<Zukan>();
+            var strengths = new System.Collections.Generic.List<string>();
+            foreach (int tier in new[] { 3, 3, 6, 9 })
+            {
+                int shakes = Haptics.Count, merged = SoundPlayer.MergeCount;
+                yield return Pair(tier, 0f, 4f);
+                yield return Frames(20);
+                for (int f = 0; f < 90 && !zukan.toast.gameObject.activeSelf; f++) yield return null;
+                yield return Frames(20);
+                bool told = zukan.toast.gameObject.activeSelf;
+                if (tier != 3 || strengths.Count == 0) yield return Shot(Path.Combine(dir, $"zukan_toast{tier}.png"), 1179, 2556);
+                strengths.Add($"{tier}+{tier}: 合体{SoundPlayer.MergeCount - merged} 振動{Haptics.Count - shakes} 強さ{Haptics.Last:0.00} お知らせ={told}（{zukan.toastName.text}）");
+                yield return Frames(150);
+                foreach (SweetController sweet in SweetController.All.Where(x => x.Launched).ToArray()) Destroy(sweet.gameObject);
+                yield return Frames(4);
+            }
+            Debug.Log($"[Playtest] 振動とお知らせ: {string.Join(" / ", strengths)} 消えた={!zukan.toast.gameObject.activeSelf}");
+
+            yield return Click("PauseButton");
+            yield return Shot(Path.Combine(dir, "zukan_pause.png"), 1080, 1920);
+            yield return Shot(Path.Combine(dir, "zukan_pause_iphone.png"), 1179, 2556);
+            bool marked = zukan.marks.All(m => m.activeSelf);
+            yield return Click("PauseVibration");
+            bool off = !SoundSettings.VibrationOn;
+            yield return Click("PauseZukanButton");
+            yield return new WaitForSecondsRealtime(0.5f);
+            int fresh = zukan.cells.Count(c => c.fresh.activeSelf);
+            yield return Shot(Path.Combine(dir, "zukan_some.png"), 1080, 1920);
+            yield return Shot(Path.Combine(dir, "zukan_some_iphone.png"), 1179, 2556);
+            yield return Click("ZukanClose");
+            Closed("ずかん → ポーズ", PauseMenu.IsPaused && !zukan.panel.activeSelf);
+            yield return Click("PauseZukanButton");
+            yield return new WaitForSecondsRealtime(0.5f);
+            Debug.Log($"[Playtest] ずかんの NEW: ボタンの札={marked} 1 回目={fresh} 2 回目={zukan.cells.Count(c => c.fresh.activeSelf)} 見たあとのボタンの札={zukan.marks.Any(m => m.activeSelf)} 見つけた数={Known()}");
+            FindFirstObjectByType<PauseMenu>().Back();
+            yield return Click("ResumeButton");
+
+            int count = Haptics.Count, merges = SoundPlayer.MergeCount;
+            yield return Pair(4, 0f, 4f);
+            yield return Frames(60);
+            Debug.Log($"[Playtest] 振動を切ると: 設定オフ={off} 合体{SoundPlayer.MergeCount - merges} 振動{Haptics.Count - count}（0 のまま）");
+            yield return Click("PauseButton");
+            yield return Click("PauseVibration");
+            Debug.Log($"[Playtest] 振動を戻すと: 設定オン={SoundSettings.VibrationOn} 確かめの振動={Haptics.Count - count}");
+
+            StageFlow.Instance.Play(4); // 注文や猫と重ならないか
+            yield return Frames(40);
+            yield return Click("StartButton");
+            yield return Frames(20);
+            yield return Pair(7, 0f, 4f);
+            zukan = FindFirstObjectByType<Zukan>();
+            for (int f = 0; f < 150 && !zukan.toast.gameObject.activeSelf; f++) yield return null;
+            yield return Frames(25);
+            yield return Shot(Path.Combine(dir, "zukan_stage.png"), 1080, 1920);
+            yield return Shot(Path.Combine(dir, "zukan_stage_iphone.png"), 1179, 2556);
+
+            // ずかんができる前からの記録（星）だけがある人。あわせて、全部そろったときの見た目
+            for (int t = 0; t <= 11; t++) Progress.Save($"zukan_{t}", 0);
+            for (int i = 1; i <= 3; i++) Progress.SaveStars(i, 1);
+            StageFlow.Instance.ToTitle();
+            yield return Frames(20);
+            int kept = Known();
+            for (int t = 0; t <= 11; t++) Progress.Save($"zukan_{t}", 2);
+            zukan = FindFirstObjectByType<Zukan>();
+            zukan.Open();
+            yield return Frames(40);
+            yield return Shot(Path.Combine(dir, "zukan_all.png"), 1080, 1920);
+            Debug.Log($"[Playtest] ずかん: 前から遊んでいる人の最初の数={kept} 全部そろうと「{zukan.count.text}」");
+            zukan.Close();
+
+            static int Known() => Enumerable.Range(0, 12).Count(t => Progress.Load($"zukan_{t}") > 0);
+        }
+
         private static IEnumerator CheckPages(string dir)
         {
             static string Seen() => string.Join(" ", StageFlow.Instance.tiles.Select(t => t.label.text));

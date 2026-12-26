@@ -34,6 +34,7 @@ public class MergeSystem : MonoBehaviour
         if (MergeEffect.Instance != null) MergeEffect.Instance.Play(mid, next.radius, next.tier, Camera.main);
         SoundPlayer.Merge(next.tier);
         Biggest = Mathf.Max(Biggest, next.tier);
+        Zukan.OnMet(next, true);
         GiftBox.OnMerged(mid, next.radius);
         if (StageFlow.Instance != null)
         {
@@ -62,6 +63,7 @@ public class MergeSystem : MonoBehaviour
         Finales++;
         Parties++;
         GameManager.Instance.AddScore(FinaleScore);
+        Haptics.Impact(1f);
         StageFlow.Instance.CelebrateFinale(FinaleScore);
     }
 

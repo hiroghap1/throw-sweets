@@ -85,6 +85,7 @@ public class GiftBox : Obstacle
         }
         SoundPlayer.OpenBox();
         if (MergeEffect.Instance != null) MergeEffect.Instance.Play(transform.position, Mathf.Max(Radius, Content.radius), Content.tier, cam);
+        Zukan.OnMet(Content, true);
         MergeSystem.Instance.Appear(Content, transform.position, Vector3.zero, Mathf.Min(1f, Radius / Content.radius));
         Destroy(gameObject);
     }

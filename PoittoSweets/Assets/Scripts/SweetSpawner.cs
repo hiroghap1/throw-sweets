@@ -142,6 +142,7 @@ public class SweetSpawner : MonoBehaviour
     private void Hold(SweetData data, int variant)
     {
         heldVariant = variant;
+        Zukan.OnMet(data, false);
         GameObject go = Instantiate(data.prefab, transform.position + Vector3.up * data.radius, Quaternion.identity);
         go.GetComponent<Rigidbody>().isKinematic = true;
         Current = go.GetComponent<SweetController>();

@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from generate_ui_sprites import OUT_DIR, close_mark, music_mark, pause_mark, sound_mark
+from generate_ui_sprites import OUT_DIR, close_mark, music_mark, pause_mark, sound_mark, vibration_mark
 
 OUT = OUT_DIR / "Panels"
 SS = 2                                                                           # 描くときの倍率
@@ -361,6 +361,8 @@ OTHERS = {
     "MusicOff": lambda: round_button("MusicOff", music_mark, GRAY),
     "SoundOn": lambda: round_button("SoundOn", sound_mark, PINK),
     "SoundOff": lambda: round_button("SoundOff", sound_mark, GRAY),
+    "VibrationOn": lambda: round_button("VibrationOn", vibration_mark, PINK),
+    "VibrationOff": lambda: round_button("VibrationOff", vibration_mark, GRAY),
     "StarOn": lambda: star("StarOn", GOLD, BROWN, .9),
     "StarOff": lambda: star("StarOff", MILK, (196, 168, 148), .3),
     "Check": check,

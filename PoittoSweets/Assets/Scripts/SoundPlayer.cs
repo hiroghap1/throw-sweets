@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// <summary>効果音の再生窓口。シーンに無くても（テストなど）呼び出し側はそのまま動く。</summary>
+/// <summary>効果音の再生窓口。手に伝わる振動（Haptics）も、同じきっかけでここから出す。シーンに無くても（テストなど）呼び出し側はそのまま動く。</summary>
 public class SoundPlayer : MonoBehaviour
 {
     private static SoundPlayer instance;
@@ -101,6 +101,7 @@ public class SoundPlayer : MonoBehaviour
     {
         if (instance == null || instance.mergeClips.Length == 0) return;
         MergeCount++;
+        Haptics.Impact(Mathf.Lerp(0.25f, 1f, (resultTier - 2) / 8f));
         instance.main.PlayOneShot(instance.mergeClips[Mathf.Clamp(resultTier - 2, 0, instance.mergeClips.Length - 1)], 0.85f);
     }
 
@@ -108,6 +109,7 @@ public class SoundPlayer : MonoBehaviour
     {
         if (instance == null) return;
         GameOverCount++;
+        Haptics.Fail();
         instance.main.PlayOneShot(instance.gameOverClip, 0.9f);
         Music.Duck(instance.gameOverClip.length);
     }
@@ -130,6 +132,7 @@ public class SoundPlayer : MonoBehaviour
     {
         if (instance == null) return;
         OpenBoxCount++;
+        Haptics.Impact(0.6f);
         instance.main.PlayOneShot(instance.openBoxClip, 0.85f);
     }
 
@@ -154,6 +157,7 @@ public class SoundPlayer : MonoBehaviour
     {
         if (instance == null) return;
         PunchCount++;
+        Haptics.Impact(0.7f);
         instance.main.PlayOneShot(instance.punchClip, 0.9f);
     }
 
@@ -191,6 +195,7 @@ public class SoundPlayer : MonoBehaviour
     {
         if (instance == null) return;
         ClearCount++;
+        Haptics.Success();
         instance.main.PlayOneShot(instance.clearClip, 0.9f);
         Music.Duck(instance.clearClip.length);
     }

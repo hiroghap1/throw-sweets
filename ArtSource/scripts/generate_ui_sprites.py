@@ -57,6 +57,16 @@ def sound_mark(d, s):
         d.arc([*p(.525 - r, .5 - r), *p(.525 + r, .5 + r)], -48, 48, fill=CREAM, width=round(s * .042))
 
 
+def vibration_mark(d, s):
+    """スマホと、両わきに広がるふるえ"""
+    p = lambda x, y: (s * x, s * y)
+    w = round(s * .042)
+    d.rounded_rectangle([*p(.405, .325), *p(.595, .675)], radius=s * .040, fill=CREAM)
+    for r in (.170, .250):
+        for a in (0, 180):
+            d.arc([*p(.5 - r, .5 - r), *p(.5 + r, .5 + r)], a - 34, a + 34, fill=CREAM, width=w)
+
+
 def rounded(size, radius, fill, border=None, border_w=0):
     s = size * SS
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))

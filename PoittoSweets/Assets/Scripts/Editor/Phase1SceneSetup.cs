@@ -944,12 +944,15 @@ public static class Phase1SceneSetup
         BuildResultPanel(hud, flow, scoreFont, labelFont);
         BuildSelectPanel(hud, flow, tiers, scoreFont, labelFont);
         BuildIntroPanel(hud, flow, scoreFont, labelFont);
-        TitleView title = BuildTitle(hud, flow);
+        Zukan zukan = hud.AddComponent<Zukan>();
+        TitleView title = BuildTitle(hud, flow, zukan);
 
         ItemBar items = BuildItems(hud, flow, spawner, scoreFont, labelFont);
-        BuildPauseMenu(hud, pauseImage, title, scoreFont, labelFont);
+        BuildPauseMenu(hud, pauseImage, title, zukan, scoreFont, labelFont);
         BuildHowTo(hud, title, tiers, scoreFont, labelFont);
+        BuildZukan(hud, zukan, scoreFont, labelFont);
         Tutorial tutorial = BuildTutorial(hud, flow);
+        BuildZukanToast(hud, zukan, tutorial, labelFont);
         BuildUiFx(hud, flow, scoreFont);
         foreach (Image x in hud.GetComponentsInChildren<Image>(true).Where(i => i.name.EndsWith("Close"))) x.transform.SetAsLastSibling(); // カードに座る猫より手前
         foreach (Squish button in hud.GetComponentsInChildren<Squish>(true)) button.sound = ButtonSound(button.name);
@@ -964,7 +967,7 @@ public static class Phase1SceneSetup
 
     // TMP 既定フォントのマテリアルを複製し、縁取り付きにする
     // 一時停止メニュー: 暗幕の上に NEXT カードと同じ見た目のカードを出す
-    private static void BuildPauseMenu(GameObject hud, Image pauseImage, TitleView title, Material scoreFont, Material labelFont)
+    private static void BuildPauseMenu(GameObject hud, Image pauseImage, TitleView title, Zukan zukan, Material scoreFont, Material labelFont)
     {
         var (veil, inner, _) = CreatePanel(hud, "PausePanel", "Pause", "PAUSE", new Vector2(680, 1120), scoreFont);
 
@@ -972,15 +975,21 @@ public static class Phase1SceneSetup
         menu.panel = veil.gameObject;
         menu.pauseButton = pauseImage.rectTransform;
         menu.title = title;
+        menu.zukan = zukan;
         menu.otherButtons = new[] { "NextCard", "SwapBadge", "RainbowButton", "PawButton" }.Select(n => GameObject.Find(n).GetComponent<RectTransform>()).ToArray();
         AddButton(pauseImage, menu.Pause);
         AddButton(CreateMenuButton(inner, "ResumeButton", "RESUME", 346, "Pink", labelFont), menu.Resume);
         AddButton(CreateMenuButton(inner, "RetryButton", "RETRY", 182, "Green", labelFont), menu.Retry);
         AddButton(CreateMenuButton(inner, "StagesButton", "STAGES", 18, "Caramel", labelFont), menu.ToStages);
-        AddButton(CreateMenuButton(inner, "PauseHowToButton", TitleView.HowToTitle, -146, "Pink", labelFont), title.OpenHowTo);
         var mid = new Vector2(0.5f, 0.5f);
-        CreateSoundToggle(inner, "PauseMusic", true, mid, new Vector2(-100, -326), 160);
-        CreateSoundToggle(inner, "PauseSound", false, mid, new Vector2(100, -326), 160);
+        Image how = CreateSmallButton(inner, "PauseHowToButton", TitleView.HowToTitle, "Pink", new Vector2(-121, -146), new Vector2(232, 124), 40, labelFont);
+        AddButton(how, title.OpenHowTo);
+        Image book = CreateSmallButton(inner, "PauseZukanButton", Zukan.Short, "Green", new Vector2(121, -146), new Vector2(232, 124), 46, labelFont);
+        AddButton(book, zukan.Open);
+        zukan.marks = zukan.marks.Append(CreateNew(book.transform, new Vector2(88, 56))).ToArray();
+        CreateSoundToggle(inner, "PauseMusic", SoundToggle.Kind.Music, mid, new Vector2(-172, -322), 154);
+        CreateSoundToggle(inner, "PauseSound", SoundToggle.Kind.Effects, mid, new Vector2(0, -322), 154);
+        CreateSoundToggle(inner, "PauseVibration", SoundToggle.Kind.Vibration, mid, new Vector2(172, -322), 154);
         veil.gameObject.SetActive(false);
 
         var events = new GameObject("EventSystem");
@@ -989,7 +998,7 @@ public static class Phase1SceneSetup
     }
 
     // タイトル: 奥のケーキの下にロゴ、手前に猫 3 びき。並べ方は画面の形で変わるので TitleView が決める
-    private static TitleView BuildTitle(GameObject hud, StageFlow flow)
+    private static TitleView BuildTitle(GameObject hud, StageFlow flow, Zukan zukan)
     {
         var mid = new Vector2(0.5f, 0.5f);
         var title = hud.AddComponent<TitleView>();
@@ -1012,9 +1021,11 @@ public static class Phase1SceneSetup
         Image start = CreatePuff(title.buttons, "TitleStartButton", "ButtonPink", mid, new Vector2(0, 50), new Vector2(520, 156));
         CreateText(start.transform, "Label", "START", 76, mid, new Vector2(0, 5), new Vector2(480, 110), HudCream);
         AddButton(start, title.Begin);
-        Image how = CreatePuff(title.buttons, "TitleHowToButton", "ButtonCaramel", mid, new Vector2(0, -84), new Vector2(330, 88));
-        CreateText(how.transform, "Label", TitleView.HowToTitle, 42, mid, new Vector2(0, 4), new Vector2(310, 70), HudCream);
+        Image how = CreateSmallButton(title.buttons, "TitleHowToButton", TitleView.HowToTitle, "Caramel", new Vector2(-139, -84), new Vector2(262, 88), 40, null);
         AddButton(how, title.OpenHowTo);
+        Image book = CreateSmallButton(title.buttons, "TitleZukanButton", Zukan.Short, "Green", new Vector2(139, -84), new Vector2(262, 88), 40, null);
+        AddButton(book, zukan.Open);
+        zukan.marks = new[] { CreateNew(book.transform, new Vector2(112, 36)) };
 
         title.sweet = CreateRaw(title.panel, "TossedSweet", Vector2.zero, 190);
         RectTransform cover = Layer(title.panel, "Cover");
@@ -1088,6 +1099,77 @@ public static class Phase1SceneSetup
         veil.gameObject.SetActive(false);
     }
 
+    // おかしずかん: 育つ順に 11 種類と、にじいろマカロン。中身は開くたびに Zukan が書き込む
+    private static void BuildZukan(GameObject hud, Zukan zukan, Material scoreFont, Material labelFont)
+    {
+        var mid = new Vector2(0.5f, 0.5f);
+        var (veil, inner, _) = CreatePanel(hud, "ZukanPanel", "HowTo", Zukan.Title, new Vector2(860, 1500), scoreFont);
+        zukan.panel = veil.gameObject;
+        zukan.card = (RectTransform)inner.parent;
+        zukan.silhouette = LoadSilhouette();
+        zukan.count = CreateText(inner, "Count", "", 44, mid, new Vector2(0, 590), new Vector2(660, 60), HudBrown);
+        FitText(zukan.count, 28, 44);
+        zukan.cells = new Zukan.Cell[12];
+        for (int i = 0; i < zukan.cells.Length; i++)
+        {
+            bool rainbow = i == zukan.cells.Length - 1;
+            Image tile = CreatePuff(inner, $"Zukan{i + 1}", rainbow ? "TileHoney" : "TileRose", mid, new Vector2((i % 3 - 1) * 236, 424 - i / 3 * 250), new Vector2(216, 236));
+            var cell = new Zukan.Cell { root = tile.rectTransform, icon = CreateRaw(tile.transform, "Icon", new Vector2(0, 28), 138) };
+            if (!rainbow) CreateText(tile.transform, "Number", $"{i + 1}", 30, mid, new Vector2(-81, 90), new Vector2(50, 40), HudPink);
+            cell.label = CreateText(tile.transform, "Name", "", 28, mid, new Vector2(0, -74), new Vector2(204, 76), HudBrown);
+            FitText(cell.label, 20, 28);
+            cell.label.lineSpacing = -24f;
+            cell.fresh = CreateNew(tile.transform, new Vector2(70, 102));
+            zukan.cells[i] = cell;
+        }
+        for (int i = 0; i < 10; i++) // となりへ育つ矢印。段の終わりは、番号でつながりがわかる
+            if (i % 3 < 2) CreateText(inner, $"Arrow{i}", "→", 40, mid, new Vector2((i % 3 - 0.5f) * 236, 452 - i / 3 * 250), new Vector2(60, 60), HudPink);
+        AddButton(CreateMenuButton(inner, "ZukanOkButton", "OK", -546, "Pink", labelFont), zukan.Close);
+        veil.gameObject.SetActive(false);
+    }
+
+    // はじめてのお菓子を作ったときのお知らせ。遊ぶ手をじゃましないよう、触っても反応しない
+    private static void BuildZukanToast(GameObject hud, Zukan zukan, Tutorial tutorial, Material labelFont)
+    {
+        var mid = new Vector2(0.5f, 0.5f);
+        zukan.tutorial = tutorial;
+        Image toast = CreatePuff(hud.transform, "ZukanToast", "TileHoney", new Vector2(0.5f, 1f), Vector2.zero, new Vector2(470, 138));
+        toast.transform.SetSiblingIndex(tutorial.bubble.GetSiblingIndex()); // ポーズや結果の画面より後ろ
+        toast.rectTransform.pivot = mid;
+        toast.rectTransform.anchoredPosition = new Vector2(0, -470);
+        zukan.toast = toast.rectTransform;
+        zukan.toastGroup = toast.gameObject.AddComponent<CanvasGroup>();
+        zukan.toastGroup.blocksRaycasts = false;
+        zukan.toastIcon = CreateRaw(toast.transform, "Icon", new Vector2(-160, 2), 124);
+        CreateText(toast.transform, "New", Zukan.New, 30, mid, new Vector2(66, 30), new Vector2(310, 44), HudPink);
+        zukan.toastName = CreateText(toast.transform, "Name", "", 42, mid, new Vector2(66, -22), new Vector2(310, 60), HudBrown);
+        FitText(zukan.toastName, 24, 42);
+        toast.gameObject.SetActive(false);
+    }
+
+    private static Material LoadSilhouette()
+    {
+        const string path = "Assets/Materials/UISilhouette.mat";
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (mat != null) return mat;
+        System.IO.Directory.CreateDirectory("Assets/Materials");
+        mat = new Material(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/UISilhouette.shader"));
+        AssetDatabase.CreateAsset(mat, path);
+        return mat;
+    }
+
+    // 「NEW」の小さな札
+    private static GameObject CreateNew(Transform parent, Vector2 pos) =>
+        CreateSmallButton(parent, "New", "NEW", "Pink", pos, new Vector2(84, 42), 24, null).gameObject;
+
+    private static Image CreateSmallButton(Transform parent, string name, string label, string color, Vector2 pos, Vector2 size, float fontSize, Material font)
+    {
+        var mid = new Vector2(0.5f, 0.5f);
+        Image image = CreatePuff(parent, name, "Button" + color, mid, pos, size);
+        CreateText(image.transform, "Label", label, fontSize, mid, new Vector2(0, size.y * 0.04f), size - new Vector2(16, 8), HudCream, font).textWrappingMode = TextWrappingModes.NoWrap;
+        return image;
+    }
+
     // ステージ 1 のお手本: 注文カードの下に猫のことば、手元に肉球
     private static Tutorial BuildTutorial(GameObject hud, StageFlow flow)
     {
@@ -1112,13 +1194,13 @@ public static class Phase1SceneSetup
         return tutorial;
     }
 
-    // 音楽・効果音の入り切り。ポーズ画面とステージ選択に置く
-    private static void CreateSoundToggle(Transform parent, string name, bool music, Vector2 anchor, Vector2 pos, float size)
+    // 音楽・効果音・振動の入り切り。ポーズ画面とステージ選択（音だけ）に置く
+    private static void CreateSoundToggle(Transform parent, string name, SoundToggle.Kind kind, Vector2 anchor, Vector2 pos, float size)
     {
-        string art = music ? "Music" : "Sound";
+        string art = kind switch { SoundToggle.Kind.Music => "Music", SoundToggle.Kind.Effects => "Sound", _ => "Vibration" };
         Image image = CreateImage(parent, name, PanelPath(art + "On"), anchor, pos, Vector2.one * size, Image.Type.Simple);
         var toggle = image.gameObject.AddComponent<SoundToggle>();
-        toggle.music = music;
+        toggle.kind = kind;
         toggle.on = image.sprite;
         toggle.off = LoadPanel(art + "Off");
         AddButton(image, toggle.Toggle);
@@ -1471,7 +1553,7 @@ public static class Phase1SceneSetup
 
     // 画面に出す日本語。ここに無い文字は表示できないので、文言を増やしたら足す
     private static string JapaneseText => FixedText + string.Concat(Items.Info.Select(i => i.name + i.text)).Replace("\n", "") + string.Concat(Stages.CatNames) + string.Concat(Stages.All.Select(s => s.wish + Stages.TipText(s.tip))).Replace("\n", "")
-        + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + string.Concat(LoadTiers().Select(t => t.displayName)) + Ascii;
+        + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + Zukan.Title + Zukan.Unknown + Zukan.Found + Zukan.Complete + Zukan.New + string.Concat(LoadTiers().Select(t => t.displayName)) + Ascii;
     private static readonly string Ascii = string.Concat(Enumerable.Range(0x20, 0x5F).Select(c => (char)c)) + "×＋→";
     private const string EndlessGoal = "大きなケーキで\nパーティー！";
     private const string FixedText = "いちばん 大きな お菓子あと これだけ！しんきろく！回大きなケーキでパティおなか すいたにゃ…少ない数でクリアすると 星アップ！いいね！すごい！さいこう！てんさい！投以内投でクリア！パーフェクト！あと投へらすと つもう一度チャレンジ！あとつで プレゼント！プレゼントだにゃ！0123456789";
@@ -1502,8 +1584,8 @@ public static class Phase1SceneSetup
         var (veil, inner, _) = CreatePanel(hud, "SelectPanel", "Select", "STAGE", new Vector2(900, 1500), scoreFont);
         flow.selectPanel = veil.gameObject;
         for (int c = 0; c < 3; c++) CreateCat(inner.parent, $"Cat{c}", c, new Vector2(0.5f, 1f), new Vector2((c - 1) * 280, -8), 230);
-        CreateSoundToggle(inner.parent, "SelectMusic", true, new Vector2(0f, 1f), new Vector2(40, -48), 116);
-        CreateSoundToggle(inner.parent, "SelectSound", false, new Vector2(0f, 1f), new Vector2(158, -48), 116);
+        CreateSoundToggle(inner.parent, "SelectMusic", SoundToggle.Kind.Music, new Vector2(0f, 1f), new Vector2(40, -48), 116);
+        CreateSoundToggle(inner.parent, "SelectSound", SoundToggle.Kind.Effects, new Vector2(0f, 1f), new Vector2(158, -48), 116);
         Vector2 top = new(0.5f, 1f), mid = new(0.5f, 0.5f), bottom = new(0.5f, 0f);
 
         flow.tabs = Enumerable.Range(0, Stages.PageStars.Length).Select(p =>
