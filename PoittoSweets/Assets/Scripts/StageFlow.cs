@@ -514,10 +514,10 @@ public class StageFlow : MonoBehaviour
                 if (k >= orders.Length) continue;
                 SetIcon(tile.icons[k], MergeSystem.Instance.tiers[orders[k].tier - 1]);
                 bool two = orders.Length > 1, tight = two && orders.Any(o => o.count > 1); // 2 品のときは、数が となりの絵に重ならないように詰める
-                tile.icons[k].rectTransform.anchoredPosition = new Vector2(!two ? 0f : tight ? (k == 0 ? -68f : 68f) : k * 114f - 57f, 2f);
+                tile.icons[k].rectTransform.anchoredPosition = new Vector2(!two ? (orders[k].count > 1 ? -22f : 0f) : tight ? (k == 0 ? -68f : 68f) : k * 114f - 57f, 2f);
                 tile.icons[k].rectTransform.sizeDelta = Vector2.one * (!two ? 128f : tight ? 90f : 112f);
                 tile.counts[k].text = orders[k].count > 1 ? $"×{orders[k].count}" : "";
-                tile.counts[k].rectTransform.anchoredPosition = new Vector2(tight ? 68f : 38f, tight ? -8f : 6f);
+                tile.counts[k].rectTransform.anchoredPosition = new Vector2(tight ? 68f : 58f, tight ? -8f : 2f);
             }
         }
     }

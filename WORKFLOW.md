@@ -269,7 +269,7 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
   - 箱・プリン・ねずみの共通部分は `Obstacle.cs`。新しい仕掛けはこれを継ぐと、点線・跳ね返り・音・ボットの先読みが自動でつながる
 - [x] ステージ選択は 10 ステージずつの 3 ページ。2 ページ目は星 10 個、3 ページ目は 25 個で開く（`Stages.PageStars`）。升目は 1 ページ分だけ作り、中身を `StageFlow.ShowPage` で入れ替える
   - 確認は `Playtest.Run` に `-playtestOnly toys`（ページ・プリン・ねずみと、11〜30 の全ステージの画像）
-  - 投げる数と星の基準は `BalanceSim` で測って決める。目安: 狙うボットで成功 95% 以上・星 3 が 30〜50%
+  - 投げる数と星の基準は `BalanceSim` で測って決める。目安: 狙うボットで成功 95% 前後（10・20・30 は 80〜85%）・星 3 が 25〜50%
 - [x] 遊んでいる間の BGM「ぽいっと マーチ」（`python3 ArtSource/scripts/generate_bgm_play.py`。ハ長調、40 小節 約 81 秒）。タイトルとステージ選択は「おかしの カフェ」。切り替えは `Music.cs`（`StageFlow.Playing` で決まり、前の曲が小さくなってから次の曲が頭から始まる）。確認は `Playtest` の `CheckMusic`
 - [x] BGM「おかしの カフェ」（`python3 ArtSource/scripts/generate_bgm.py`。ハ長調、32 小節 約 83 秒でつなぎ目なくくり返す）。再生は `Music.cs`: リトライしても途切れない、ポーズ中とクリアの音の間は小さくなる、ほかのアプリで音楽を聴いているときは鳴らさない
 - [x] 音楽・効果音の入り切り（ポーズ画面とステージ選択。`SoundToggle.cs` / `SoundSettings.cs`、端末に保存）
