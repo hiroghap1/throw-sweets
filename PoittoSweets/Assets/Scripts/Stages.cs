@@ -25,16 +25,37 @@ public static class Stages
         /// <summary>猫のことば</summary>
         public string wish;
         /// <summary>始める前のヒント</summary>
-        public string hint = "NEXTをタップすると 入れ替え！";
+        public Tip tip;
         /// <summary>カウンターに置く箱。中身のティア、あと何回で開くか（2 = リボンつき）、場所</summary>
         public (int tier, int locks, float x, float z)[] boxes = { };
-        /// <summary>最後のステージ: 奥のケーキのまわりで、みんなでお祝いする</summary>
+        /// <summary>道をふさぐプリン。何回ぶつけると消えるか（1〜3。大きさも変わる）、場所</summary>
+        public (int size, float x, float z)[] puddings = { };
+        /// <summary>左右に走りまわるねずみ。速さ（m/s）、場所</summary>
+        public (float speed, float z)[] mice = { };
+        /// <summary>区切りのステージ: 奥のケーキのまわりで、みんなでお祝いする</summary>
         public bool party;
 
         public int Stars(int used) => used <= star3 ? 3 : used <= star2 ? 2 : 1;
     }
 
-    private const string BoxHint = "箱のとなりで くっつけると ひらく！", RibbonHint = "リボンの箱は 2回で ひらく！";
+    public enum Tip { Swap, Box, Ribbon, Pudding, Mouse, Jump }
+
+    public static string TipText(Tip tip) => tip switch
+    {
+        Tip.Box => "となりで くっつけると ひらく！",
+        Tip.Ribbon => "リボンは 2回で ひらく！",
+        Tip.Pudding => "ぶつけると 小さくなるにゃ！",
+        Tip.Mouse => "ねずみの すきまを ねらって！",
+        Tip.Jump => "高く なげると とびこえる！",
+        _ => "NEXTをタップすると 入れ替え！",
+    };
+
+    /// <summary>ステージ選択の 1 ページに並ぶ数</summary>
+    public const int PerPage = 10;
+    /// <summary>ページが開くのに必要な、星の合計</summary>
+    public static readonly int[] PageStars = { 0, 10, 25 };
+    public static int Page(int stage) => (stage - 1) / PerPage;
+    public static bool IsOpen(int page) => Progress.TotalStars >= PageStars[page];
 
     public static readonly Stage[] All =
     {
@@ -55,24 +76,89 @@ public static class Stages
             cat = 1, wish = "きょうは ごほうび！\nショートケーキが\nいいにゃ！" },
         // 箱: 開けると、残り半分で済む
         new() { orders = new[] { (7, 1) }, bag = new[] { 1, 2, 2, 3, 3, 4, 4 }, throws = 32, star3 = 15, star2 = 22,
-            boxes = new[] { (6, 1, 0f, 5.4f) }, hint = BoxHint,
+            boxes = new[] { (6, 1, 0f, 5.4f) }, tip = Tip.Box,
             cat = 2, wish = "箱の中の お菓子を\nおこして\nほしいにゃ！" },
         // 箱が 2 つ
         new() { orders = new[] { (6, 2) }, bag = new[] { 1, 2, 2, 3, 3, 4, 4 }, throws = 24, star3 = 14, star2 = 17,
-            boxes = new[] { (5, 1, -1.1f, 5.4f), (5, 1, 1.1f, 5.4f) }, hint = BoxHint,
+            boxes = new[] { (5, 1, -1.1f, 5.4f), (5, 1, 1.1f, 5.4f) }, tip = Tip.Box,
             cat = 0, wish = "いちごロール\n2本 ほしいにゃ！\nぜったい 2本！" },
         // リボンの箱（2 回で開く）
         new() { orders = new[] { (8, 1) }, bag = new[] { 2, 3, 3, 4, 4, 5 }, throws = 40, star3 = 20, star2 = 26,
-            boxes = new[] { (7, 2, 0f, 5.0f) }, hint = RibbonHint,
+            boxes = new[] { (7, 2, 0f, 5.0f) }, tip = Tip.Ribbon,
             cat = 1, wish = "リボンの箱を\nあけるの\nてつだってにゃ！" },
         // リボンの箱と、ふつうの箱
         new() { orders = new[] { (9, 1) }, bag = new[] { 3, 3, 4, 4, 5, 5 }, throws = 48, star3 = 23, star2 = 33,
-            boxes = new[] { (8, 2, 0f, 5.8f), (6, 1, -1.5f, 4.0f), (6, 1, 1.5f, 4.0f) }, hint = RibbonHint,
+            boxes = new[] { (8, 2, 0f, 5.8f), (6, 1, -1.5f, 4.0f), (6, 1, 1.5f, 4.0f) }, tip = Tip.Ribbon,
             cat = 2, wish = "チョコの\n2だんケーキ！\nゆめみたいにゃ〜" },
         // グランドいちごケーキ。箱を全部開けておけば、最後のひと押しで次々に合わさる
         new() { orders = new[] { (11, 1) }, bag = new[] { 4, 4, 5, 5, 6, 6 }, throws = 28, star3 = 13, star2 = 19,
-            boxes = new[] { (10, 2, 0f, 6.7f), (9, 2, -1.3f, 5.2f), (8, 1, 1.3f, 5.2f) }, hint = RibbonHint, party = true,
+            boxes = new[] { (10, 2, 0f, 6.7f), (9, 2, -1.3f, 5.2f), (8, 1, 1.3f, 5.2f) }, tip = Tip.Ribbon, party = true,
             cat = 0, wish = "みんなで パーティー！\nいちばん 大きな\nケーキが いいにゃ！" },
+
+        // ---- 11〜20: ぶつけると小さくなるプリン ----
+        new() { orders = new[] { (5, 1) }, bag = new[] { 1, 2, 2, 3, 3 }, throws = 24, star3 = 12, star2 = 16,
+            puddings = new[] { (3, 0f, 4.8f) }, tip = Tip.Pudding,
+            cat = 1, wish = "ぷるぷるの\nプリンが\nとおせんぼにゃ！" },
+        new() { orders = new[] { (4, 3) }, bag = new[] { 1, 1, 2, 2, 3, 3 }, throws = 30, star3 = 16, star2 = 21,
+            puddings = new[] { (2, -1.2f, 4.6f), (2, 1.2f, 4.6f) }, tip = Tip.Pudding,
+            cat = 2, wish = "カップケーキを\n3こ！\nみんなの ぶんにゃ" },
+        new() { orders = new[] { (7, 1) }, bag = new[] { 2, 2, 3, 3, 4, 4 }, throws = 32, star3 = 18, star2 = 24,
+            puddings = new[] { (1, -1.5f, 4.2f), (2, 0f, 4.8f), (1, 1.5f, 4.2f) }, tip = Tip.Pudding,
+            cat = 0, wish = "プリンの むこうに\nぽいっと\nしてほしいにゃ" },
+        // プリンの奥に箱。先にプリンをどかす
+        new() { orders = new[] { (7, 1) }, bag = new[] { 1, 2, 2, 3, 3, 4 }, throws = 32, star3 = 16, star2 = 23,
+            boxes = new[] { (6, 1, 0f, 6.2f) }, puddings = new[] { (3, 0f, 4.4f) }, tip = Tip.Box,
+            cat = 1, wish = "プリンの うしろに\n箱が\nかくれてるにゃ！" },
+        new() { orders = new[] { (8, 1) }, bag = new[] { 2, 3, 3, 4, 4, 5, 5 }, throws = 42, star3 = 25, star2 = 33,
+            puddings = new[] { (3, -1.1f, 4.6f), (3, 1.1f, 4.6f) }, tip = Tip.Jump,
+            cat = 2, wish = "おきゃくさまに\nショートケーキを\nだすにゃ！" },
+        new() { orders = new[] { (6, 2) }, bag = new[] { 1, 2, 2, 3, 3, 4, 4 }, throws = 28, star3 = 15, star2 = 20,
+            boxes = new[] { (5, 2, -1.3f, 5.6f), (5, 2, 1.3f, 5.6f) }, puddings = new[] { (2, 0f, 4.4f) }, tip = Tip.Ribbon,
+            cat = 0, wish = "リボンの箱が\nふたつ！\nわくわくするにゃ" },
+        new() { orders = new[] { (5, 2), (7, 1) }, bag = new[] { 2, 2, 3, 3, 4, 4 }, throws = 42, star3 = 25, star2 = 33,
+            puddings = new[] { (2, -1.4f, 5.2f), (3, 0f, 4.2f), (2, 1.4f, 5.2f) }, tip = Tip.Pudding,
+            cat = 1, wish = "チョコの おやつを\nいっぱい\n食べたいにゃ〜" },
+        new() { orders = new[] { (8, 1) }, bag = new[] { 2, 3, 3, 4, 4, 5 }, throws = 40, star3 = 20, star2 = 27,
+            boxes = new[] { (7, 2, 0f, 6.0f) }, puddings = new[] { (2, -1.0f, 4.4f), (2, 1.0f, 4.4f) }, tip = Tip.Ribbon,
+            cat = 2, wish = "ぷるぷるの\nむこうに\nおたからにゃ！" },
+        new() { orders = new[] { (9, 1) }, bag = new[] { 3, 3, 4, 4, 5, 5 }, throws = 50, star3 = 26, star2 = 36,
+            boxes = new[] { (8, 2, 0f, 6.4f), (6, 1, 1.5f, 5.0f) }, puddings = new[] { (3, -0.9f, 4.4f) }, tip = Tip.Ribbon,
+            cat = 0, wish = "おたんじょうびの\n2だんケーキを\nおねがいにゃ！" },
+        new() { orders = new[] { (11, 1) }, bag = new[] { 4, 4, 5, 5, 6, 6 }, throws = 34, star3 = 17, star2 = 24,
+            boxes = new[] { (10, 2, 0f, 6.7f), (9, 2, -1.3f, 5.2f), (8, 1, 1.3f, 5.2f) }, puddings = new[] { (3, 0f, 3.9f) }, tip = Tip.Pudding, party = true,
+            cat = 1, wish = "プリンパーティー！\n大きな ケーキも\nわすれずににゃ" },
+
+        // ---- 21〜30: 左右に走りまわる、ゼンマイのねずみ ----
+        new() { orders = new[] { (5, 1) }, bag = new[] { 1, 2, 2, 3, 3 }, throws = 24, star3 = 12, star2 = 16,
+            mice = new[] { (1.1f, 4.4f) }, tip = Tip.Mouse,
+            cat = 2, wish = "ゼンマイねずみが\nはしりだしたにゃ！\nまてまて〜！" },
+        new() { orders = new[] { (6, 2) }, bag = new[] { 2, 2, 3, 3, 4, 4 }, throws = 34, star3 = 20, star2 = 26,
+            mice = new[] { (1.6f, 4.0f) }, tip = Tip.Jump,
+            cat = 0, wish = "ねずみに\nまけないで\nロールケーキ 2本！" },
+        new() { orders = new[] { (4, 2), (6, 1) }, bag = new[] { 1, 1, 2, 2, 3, 3 }, throws = 36, star3 = 22, star2 = 28,
+            mice = new[] { (1.2f, 3.4f), (1.2f, 5.0f) }, tip = Tip.Mouse,
+            cat = 1, wish = "ねずみが 2ひき！\nめが まわるにゃ〜" },
+        new() { orders = new[] { (7, 1) }, bag = new[] { 1, 2, 2, 3, 3, 4, 4 }, throws = 32, star3 = 16, star2 = 23,
+            boxes = new[] { (6, 1, 0f, 5.8f) }, mice = new[] { (1.5f, 4.0f) }, tip = Tip.Box,
+            cat = 2, wish = "ねずみが 箱を\nまもってるにゃ！\nあけてほしいにゃ" },
+        new() { orders = new[] { (8, 1) }, bag = new[] { 2, 3, 3, 4, 4, 5, 5 }, throws = 42, star3 = 25, star2 = 33,
+            puddings = new[] { (2, -1.2f, 5.0f), (2, 1.2f, 5.0f) }, mice = new[] { (1.4f, 3.6f) }, tip = Tip.Pudding,
+            cat = 0, wish = "プリンと ねずみの\nおいかけっこ\nたのしいにゃ！" },
+        new() { orders = new[] { (7, 2) }, bag = new[] { 2, 3, 3, 4, 4, 5 }, throws = 42, star3 = 25, star2 = 33,
+            boxes = new[] { (6, 1, -1.3f, 5.6f), (6, 1, 1.3f, 5.6f) }, mice = new[] { (1.8f, 4.0f) }, tip = Tip.Jump,
+            cat = 1, wish = "チョコロールを\n2本！\nはんぶんこにゃ" },
+        new() { orders = new[] { (9, 1) }, bag = new[] { 3, 3, 4, 4, 5, 5 }, throws = 50, star3 = 26, star2 = 36,
+            boxes = new[] { (8, 2, 0f, 6.2f) }, mice = new[] { (1.3f, 3.4f), (1.3f, 4.6f) }, tip = Tip.Ribbon,
+            cat = 2, wish = "2だんケーキで\nおいわい\nするんだにゃ！" },
+        new() { orders = new[] { (6, 1), (8, 1) }, bag = new[] { 2, 3, 3, 4, 4, 5, 5 }, throws = 50, star3 = 30, star2 = 40,
+            puddings = new[] { (3, 0f, 5.2f) }, mice = new[] { (2.0f, 3.6f) }, tip = Tip.Mouse,
+            cat = 0, wish = "はやい ねずみに\nきをつけて\nほしいにゃ！" },
+        new() { orders = new[] { (10, 1) }, bag = new[] { 3, 4, 4, 5, 5, 6 }, throws = 54, star3 = 28, star2 = 38,
+            boxes = new[] { (9, 2, 0f, 6.5f), (7, 1, -1.4f, 5.0f) }, puddings = new[] { (2, 1.2f, 4.8f) }, mice = new[] { (1.5f, 3.4f) }, tip = Tip.Ribbon,
+            cat = 1, wish = "まんまるの\nいちごケーキ！\nひとりじめにゃ" },
+        new() { orders = new[] { (11, 1) }, bag = new[] { 4, 4, 5, 5, 6, 6 }, throws = 36, star3 = 18, star2 = 25,
+            boxes = new[] { (10, 2, 0f, 6.7f), (9, 2, -1.3f, 5.2f), (8, 1, 1.3f, 5.2f) }, mice = new[] { (1.6f, 3.6f) }, tip = Tip.Jump, party = true,
+            cat = 2, wish = "ねずみも いっしょに\nいちばん 大きな\nパーティーにゃ！" },
     };
 }
 
@@ -81,6 +167,16 @@ public static class Progress
 {
     public static int Stars(int stage) => Load($"stars_{stage}");
     public static int Best => Load("best_endless");
+    /// <summary>ステージごとの記録の合計。ステージ選択のページが開く条件に使う</summary>
+    public static int TotalStars
+    {
+        get
+        {
+            int sum = 0;
+            for (int i = 1; i <= Stages.All.Length; i++) sum += Stars(i);
+            return sum;
+        }
+    }
 
     public static void SaveStars(int stage, int stars)
     {

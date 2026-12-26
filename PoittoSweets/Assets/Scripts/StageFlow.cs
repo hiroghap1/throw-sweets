@@ -33,7 +33,22 @@ public class StageFlow : MonoBehaviour
     [Serializable]
     public class Tile
     {
+        public GameObject root;
+        public TextMeshProUGUI label;
+        public RawImage[] icons;
+        public TextMeshProUGUI[] counts;
         public Image[] stars;
+    }
+
+    [Serializable]
+    public class Tab
+    {
+        public RectTransform root;
+        public Image art;
+        public TextMeshProUGUI label;
+        [Tooltip("まだ開いていないときの、錠前と「あと何個」")]
+        public GameObject locked;
+        public TextMeshProUGUI need;
     }
 
     [Header("遊んでいる間の表示")]
@@ -50,6 +65,8 @@ public class StageFlow : MonoBehaviour
     [Tooltip("注文した猫")]
     public CatView cat;
     public GiftBox boxPrefab;
+    public Pudding puddingPrefab;
+    public ToyMouse mousePrefab;
 
     [Tooltip("いまクリアすればもらえる星")]
     public Image[] liveStars;
@@ -68,10 +85,16 @@ public class StageFlow : MonoBehaviour
     public Sprite[] nameTags;
     public TextMeshProUGUI introNameText;
     public TextMeshProUGUI introHint;
+    [Tooltip("ヒントの横に出す、仕掛けの絵。Stages.Tip の順（仕掛けでないものは空）")]
+    public Texture2D[] tipPictures;
+    public RawImage introTip;
 
     [Header("ステージ選択")]
     public GameObject selectPanel;
+    [Tooltip("1 ページ分。中身は選んだページに合わせて入れ替える")]
     public Tile[] tiles;
+    public Tab[] tabs;
+    public Sprite tabOn, tabOff, tabLocked;
     public TextMeshProUGUI bestText;
 
     [Header("結果")]
@@ -126,7 +149,7 @@ public class StageFlow : MonoBehaviour
         showIntro = false;
         if (Current == Select)
         {
-            for (int i = 0; i < tiles.Length; i++) SetStars(tiles[i].stars, Progress.Stars(i + 1));
+            OpenSelect();
             bestText.text = Progress.Best > 0 ? $"BEST {Progress.Best:N0}" : "";
             StartCoroutine(items.Fill(selectGauge, 0));
         }
@@ -136,6 +159,8 @@ public class StageFlow : MonoBehaviour
         cat.Set(Stage.cat, CatView.Mood.Wait);
         foreach (var (tier, locks, x, z) in Stage.boxes)
             Instantiate(boxPrefab).Setup(MergeSystem.Instance.tiers[tier - 1], locks, x, z);
+        foreach (var (size, x, z) in Stage.puddings) Instantiate(puddingPrefab).Setup(size, x, z);
+        for (int i = 0; i < Stage.mice.Length; i++) Instantiate(mousePrefab).Setup(Stage.mice[i].speed, Stage.mice[i].z, i);
         for (int i = 0; i < slots.Length; i++)
         {
             slots[i].root.gameObject.SetActive(i < left.Length);
@@ -165,7 +190,14 @@ public class StageFlow : MonoBehaviour
         introWish.text = Stage.wish;
         introNameText.text = Stages.CatNames[Stage.cat];
         introName.sprite = nameTags[Stage.cat];
-        introHint.text = Stage.hint;
+        introHint.text = Stages.TipText(Stage.tip);
+        Texture2D picture = tipPictures[(int)(Stage.tip == Stages.Tip.Jump && Stage.mice.Length == 0 ? Stages.Tip.Pudding : Stage.tip)]; // とびこえる相手の絵
+        introTip.gameObject.SetActive(picture != null);
+        introTip.texture = picture;
+        introTip.uvRect = Stage.tip is Stages.Tip.Box or Stages.Tip.Ribbon // 箱の絵は左右 2 マス（リボンなし / あり）、ほかは表情の 4 マス
+            ? new Rect(Stage.tip == Stages.Tip.Ribbon ? 0.5f : 0f, 0f, 0.5f, 1f) : new Rect(0.02f, 0.58f, 0.46f, 0.42f);
+        introHint.rectTransform.anchoredPosition = new Vector2(picture != null ? 52f : 0f, introHint.rectTransform.anchoredPosition.y);
+        introHint.rectTransform.sizeDelta = new Vector2(picture != null ? 510f : 620f, introHint.rectTransform.sizeDelta.y);
         SoundPlayer.Meow();
         int[] limits = { Stage.star3, Stage.star2, Stage.throws };
         for (int i = 0; i < 3; i++) introRules[i].text = $"{limits[i]}投以内";
@@ -322,7 +354,7 @@ public class StageFlow : MonoBehaviour
             if (cleared) resultCats[i].Hop();
         }
         SoundPlayer.Meow();
-        nextButton.SetActive(cleared && Current < Stages.All.Length);
+        nextButton.SetActive(cleared && Current < Stages.All.Length && Stages.IsOpen(Stages.Page(Current + 1)));
         resultInfo.rectTransform.anchoredPosition = new Vector2(0f, nextButton.activeSelf ? 242f : cleared ? 180f : 90f);
         resultGauge.gameObject.SetActive(cleared);
         ((RectTransform)resultGauge.transform).anchoredPosition = new Vector2(0f, nextButton.activeSelf ? 86f : 10f);
@@ -399,6 +431,100 @@ public class StageFlow : MonoBehaviour
         }
     }
 
+    // ---- ステージ選択 ----
+    private static int page = -1; // いま見ているページ。遊んだステージのページを覚えておく
+
+    private void OpenSelect()
+    {
+        int last = Stages.PageStars.Length - 1;
+        while (!Stages.IsOpen(last)) last--;
+        if (page < 0) // 起動して最初は、まだクリアしていないステージがあるページ
+        {
+            int next = 1;
+            while (next < Stages.All.Length && Progress.Stars(next) > 0) next++;
+            page = Mathf.Min(Stages.Page(next), last);
+        }
+        int seen = Progress.Load("page_seen");
+        if (last > seen)
+        {
+            Progress.Save("page_seen", last);
+            page = last;
+            StartCoroutine(Celebrate(tabs[last]));
+        }
+        page = Mathf.Min(page, last);
+        ShowPage();
+    }
+
+    // 新しいページが開いた
+    private static IEnumerator Celebrate(Tab tab)
+    {
+        yield return new WaitForSeconds(0.35f);
+        SoundPlayer.OpenBox();
+        UiFx.Instance.Burst(UiFx.Instance.FromUi(tab.root), 22, 620f, 60f);
+        yield return PopIn(tab.root);
+    }
+
+    /// <summary>ページの見出しを押した。まだ開いていなければ、首を振るだけ</summary>
+    public void SelectPage(int index)
+    {
+        if (!Stages.IsOpen(index))
+        {
+            UiSound.Play(UiSound.Kind.Nope);
+            StartCoroutine(Shake(tabs[index].root));
+            return;
+        }
+        UiSound.Play(UiSound.Kind.Tap);
+        if (page == index) return;
+        page = index;
+        ShowPage();
+        for (int i = 0; i < tiles.Length; i++) StartCoroutine(PopIn((RectTransform)tiles[i].root.transform));
+    }
+
+    private static IEnumerator Shake(RectTransform tab)
+    {
+        for (float t = 0f; t < 0.35f; t += Time.deltaTime)
+        {
+            tab.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 50f) * 5f * (1f - t / 0.35f));
+            yield return null;
+        }
+        tab.localRotation = Quaternion.identity;
+    }
+
+    private void ShowPage()
+    {
+        for (int i = 0; i < tabs.Length; i++)
+        {
+            bool open = Stages.IsOpen(i);
+            tabs[i].art.sprite = !open ? tabLocked : i == page ? tabOn : tabOff;
+            tabs[i].label.gameObject.SetActive(open);
+            tabs[i].locked.SetActive(!open);
+            tabs[i].need.text = $"あと{Stages.PageStars[i] - Progress.TotalStars}";
+        }
+        for (int i = 0; i < tiles.Length; i++)
+        {
+            int stage = page * Stages.PerPage + i + 1;
+            var orders = Stages.All[stage - 1].orders;
+            Tile tile = tiles[i];
+            tile.root.name = $"Stage{stage}";
+            tile.label.text = stage.ToString();
+            SetStars(tile.stars, Progress.Stars(stage));
+            for (int k = 0; k < tile.icons.Length; k++)
+            {
+                tile.icons[k].gameObject.SetActive(k < orders.Length);
+                if (k >= orders.Length) continue;
+                SetIcon(tile.icons[k], MergeSystem.Instance.tiers[orders[k].tier - 1]);
+                bool two = orders.Length > 1, tight = two && orders.Any(o => o.count > 1); // 2 品のときは、数が となりの絵に重ならないように詰める
+                tile.icons[k].rectTransform.anchoredPosition = new Vector2(!two ? 0f : tight ? (k == 0 ? -68f : 68f) : k * 114f - 57f, 2f);
+                tile.icons[k].rectTransform.sizeDelta = Vector2.one * (!two ? 128f : tight ? 90f : 112f);
+                tile.counts[k].text = orders[k].count > 1 ? $"×{orders[k].count}" : "";
+                tile.counts[k].rectTransform.anchoredPosition = new Vector2(tight ? 68f : 38f, tight ? -8f : 6f);
+            }
+        }
+    }
+
+    /// <summary>ステージの升目を押した。index = ページの中での順番（0 から）</summary>
+    public void PlayTile(int index) => Play(page * Stages.PerPage + index + 1);
+
     // ---- ボタン ----
     public void Play(int stage)
     {
@@ -422,6 +548,7 @@ public class StageFlow : MonoBehaviour
 
     private static void Go(int stage)
     {
+        if (stage > 0) page = Stages.Page(stage);
         Current = stage;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }

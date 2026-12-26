@@ -20,12 +20,15 @@ public class SoundPlayer : MonoBehaviour
     public AudioClip meowClip;
     public AudioClip punchClip;
     public AudioClip starClip;
+    public AudioClip jellyClip;
+    public AudioClip jellyGoneClip;
+    public AudioClip squeakClip;
 
     [Tooltip("同時にぶつかっても着地音が重なりすぎない間隔（秒）")]
     public float landInterval = 0.07f;
 
     /// <summary>鳴らした回数（自動テスト用）</summary>
-    public static int ThrowCount, LandCount, BumpCount, MergeCount, GameOverCount, DeliverCount, ClearCount, SwapCount, OpenBoxCount, EatCount, PunchCount;
+    public static int ThrowCount, LandCount, BumpCount, MergeCount, GameOverCount, DeliverCount, ClearCount, SwapCount, OpenBoxCount, EatCount, PunchCount, JellyCount, SqueakCount;
 
     private AudioSource main;    // 音程を変えない音
     private AudioSource varied;  // 毎回少し音程を変える音
@@ -152,6 +155,30 @@ public class SoundPlayer : MonoBehaviour
         if (instance == null) return;
         PunchCount++;
         instance.main.PlayOneShot(instance.punchClip, 0.9f);
+    }
+
+    /// <summary>プリンにぶつかった。left = あと何回で消えるか。小さくなるほど高い音（ド → ミ）になり、0 なら消える</summary>
+    public static void Jelly(int left)
+    {
+        if (instance == null) return;
+        JellyCount++;
+        if (left == 0)
+        {
+            instance.main.PlayOneShot(instance.jellyGoneClip, 0.85f);
+            return;
+        }
+        AudioSource source = instance.bumps[instance.bumpTurn++ % instance.bumps.Length];
+        source.pitch = left == 1 ? Mathf.Pow(2f, 4f / 12f) : 1f;
+        source.PlayOneShot(instance.jellyClip, 0.85f);
+    }
+
+    /// <summary>ねずみにぶつかった</summary>
+    public static void Squeak()
+    {
+        if (instance == null) return;
+        SqueakCount++;
+        instance.varied.pitch = Random.Range(0.96f, 1.06f);
+        instance.varied.PlayOneShot(instance.squeakClip, 0.7f);
     }
 
     /// <summary>星がメーターに入る</summary>

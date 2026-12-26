@@ -59,6 +59,14 @@ public static class Playtest
                 EditorApplication.Exit(0);
                 yield break;
             }
+            if (Arg("-playtestOnly") == "toys")
+            {
+                DontDestroyOnLoad(gameObject);
+                yield return CheckPages(dir);
+                yield return CheckToys(dir);
+                EditorApplication.Exit(0);
+                yield break;
+            }
             yield return CheckPause(dir);
             yield return CheckEffect(dir);
             yield return CheckThrows(dir, input, spawner);
@@ -130,9 +138,113 @@ public static class Playtest
             yield return Shot(Path.Combine(dir, "gameover.png"), 1080, 1920);
             Debug.Log($"[Playtest] ゲームオーバー={GameManager.Instance.IsGameOver} 音={SoundPlayer.GameOverCount}");
             yield return CheckStages(dir);
+            yield return CheckPages(dir);
+            yield return CheckToys(dir);
             yield return CheckTitle(dir);
             yield return CheckClose(dir);
             EditorApplication.Exit(0);
+        }
+
+        // ステージ選択のページ: 星が足りないうちは開かない → 足りると開いて、自動でそのページになる
+        private static IEnumerator CheckPages(string dir)
+        {
+            static string Seen() => string.Join(" ", StageFlow.Instance.tiles.Select(t => t.label.text));
+            Progress.Save("star_total", Progress.Load("gifts") * Items.StarsPerGift); // ここで増やす星では、プレゼントを開けない
+            for (int p = 1; p < Stages.PageStars.Length; p++)
+            {
+                StageFlow.Instance.ToSelect();
+                yield return Frames(30);
+                if (!Stages.IsOpen(p))
+                {
+                    string before = Seen();
+                    yield return Click($"Tab{p}");
+                    yield return Frames(30);
+                    yield return Shot(Path.Combine(dir, $"page_locked{p}.png"), 1080, 1920);
+                    Debug.Log($"[Playtest] 星{Progress.TotalStars}: ページ{p + 1} は開かない={before == Seen()} 表示={StageFlow.Instance.tabs[p].need.text}");
+                }
+                for (int i = 1; !Stages.IsOpen(p); i++) Progress.SaveStars(i, 3);
+                StageFlow.Instance.ToSelect();
+                yield return Frames(26);
+                yield return Shot(Path.Combine(dir, $"page_open{p}.png"), 1080, 1920);
+                yield return Frames(40);
+                Debug.Log($"[Playtest] 星{Progress.TotalStars}: ページ{p + 1} が開いた={Seen()}");
+                yield return Shot(Path.Combine(dir, $"page{p + 1}.png"), 1080, 1920);
+                yield return Shot(Path.Combine(dir, $"page{p + 1}_iphone.png"), 1179, 2556);
+            }
+            yield return Click("Tab0");
+            yield return Frames(30);
+            Debug.Log($"[Playtest] ページ1 へ戻る={Seen()}");
+        }
+
+        // プリンは 3 回で消える。ねずみは走りまわり、お菓子に重ならず、ぶつかると止まる
+        private static IEnumerator CheckToys(string dir)
+        {
+            yield return Enter(11, null, dir);
+            var pudding = FindFirstObjectByType<Pudding>();
+            var log = new System.Collections.Generic.List<string>();
+            for (int n = 0; n < 3; n++)
+            {
+                var input = FindFirstObjectByType<InputHandler>();
+                while (input.spawner.Current == null) yield return null;
+                input.SetAim(0f, 0f);
+                yield return null;
+                foreach (var s in SweetController.All.Where(s => s.Launched).ToArray()) Destroy(s.gameObject); // 前に投げたものに当たらないように
+                yield return null;
+                int jelly = SoundPlayer.JellyCount, bump = SoundPlayer.BumpCount;
+                input.spawner.Throw(input.ThrowVelocity(input.spawner.Current.data.radius));
+                for (int f = 0; f < 120 && SoundPlayer.JellyCount == jelly; f++) yield return null;
+                for (int k = 0; k < 3; k++)
+                {
+                    yield return Frames(4);
+                    yield return Shot(Path.Combine(dir, $"pudding{n}{k}.png"), 1080, 1920);
+                }
+                yield return Frames(40);
+                log.Add($"{(pudding == null ? "消えた" : $"あと{pudding.Left}（半径{pudding.transform.localScale.x * 0.5f:0.00}）")} 音={SoundPlayer.JellyCount - jelly} ぽんっ={SoundPlayer.BumpCount - bump}");
+            }
+            Debug.Log($"[Playtest] プリン: {string.Join(" → ", log)} 仕掛けの残り={Obstacle.All.Count}");
+
+            yield return Enter(21, "PauseButton", dir);
+            var mouse = FindFirstObjectByType<ToyMouse>();
+            float min = 9f, max = -9f, gap = 9f;
+            void Watch()
+            {
+                Vector3 p = mouse.transform.position;
+                min = Mathf.Min(min, p.x);
+                max = Mathf.Max(max, p.x);
+                foreach (var s in SweetController.All.Where(s => s.Launched)) gap = Mathf.Min(gap, (s.transform.position - p).magnitude - s.data.radius - mouse.Radius);
+            }
+            for (int f = 0; f < 500; f++) { Watch(); yield return null; }
+            Debug.Log($"[Playtest] ねずみの動く範囲={min:0.00}〜{max:0.00}");
+            min = 9f; max = -9f;
+            SweetData three = MergeSystem.Instance.tiers[2];
+            for (int f = 0; f < 900 && mouse.transform.position.x > -1f; f++) yield return null; // 左側にいる間に、右側をふさぐ
+            var block = Instantiate(three.prefab, new Vector3(1.0f, InputHandler.SurfaceY(4.4f) + three.radius, 4.4f), Quaternion.identity);
+            block.GetComponent<Rigidbody>().isKinematic = true;
+            block.GetComponent<SweetController>().OnLaunched();
+            for (int f = 0; f < 400; f++) { Watch(); yield return null; }
+            Debug.Log($"[Playtest] お菓子の手前で折り返す={min:0.00}〜{max:0.00} いちばん近いすきま={gap:0.000}（0 以上なら重なっていない）");
+            Destroy(block);
+            yield return null;
+            // まん中を通る瞬間に当てる
+            var hand = FindFirstObjectByType<InputHandler>();
+            while (hand.spawner.Current == null) yield return null;
+            hand.SetAim(0f, 0f);
+            for (int f = 0; f < 900 && !(Mathf.Abs(mouse.At(0.72f).x) < 0.05f); f++) yield return null;
+            int squeak = SoundPlayer.SqueakCount;
+            hand.spawner.Throw(hand.ThrowVelocity(hand.spawner.Current.data.radius));
+            for (int f = 0; f < 90 && SoundPlayer.SqueakCount == squeak; f++) yield return null;
+            float at = mouse.transform.position.x;
+            for (int k = 0; k < 4; k++)
+            {
+                yield return Frames(6);
+                yield return Shot(Path.Combine(dir, $"mouse_hit{k}.png"), 1080, 1920);
+            }
+            Debug.Log($"[Playtest] ねずみに当たった音={SoundPlayer.SqueakCount - squeak} 止まった={Mathf.Abs(mouse.transform.position.x - at) < 0.05f}");
+            yield return Frames(60);
+            Debug.Log($"[Playtest] また走り出した={Mathf.Abs(mouse.transform.position.x - at) > 0.1f}");
+
+            for (int stage = 12; stage <= Stages.All.Length; stage++)
+                if (stage != 21) yield return Enter(stage, "PauseButton", dir);
         }
 
         // タイトル → あそびかた → （はじめての人は）ステージ 1 のお手本 → 投げる → 合わせる
@@ -381,26 +493,26 @@ public static class Playtest
         private static IEnumerator CheckBoxes(string dir)
         {
             yield return Enter(6, "ResultStagesButton", dir);
-            Debug.Log($"[Playtest] 箱の数={GiftBox.All.Count} 中身={GiftBox.All[0].Content.tier}");
+            Debug.Log($"[Playtest] 箱の数={GiftBox.Boxes.Count} 中身={GiftBox.Boxes[0].Content.tier}");
             yield return Pair(1, 0f, 1.5f);
             for (int f = 0; f < 60; f++) yield return null;
-            Debug.Log($"[Playtest] 遠くの合成では開かない={GiftBox.All.Count == 1}");
+            Debug.Log($"[Playtest] 遠くの合成では開かない={GiftBox.Boxes.Count == 1}");
             yield return Pair(2, 1.3f, 5.4f);
             for (int n = 0; n < 4; n++)
             {
                 for (int f = 0; f < 12; f++) yield return null;
                 yield return Shot(Path.Combine(dir, $"box_open{n}.png"), 1080, 1920);
             }
-            Debug.Log($"[Playtest] となりの合成で開いた={GiftBox.All.Count == 0} 中身が出た={SweetController.All.Any(s => s.Launched && s.data.tier == 6)} 音={SoundPlayer.OpenBoxCount}");
+            Debug.Log($"[Playtest] となりの合成で開いた={GiftBox.Boxes.Count == 0} 中身が出た={SweetController.All.Any(s => s.Launched && s.data.tier == 6)} 音={SoundPlayer.OpenBoxCount}");
 
             yield return Enter(8, "PauseButton", dir);
             yield return Pair(2, 1.3f, 5.0f);
             for (int f = 0; f < 60; f++) yield return null;
-            Debug.Log($"[Playtest] リボン 1 回目: まだ箱がある={GiftBox.All.Count == 1} 残り={GiftBox.All.Select(b => b.Locks).DefaultIfEmpty(-1).First()}");
+            Debug.Log($"[Playtest] リボン 1 回目: まだ箱がある={GiftBox.Boxes.Count == 1} 残り={GiftBox.Boxes.Select(b => b.Locks).DefaultIfEmpty(-1).First()}");
             yield return Shot(Path.Combine(dir, "box_ribbon.png"), 1080, 1920);
             yield return Pair(2, -1.3f, 5.0f);
             for (int f = 0; f < 60; f++) yield return null;
-            Debug.Log($"[Playtest] リボン 2 回目で開いた={GiftBox.All.Count == 0}");
+            Debug.Log($"[Playtest] リボン 2 回目で開いた={GiftBox.Boxes.Count == 0}");
 
             foreach (int stage in new[] { 7, 9, 10 }) yield return Enter(stage, "PauseButton", dir);
             yield return Pair(10, 0f, 2.2f);
@@ -409,7 +521,7 @@ public static class Playtest
                 for (int f = 0; f < 45; f++) yield return null;
                 yield return Shot(Path.Combine(dir, $"party{n}.png"), 1080, 1920);
             }
-            Debug.Log($"[Playtest] 最後のステージ クリア={GameManager.Instance.Cleared} 題={StageFlow.Instance.resultTitle.text} 猫={StageFlow.Instance.resultCats.Count(c => c.gameObject.activeSelf)} 次へボタンなし={!StageFlow.Instance.nextButton.activeSelf}");
+            Debug.Log($"[Playtest] 最後のステージ クリア={GameManager.Instance.Cleared} 題={StageFlow.Instance.resultTitle.text} 猫={StageFlow.Instance.resultCats.Count(c => c.gameObject.activeSelf)} 次へボタン={StageFlow.Instance.nextButton.activeSelf}（次のページが開いていれば True: {Stages.IsOpen(1)}）");
             yield return CheckItems(dir);
         }
 
@@ -495,9 +607,12 @@ public static class Playtest
         // 選択画面からステージに入る。from = いまの画面から選択へ戻るためのボタン
         private static IEnumerator Enter(int stage, string from, string dir)
         {
-            yield return Click(from);
+            if (from == null) StageFlow.Instance.ToSelect();
+            else yield return Click(from);
             if (from == "PauseButton") yield return Click("StagesButton");
             for (int i = 0; i < 20; i++) yield return null;
+            if (GameObject.Find($"Stage{stage}") == null) yield return Click($"Tab{Stages.Page(stage)}");
+            for (int i = 0; i < 24; i++) yield return null;
             yield return Click($"Stage{stage}");
             for (int i = 0; i < 40; i++) yield return null;
             yield return Shot(Path.Combine(dir, $"intro_{stage}.png"), 1080, 1920);

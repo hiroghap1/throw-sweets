@@ -208,6 +208,8 @@ MonoBehaviour:
   blinkIntervalMax: 5
   blinkDuration: 0.12
   squintDuration: 0.3
+  tilt: 0
+  lift: 0
 --- !u!1 &7811200492516272989
 GameObject:
   m_ObjectHideFlags: 0

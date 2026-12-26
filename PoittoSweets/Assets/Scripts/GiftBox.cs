@@ -6,10 +6,10 @@ using UnityEngine;
 /// お菓子の入った箱。カウンターに固定され、となりで合成が起きると開いて、中のお菓子が出てくる。
 /// リボンつきは、1 回目でリボンがほどけ、2 回目で開く。
 /// </summary>
-public class GiftBox : MonoBehaviour
+public class GiftBox : Obstacle
 {
-    public static readonly List<GiftBox> All = new();
-    public const float Radius = 0.66f;
+    public static readonly List<GiftBox> Boxes = new();
+    public const float Size = 0.66f;
     /// <summary>できあがったお菓子と箱のすき間がこれ以下なら「となり」</summary>
     private const float Reach = 0.45f;
 
@@ -20,6 +20,7 @@ public class GiftBox : MonoBehaviour
     [Tooltip("中身のティアごとの絵（先頭がティア 1。使わないティアは空）")]
     public Texture2D[] pictures;
 
+    public override float Radius => Size;
     public SweetData Content { get; private set; }
     /// <summary>あと何回で開くか</summary>
     public int Locks { get; private set; }
@@ -37,8 +38,17 @@ public class GiftBox : MonoBehaviour
         Draw();
     }
 
-    private void OnEnable() => All.Add(this);
-    private void OnDisable() => All.Remove(this);
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+        Boxes.Add(this);
+    }
+
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+        Boxes.Remove(this);
+    }
 
     private void Draw()
     {
@@ -49,12 +59,12 @@ public class GiftBox : MonoBehaviour
     }
 
     public static bool IsNear(Vector3 center, float radius, GiftBox box) =>
-        (box.transform.position - center).magnitude < radius + Radius + Reach;
+        (box.transform.position - center).magnitude < radius + Size + Reach;
 
     /// <summary>合成が起きた。となりの箱を 1 段階ずつ開ける</summary>
     public static void OnMerged(Vector3 center, float radius)
     {
-        foreach (var box in All.ToArray())
+        foreach (var box in Boxes.ToArray())
             if (box.Locks > 0 && IsNear(center, radius, box)) box.StartCoroutine(box.Loosen(center));
     }
 

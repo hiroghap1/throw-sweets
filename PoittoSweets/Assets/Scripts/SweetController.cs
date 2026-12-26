@@ -78,13 +78,14 @@ public class SweetController : MonoBehaviour
         if (Launched && face != null && TimeSinceLaunch > 0.15f) face.SetSurprised(false);
     }
 
-    // お菓子どうしと箱は「ぽんっ」、カウンターは「ぽふっ」。合体する相手なら合成の音が鳴るので、ここでは鳴らさない
-    private void PlayHit(Collision collision)
+    // お菓子どうしと仕掛けは「ぽんっ」、カウンターは「ぽふっ」。合体する相手なら合成の音が鳴るので、ここでは鳴らさない
+    private void PlayHit(Collision collision, Obstacle obstacle)
     {
         float speed = collision.relativeVelocity.magnitude;
+        if (obstacle != null && obstacle.OnHit(this, speed)) return;
         bool sweet = collision.gameObject.TryGetComponent(out SweetController other);
         if (sweet && other.Launched && Matches(other)) return;
-        if (sweet || collision.gameObject.TryGetComponent(out GiftBox _)) SoundPlayer.Bump(data.tier, speed);
+        if (sweet || obstacle != null) SoundPlayer.Bump(data.tier, speed);
         else SoundPlayer.Land(data.radius, speed);
     }
 
@@ -99,12 +100,13 @@ public class SweetController : MonoBehaviour
             if (collision.relativeVelocity.magnitude > 1.5f) face.Impact(); // 強くぶつかるとギュッ
         }
 
+        var obstacle = collision.gameObject.GetComponent<Obstacle>();
         // 投げた瞬間のカウンターとの接触は数えない
-        if (Launched && !isMerging && TimeSinceLaunch > 0.15f) PlayHit(collision);
+        if (Launched && !isMerging && TimeSinceLaunch > 0.15f) PlayHit(collision, obstacle);
 
-        if (Launched && collision.gameObject.TryGetComponent(out GiftBox _))
+        if (Launched && obstacle != null)
         {
-            touched = true; // 箱に当たったときも、大きく跳ね返らない
+            touched = true; // 仕掛けに当たったときも、大きく跳ね返らない
             Calm();
         }
         if (!collision.gameObject.TryGetComponent(out SweetController other)) return;

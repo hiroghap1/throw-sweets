@@ -195,8 +195,8 @@ public static class Phase1SceneSetup
                 ti.maxTextureSize = 2048;
                 ti.textureCompression = TextureImporterCompression.CompressedHQ;
             });
-        // お客さんの猫（UI）と、お菓子の入った箱
-        foreach (string path in CatNames.Select(CatPath).Concat(BoxTiers.Select(BoxPath)))
+        // お客さんの猫（UI）と、カウンターの仕掛け
+        foreach (string path in CatNames.Select(CatPath).Concat(BoxTiers.Select(BoxPath)).Concat(new[] { SweetSpritePath("Pudding"), SweetSpritePath("Mouse") }))
             ConfigureTexture(path, ti =>
             {
                 ti.textureType = TextureImporterType.Default;
@@ -228,7 +228,7 @@ public static class Phase1SceneSetup
                 ti.spritePixelsPerUnit = 100f * PanelScale;
                 ti.maxTextureSize = 2048;
                 ti.textureCompression = TextureImporterCompression.CompressedHQ; // ゆるいグラデーションに段を出さない
-                ti.mipmapEnabled = name.StartsWith("Star") || name is "Check" or "Palm"; // 小さくも使う
+                ti.mipmapEnabled = name.StartsWith("Star") || name is "Check" or "Palm" or "Lock"; // 小さくも使う
             });
         }
         foreach (string name in new[] { "Paw", "Gift" }) // 大きな絵を小さくも使うので、縮小用の絵も持つ
@@ -401,6 +401,8 @@ public static class Phase1SceneSetup
             EditorUtility.SetDirty(data);
         }
         CreateBoxPrefab(physMat, spriteMat, shadowMat, tiers.Length);
+        CreateToyPrefab<Pudding>(PuddingPrefabPath, "Pudding", 1.9f, 0.85f, physMat, spriteMat, shadowMat);
+        CreateToyPrefab<ToyMouse>(MousePrefabPath, "Mouse", 2.0f, 0.9f, physMat, spriteMat, shadowMat);
     }
 
     // ティア 0 = にじいろマカロン。大きさと重さはピンクのマカロンと同じ。合成の順番には入らないので、別のフォルダに置く
@@ -426,7 +428,7 @@ public static class Phase1SceneSetup
     private static void CreateBoxPrefab(PhysicsMaterial physMat, Material spriteMat, Material shadowMat, int tierCount)
     {
         var temp = new GameObject("GiftBox");
-        temp.transform.localScale = Vector3.one * (GiftBox.Radius * 2f);
+        temp.transform.localScale = Vector3.one * (GiftBox.Size * 2f);
         temp.AddComponent<SphereCollider>().sharedMaterial = physMat;
         var box = temp.AddComponent<GiftBox>();
         box.art = CreateBoard(temp.transform, "Art", Vector3.one * BoxQuad, spriteMat);
@@ -434,6 +436,30 @@ public static class Phase1SceneSetup
         box.pictures = new Texture2D[tierCount];
         foreach (int tier in BoxTiers) box.pictures[tier - 1] = AssetDatabase.LoadAssetAtPath<Texture2D>(BoxPath(tier));
         PrefabUtility.SaveAsPrefabAsset(temp, BoxPrefabPath);
+        UnityEngine.Object.DestroyImmediate(temp);
+    }
+
+    private const string PuddingPrefabPath = "Assets/Prefabs/Pudding.prefab", MousePrefabPath = "Assets/Prefabs/ToyMouse.prefab";
+
+    // 顔のある仕掛け（ArtSource/scripts/generate_obstacle_sprites.py）。quad = 絵を貼る板の大きさ、shadow = 接地影の倍率
+    private static void CreateToyPrefab<T>(string path, string art, float quad, float shadow, PhysicsMaterial physMat, Material spriteMat, Material shadowMat) where T : Obstacle
+    {
+        var temp = new GameObject(typeof(T).Name);
+        temp.AddComponent<SphereCollider>().sharedMaterial = physMat;
+        var face = CreateBoard(temp.transform, "Face", Vector3.one * quad, spriteMat).gameObject.AddComponent<SweetFace>();
+        face.spriteVariants = new[] { AssetDatabase.LoadAssetAtPath<Texture2D>(SweetSpritePath(art)) };
+        CreateBoard(temp.transform, "Shadow", new Vector3(1.30f, 0.98f, 1f) * shadow, shadowMat).gameObject.AddComponent<SweetShadow>();
+        T toy = temp.AddComponent<T>();
+        if (toy is Pudding pudding) pudding.face = face;
+        if (toy is ToyMouse mouse)
+        {
+            mouse.face = face;
+            temp.transform.localScale = Vector3.one * (ToyMouse.Size * 2f);
+            var rb = temp.GetComponent<Rigidbody>();
+            rb.isKinematic = true; // お菓子に押されず、自分で走る
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+        }
+        PrefabUtility.SaveAsPrefabAsset(temp, path);
         UnityEngine.Object.DestroyImmediate(temp);
     }
 
@@ -573,7 +599,7 @@ public static class Phase1SceneSetup
         lineRend.receiveShadows = false;
     }
 
-    private const float FarHalfWidth = 2.45f;
+    private const float FarHalfWidth = InputHandler.FarHalfWidth;
     private const float WallBendZ = 2.3f;
 
     // 上から見た線分 a→b（x, z）を内側の面とする壁
@@ -913,6 +939,8 @@ public static class Phase1SceneSetup
         BuildOrderHud(hud, flow, labelFont);
         flow.playOnly = new[] { pauseImage.gameObject, card.gameObject };
         flow.boxPrefab = AssetDatabase.LoadAssetAtPath<GiftBox>(BoxPrefabPath);
+        flow.puddingPrefab = AssetDatabase.LoadAssetAtPath<Pudding>(PuddingPrefabPath);
+        flow.mousePrefab = AssetDatabase.LoadAssetAtPath<ToyMouse>(MousePrefabPath);
         BuildResultPanel(hud, flow, scoreFont, labelFont);
         BuildSelectPanel(hud, flow, tiers, scoreFont, labelFont);
         BuildIntroPanel(hud, flow, scoreFont, labelFont);
@@ -1277,6 +1305,9 @@ public static class Phase1SceneSetup
         AddButton(CreateMenuButton(inner, "StartButton", "START", -478, "Pink", labelFont), flow.StartStage);
         flow.introHint = CreateText(inner, "Hint", "NEXTをタップすると 入れ替え！", 40, mid, new Vector2(0, -335), new Vector2(620, 70), HudBrown);
         FitText(flow.introHint, 26, 40);
+        flow.introTip = CreateRaw(inner, "Tip", new Vector2(-262, -334), 118);
+        Texture2D box = AssetDatabase.LoadAssetAtPath<Texture2D>(BoxPath(6)), mouse = AssetDatabase.LoadAssetAtPath<Texture2D>(SweetSpritePath("Mouse"));
+        flow.tipPictures = new[] { null, box, box, AssetDatabase.LoadAssetAtPath<Texture2D>(SweetSpritePath("Pudding")), mouse, mouse };
         veil.gameObject.SetActive(false);
     }
 
@@ -1422,7 +1453,7 @@ public static class Phase1SceneSetup
     }
 
     // 画面に出す日本語。ここに無い文字は表示できないので、文言を増やしたら足す
-    private static string JapaneseText => FixedText + string.Concat(Items.Info.Select(i => i.name + i.text)).Replace("\n", "") + string.Concat(Stages.CatNames) + string.Concat(Stages.All.Select(s => s.wish + s.hint)).Replace("\n", "")
+    private static string JapaneseText => FixedText + string.Concat(Items.Info.Select(i => i.name + i.text)).Replace("\n", "") + string.Concat(Stages.CatNames) + string.Concat(Stages.All.Select(s => s.wish + Stages.TipText(s.tip))).Replace("\n", "")
         + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + Ascii;
     private static readonly string Ascii = string.Concat(Enumerable.Range(0x20, 0x5F).Select(c => (char)c)) + "×＋→";
     private const string FixedText = "おなか すいたにゃ…少ない数でクリアすると 星アップ！いいね！すごい！さいこう！てんさい！投以内投でクリア！パーフェクト！あと投へらすと つもう一度チャレンジ！あとつで プレゼント！プレゼントだにゃ！0123456789";
@@ -1447,7 +1478,7 @@ public static class Phase1SceneSetup
         return font;
     }
 
-    // 3 列 × 4 段。最後の 2 マスはエンドレス
+    // 見出し 3 つと、3 列 × 4 段の升目（1 ページ分。中身は StageFlow.ShowPage が入れる）。最後の 2 マスはエンドレス
     private static void BuildSelectPanel(GameObject hud, StageFlow flow, SweetData[] tiers, Material scoreFont, Material labelFont)
     {
         var (veil, inner, _) = CreatePanel(hud, "SelectPanel", "Select", "STAGE", new Vector2(900, 1500), scoreFont);
@@ -1455,36 +1486,48 @@ public static class Phase1SceneSetup
         for (int c = 0; c < 3; c++) CreateCat(inner.parent, $"Cat{c}", c, new Vector2(0.5f, 1f), new Vector2((c - 1) * 280, -8), 230);
         CreateSoundToggle(inner.parent, "SelectMusic", true, new Vector2(0f, 1f), new Vector2(40, -48), 116);
         CreateSoundToggle(inner.parent, "SelectSound", false, new Vector2(0f, 1f), new Vector2(158, -48), 116);
-        var top = new Vector2(0.5f, 1f);
-        var bottom = new Vector2(0.5f, 0f);
-        flow.tiles = new StageFlow.Tile[Stages.All.Length];
-        for (int i = 0; i <= Stages.All.Length; i++)
-        {
-            bool endless = i == Stages.All.Length;
-            Image tile = CreatePuff(inner, endless ? "Endless" : $"Stage{i + 1}", endless ? "TileHoney" : "TileRose", new Vector2(0.5f, 0.5f),
-                new Vector2(endless ? 130 : (i % 3 - 1) * 260, 468 - i / 3 * 312), new Vector2(endless ? 504 : 244, 296));
-            CreateText(tile.transform, "Label", endless ? "ENDLESS" : (i + 1).ToString(), endless ? 54 : 64, top, new Vector2(0, -8), new Vector2(endless ? 480 : 240, 76), HudBrown, labelFont);
+        Vector2 top = new(0.5f, 1f), mid = new(0.5f, 0.5f), bottom = new(0.5f, 0f);
 
-            var orders = endless ? new[] { (tier: tiers.Length, count: 1) } : Stages.All[i].orders;
-            for (int k = 0; k < orders.Length; k++)
+        flow.tabs = Enumerable.Range(0, Stages.PageStars.Length).Select(p =>
+        {
+            Image tab = CreatePuff(inner, $"Tab{p}", "ButtonGray", mid, new Vector2((p - 1) * 260, 562), new Vector2(240, 88));
+            RectTransform locked = CreateRect(tab.transform, "Locked", mid, Vector2.zero, new Vector2(240, 88));
+            CreateImage(locked, "Lock", PanelPath("Lock"), mid, new Vector2(-78, 3), Vector2.one * 56, Image.Type.Simple);
+            CreateImage(locked, "Star", PanelPath("StarOn"), mid, new Vector2(-28, 4), Vector2.one * 48, Image.Type.Simple);
+            AddButton(tab, flow.SelectPage, p);
+            return new StageFlow.Tab
             {
-                RawImage icon = CreateRaw(tile.transform, $"Icon{k}", new Vector2((k - (orders.Length - 1) * 0.5f) * 114, endless ? -4 : -2), orders.Length > 1 ? 118 : 142);
-                StageFlow.SetIcon(icon, tiers[orders[k].tier - 1]);
-                if (orders[k].count > 1)
-                    CreateText(icon.transform, "Count", $"×{orders[k].count}", 50, new Vector2(1f, 0f), new Vector2(42, 6), new Vector2(90, 60), HudBrown, labelFont);
-            }
+                root = tab.rectTransform, art = Picture(tab), locked = locked.gameObject,
+                label = CreateText(tab.transform, "Label", $"{p * Stages.PerPage + 1}-{(p + 1) * Stages.PerPage}", 48, mid, new Vector2(0, 4), new Vector2(230, 76), HudCream, labelFont),
+                need = CreateText(locked, "Need", "あと10", 34, mid, new Vector2(50, 3), new Vector2(120, 60), HudCream),
+            };
+        }).ToArray();
+        flow.tabOn = LoadPanel("ButtonPink");
+        flow.tabOff = LoadPanel("ButtonCaramel");
+        flow.tabLocked = LoadPanel("ButtonGray");
+
+        flow.tiles = new StageFlow.Tile[Stages.PerPage];
+        for (int i = 0; i <= Stages.PerPage; i++)
+        {
+            bool endless = i == Stages.PerPage;
+            Image tile = CreatePuff(inner, endless ? "Endless" : $"Stage{i + 1}", endless ? "TileHoney" : "TileRose", mid,
+                new Vector2(endless ? 130 : (i % 3 - 1) * 260, 360 - i / 3 * 282), new Vector2(endless ? 504 : 244, 268));
+            var label = CreateText(tile.transform, "Label", endless ? "ENDLESS" : (i + 1).ToString(), endless ? 54 : 60, top, new Vector2(0, -6), new Vector2(endless ? 480 : 240, 72), HudBrown, labelFont);
             if (endless)
             {
-                flow.bestText = CreateText(tile.transform, "Best", "BEST 12,345", 38, bottom, new Vector2(0, 10), new Vector2(460, 56), HudBrown, labelFont);
+                StageFlow.SetIcon(CreateRaw(tile.transform, "Icon", new Vector2(0, 0), 132), tiers[^1]);
+                flow.bestText = CreateText(tile.transform, "Best", "BEST 12,345", 38, bottom, new Vector2(0, 10), new Vector2(460, 52), HudBrown, labelFont);
+                AddButton(tile, flow.Play, StageFlow.Endless);
+                continue;
             }
-            else
+            RawImage[] icons = Enumerable.Range(0, 2).Select(k => CreateRaw(tile.transform, $"Icon{k}", Vector2.zero, 128)).ToArray();
+            flow.tiles[i] = new StageFlow.Tile
             {
-                flow.tiles[i] = new StageFlow.Tile
-                {
-                    stars = Enumerable.Range(0, 3).Select(s => CreateImage(tile.transform, $"Star{s}", PanelPath("StarOff"), bottom, new Vector2((s - 1) * 68, 20), Vector2.one * 64, Image.Type.Simple)).ToArray(),
-                };
-            }
-            AddButton(tile, flow.Play, endless ? StageFlow.Endless : i + 1);
+                root = tile.gameObject, label = label, icons = icons,
+                counts = icons.Select(icon => CreateText(icon.transform, "Count", "×2", 48, new Vector2(1f, 0f), new Vector2(38, 6), new Vector2(90, 58), HudBrown, labelFont)).ToArray(),
+                stars = Enumerable.Range(0, 3).Select(k => CreateImage(tile.transform, $"Star{k}", PanelPath("StarOff"), bottom, new Vector2((k - 1) * 66, 14), Vector2.one * 60, Image.Type.Simple)).ToArray(),
+            };
+            AddButton(tile, flow.PlayTile, i);
         }
         veil.gameObject.SetActive(false);
     }
@@ -1528,7 +1571,7 @@ public static class Phase1SceneSetup
     // ボタンの名前ごとの、押したときの音
     private static UiSound.Kind ButtonSound(string name) => name switch
     {
-        "NextCard" or "RainbowButton" or "PawButton" => UiSound.Kind.None, // 使えたかどうかで音が変わる
+        "NextCard" or "RainbowButton" or "PawButton" or "Tab0" or "Tab1" or "Tab2" => UiSound.Kind.None, // 使えたかどうかで音が変わる
         "TitleStartButton" or "StartButton" or "NextStageButton" or "TryButton" or "Endless" => UiSound.Kind.Go,
         _ when name.EndsWith("Close") => UiSound.Kind.Back,
         _ when name.StartsWith("Stage") && char.IsDigit(name[^1]) => UiSound.Kind.Go, // ステージの升目
@@ -1552,6 +1595,9 @@ public static class Phase1SceneSetup
         sound.meowClip = LoadSound("Meow");
         sound.punchClip = LoadSound("Punch");
         sound.starClip = LoadSound("Star");
+        sound.jellyClip = LoadSound("Jelly");
+        sound.jellyGoneClip = LoadSound("JellyGone");
+        sound.squeakClip = LoadSound("Squeak");
         new GameObject("UiSound").AddComponent<UiSound>().clips = new[] { "Tap", "Go", "Back", "Nope" }.Select(n => LoadSound($"Button_{n}")).ToArray();
         var music = new GameObject("Music").AddComponent<Music>();
         music.menuClip = LoadSound("Bgm", true);      // generate_bgm.py で生成

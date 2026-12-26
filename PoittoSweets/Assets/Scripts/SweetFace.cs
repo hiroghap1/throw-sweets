@@ -42,7 +42,11 @@ public class SweetFace : MonoBehaviour
     public bool IsSprite => spriteVariants != null && spriteVariants.Length > 0;
     public int VariantCount => IsSprite ? spriteVariants.Length : 1;
 
+    /// <summary>絵の傾き（度）と、浮かせる高さ（直径比）。走るねずみの、カタカタした動きに使う</summary>
+    [HideInInspector] public float tilt, lift;
+
     private int variant;
+    private bool flip;
     private Renderer rend;
     private MaterialPropertyBlock mpb;
     private Expression current = Expression.Normal;
@@ -83,7 +87,16 @@ public class SweetFace : MonoBehaviour
     /// <summary>合成でできた瞬間に、ぷるんと弾む</summary>
     public void Pop() => popStart = Time.time;
 
-    public void Impact() => squintUntil = Time.time + squintDuration;
+    public void Impact() => Impact(squintDuration);
+    public void Impact(float seconds) => squintUntil = Time.time + seconds;
+
+    /// <summary>左右を裏返す</summary>
+    public void SetFlip(bool on)
+    {
+        if (flip == on) return;
+        flip = on;
+        Apply(current);
+    }
 
     private void LateUpdate()
     {
@@ -130,7 +143,7 @@ public class SweetFace : MonoBehaviour
         if (IsSprite)
         {
             // 絵は常に画面と平行に置く（端に寄っても歪まない）
-            transform.SetPositionAndRotation(body.position, cam.transform.rotation);
+            transform.SetPositionAndRotation(body.position + cam.transform.up * (lift * body.lossyScale.y), cam.transform.rotation * Quaternion.Euler(0f, 0f, tilt));
             return;
         }
         float r = body.lossyScale.x * 0.5f;
@@ -147,7 +160,7 @@ public class SweetFace : MonoBehaviour
         current = e;
         Vector2 off = CellOffset[(int)e];
         rend.GetPropertyBlock(mpb);
-        mpb.SetVector(BaseMapST, new Vector4(0.5f, 0.5f, off.x, off.y));
+        mpb.SetVector(BaseMapST, flip ? new Vector4(-0.5f, 0.5f, off.x + 0.5f, off.y) : new Vector4(0.5f, 0.5f, off.x, off.y));
         if (IsSprite) mpb.SetTexture(BaseMap, spriteVariants[variant]);
         rend.SetPropertyBlock(mpb);
     }

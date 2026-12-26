@@ -264,6 +264,12 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 - [ ] M PLUS Rounded 1c の著作権表示とライセンスを、公開時にアプリ内かストア説明へ載せる（`Assets/UI/Fonts/README.txt`）
 - [x] お客さんの猫: お菓子を欲しがっているのは猫、という設定。3 びき（ミルク = 白、キャラメル = 茶トラ、クッキー = はちわれ）× 6 表情（`python3 ArtSource/scripts/generate_cat_sprites.py`）。毛は 1 本ずつ描いている（`fur`。長さと向きは `flow`）。注文カードは猫の吹き出しで、届いたお菓子は猫が食べる。表情と動きは `CatView.cs`、ことばは `Stages.wish`（使う文字は自動でフォントに入る）
 - [x] ステージ 6〜10: 箱に入ったお菓子（`GiftBox.cs`、絵は `generate_box_sprites.py`）。箱は動かず、となりで合成すると開いて中身が出る。リボンつきは 2 回。10 は奥のケーキのまわりでお祝い（`StageFlow.Party`）
+- [x] ステージ 11〜20: ぷるぷるのプリン（`Pudding.cs`）。お菓子をぶつけるたびに小さくなり、消える。ステージ 21〜30: 左右に走るゼンマイねずみ（`ToyMouse.cs`）。お菓子や仕掛けの手前で向きを変えるので、押しつぶさない。ぶつけると少し止まる
+  - 絵はどちらも `python3 ArtSource/scripts/generate_obstacle_sprites.py`、音は `Jelly.wav` / `JellyGone.wav` / `Squeak.wav`
+  - 箱・プリン・ねずみの共通部分は `Obstacle.cs`。新しい仕掛けはこれを継ぐと、点線・跳ね返り・音・ボットの先読みが自動でつながる
+- [x] ステージ選択は 10 ステージずつの 3 ページ。2 ページ目は星 10 個、3 ページ目は 25 個で開く（`Stages.PageStars`）。升目は 1 ページ分だけ作り、中身を `StageFlow.ShowPage` で入れ替える
+  - 確認は `Playtest.Run` に `-playtestOnly toys`（ページ・プリン・ねずみと、11〜30 の全ステージの画像）
+  - 投げる数と星の基準は `BalanceSim` で測って決める。目安: 狙うボットで成功 95% 以上・星 3 が 30〜50%
 - [x] 遊んでいる間の BGM「ぽいっと マーチ」（`python3 ArtSource/scripts/generate_bgm_play.py`。ハ長調、40 小節 約 81 秒）。タイトルとステージ選択は「おかしの カフェ」。切り替えは `Music.cs`（`StageFlow.Playing` で決まり、前の曲が小さくなってから次の曲が頭から始まる）。確認は `Playtest` の `CheckMusic`
 - [x] BGM「おかしの カフェ」（`python3 ArtSource/scripts/generate_bgm.py`。ハ長調、32 小節 約 83 秒でつなぎ目なくくり返す）。再生は `Music.cs`: リトライしても途切れない、ポーズ中とクリアの音の間は小さくなる、ほかのアプリで音楽を聴いているときは鳴らさない
 - [x] 音楽・効果音の入り切り（ポーズ画面とステージ選択。`SoundToggle.cs` / `SoundSettings.cs`、端末に保存）

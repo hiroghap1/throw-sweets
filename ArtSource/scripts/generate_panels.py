@@ -303,6 +303,20 @@ def check():
     c.save("Check")
 
 
+def lock():
+    """まだ開いていないタブにつける、ぷっくりした錠前"""
+    c = Canvas(128, 128, 1., 0)
+    ring = np.abs(np.where(c.y < -14, np.hypot(c.x, c.y + 14), np.abs(c.x)) - 25) - 8
+    ring = np.maximum(ring, c.y - 18)
+    c.puff(c.cut(ring), GRAY, 8, .5)
+    body = c.cut(c.box(0, 24, 92, 70, 24))
+    c.shadow(body, 3, 3, .3)
+    c.puff(body, GOLD, 26, .8)
+    hole = np.minimum(np.hypot(c.x, c.y - 18) - 9, c.box(0, 31, 8, 22, 4))
+    c.over((150, 88, 44), c.cut(hole))
+    c.save("Lock")
+
+
 def palm():
     """お手本やアイテムに使う、肉球の手のひら。ねこパンチの長い手（generate_cat_sprites.py Paw）から丸く切り取る"""
     img = Image.open(OUT_DIR / "Paw.png").convert("RGBA").crop((61, 0, 441, 380))
@@ -350,6 +364,7 @@ OTHERS = {
     "StarOn": lambda: star("StarOn", GOLD, BROWN, .9),
     "StarOff": lambda: star("StarOff", MILK, (196, 168, 148), .3),
     "Check": check,
+    "Lock": lock,
     "Palm": palm,
     "Awning": awning,
     "BubbleTail": lambda: puffs("BubbleTail", ((16, -22, 21), (-16, 16, 14)), 80, 90, CREAM),

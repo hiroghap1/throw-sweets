@@ -310,3 +310,5 @@ MonoBehaviour:
   blinkIntervalMax: 5
   blinkDuration: 0.12
   squintDuration: 0.3
+  tilt: 0
+  lift: 0

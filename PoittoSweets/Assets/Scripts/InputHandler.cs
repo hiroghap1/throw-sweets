@@ -17,7 +17,7 @@ public class InputHandler : MonoBehaviour
     [Tooltip("発射位置での左右の壁までの距離。大きいお菓子が画面外や壁に入らないように使う")]
     public float launchHalfWidth = 1.42f;
     [Tooltip("奥での左右の壁までの距離と、そこまでの奥行き。端に寄せたときの狙い先")]
-    public float farHalfWidth = 2.45f;
+    public float farHalfWidth = FarHalfWidth;
     public float farZ = 5.5f;
 
     [Header("指の動きの量（画面の幅・高さいっぱいに動かしたときの変化量）")]
@@ -32,6 +32,9 @@ public class InputHandler : MonoBehaviour
     public float angleMax = 60f;
     public float speedLow = 7.2f;
     public float speedHigh = 8.6f;
+
+    /// <summary>奥のほう（z = 2.3 より先）の、まん中から壁までの距離</summary>
+    public const float FarHalfWidth = 2.45f;
 
     /// <summary>-1 = 左端、1 = 右端</summary>
     public float Aim { get; private set; }
@@ -168,8 +171,8 @@ public class InputHandler : MonoBehaviour
             float d = s.data.radius + r;
             if ((s.transform.position - p).sqrMagnitude < d * d) return true;
         }
-        foreach (var box in GiftBox.All)
-            if ((box.transform.position - p).magnitude < GiftBox.Radius + r) return true;
+        foreach (var o in Obstacle.All)
+            if (o.StopsGuide && (o.transform.position - p).magnitude < o.Radius + r) return true;
         return false;
     }
 

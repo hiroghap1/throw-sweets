@@ -157,8 +157,9 @@ def to_cell(img, mask, spec):
         acc[hole] = 1
     quad = spec.get("quad")
     k = CELL * (spec["width"] / quad if quad else BODY) / w
+    middle = spec.get("center", x + w / 2)   # 片側だけに出っぱり（しっぽ）がある絵は、からだの中心をそろえる
     ty = CELL * (.5 + FOOT / quad) - k * (y + h) if quad else CELL / 2 - k * (y + h / 2)
-    M = np.float32([[k, 0, CELL / 2 - k * (x + w / 2)], [0, k, ty]])
+    M = np.float32([[k, 0, CELL / 2 - k * middle], [0, k, ty]])
     if quad:
         top = (CELL / 2 - (k * y + ty)) / CELL * quad
         assert k * y + ty > 4, "絵がセルからはみ出している。quad を大きくする"

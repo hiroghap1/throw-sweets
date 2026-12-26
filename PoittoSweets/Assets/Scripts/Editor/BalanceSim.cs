@@ -147,7 +147,7 @@ public static class BalanceSim
                         yield return null;
                         if (Arg("-simSwap") is { } n) FindFirstObjectByType<SweetSpawner>().swaps = int.Parse(n);
                         yield return Game(smart, -1f, new List<float[]>());
-                        boxesLeft += GiftBox.All.Count;
+                        boxesLeft += GiftBox.Boxes.Count;
                         if (GameManager.Instance.Cleared) used.Add(StageFlow.Instance.Used); else failed++;
                     }
                     used.Sort();
@@ -265,10 +265,15 @@ public static class BalanceSim
                         else { float sp = v.magnitude - InputHandler.SlideDeceleration * 0.03f; if (sp <= 0f) break; v = v.normalized * sp; }
                         p += v * 0.03f;
                         if (air && v.y < 0f && p.y < InputHandler.SurfaceY(p.z) + r) { air = false; v.y = 0f; v *= 0.7f; }
-                        if (GiftBox.All.Any(b => (b.transform.position - p).magnitude < GiftBox.Radius + r)) break; // 箱に当たって止まる
+                        if (Obstacle.All.FirstOrDefault(o => ((o is ToyMouse m ? m.At((i + 1) * 0.03f) : o.transform.position) - p).magnitude < o.Radius + r) is { } block) // 仕掛けに当たって止まる
+                        {
+                            if (block is Pudding) score = 12f; // 合わせる相手がいなければ、奥に置くより先にプリンをどかす
+                            else if (block is ToyMouse) score = -4f;
+                            break;
+                        }
                         var hit = others.FirstOrDefault(o => (o.transform.position - p).sqrMagnitude < Mathf.Pow(o.data.radius + r, 2f));
                         if (hit == null) continue;
-                        if (hit.data.tier == data.tier) score = GiftBox.All.Any(b => GiftBox.IsNear(hit.transform.position, r * 1.25f, b)) ? 120f : 100f; // 箱が開く合成を優先
+                        if (hit.data.tier == data.tier) score = GiftBox.Boxes.Any(b => GiftBox.IsNear(hit.transform.position, r * 1.25f, b)) ? 120f : 100f; // 箱が開く合成を優先
                         break;
                     }
                     score += p.z + UnityEngine.Random.value * 0.5f;

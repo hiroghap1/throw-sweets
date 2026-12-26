@@ -14,6 +14,9 @@
   Meow.wav         猫のひと声         : 「にゃ」
   Punch.wav        ねこパンチ         : 肉球の「ぽむっ」
   Star.wav         星がたまる         : 小さなベル 1 つ
+  Jelly.wav        プリンにぶつかる   : 「ぷるんっ」。高さはド（C5）
+  JellyGone.wav    プリンが消える     : 「ぷるんっ、きらり」
+  Squeak.wav       ねずみにぶつかる   : 「チュチュッ」
   Button_*.wav     ボタンを押す       : Tap「ぽちっ」 / Go「ぽろんっ」（始まる・進む） / Back「ぽこっ」（閉じる） / Nope「ぽすぽす」（使えない）
 """
 import wave
@@ -244,6 +247,33 @@ def button(kind):
     return room(mix([(0, pop(note(72), .10, .16, 0, 46)), (.10, pop(note(72), .12, .16, 0, 42, .9))]), .05)
 
 
+def jelly(f0=None, sec=.46):
+    """ぷるぷるのプリン。はじけたあと、音程が大きくゆれながら静まる"""
+    t = t_(sec)
+    f0 = f0 or note(72)
+    f = f0 * (1 - .30 * np.exp(-t * 60) + .16 * np.sin(2 * np.pi * 11 * t) * np.exp(-t * 6.5))
+    phase = 2 * np.pi * np.cumsum(f) / SR
+    x = (np.sin(phase) + .34 * np.sin(2 * phase) + .10 * np.sin(3 * phase)) * (.45 + .55 * np.cos(np.pi * 11 * t) ** 2) * np.exp(-t * 7.5)
+    lip = band(rng.standard_normal(len(t)), 900, 3600) * np.exp(-t * 150)
+    return room((x + .14 * lip / np.abs(lip).max()) * np.minimum(t / .003, 1), .08)
+
+
+def jelly_gone():
+    parts = [(0, jelly(note(76), .30))] + [(.10 + i * .06, marimba(note(n), .5, .5)) for i, n in enumerate((79, 84, 88))]
+    return room(mix(parts + [(.30 + i * .05, bell(note(n), .8, .22)) for i, n in enumerate((91, 96, 100))]), .16)
+
+
+def squeak():
+    """おもちゃのねずみの「チュチュッ」。短い笛の音が 2 回はね上がる"""
+    def chirp(sec, lo, hi, level):
+        t = t_(sec)
+        k = t / sec
+        f = lo + (hi - lo) * np.sin(np.pi * k * .62)
+        phase = 2 * np.pi * np.cumsum(f) / SR
+        return level * (np.sin(phase) + .22 * np.sin(2 * phase)) * np.sin(np.pi * k) ** .7
+    return room(mix([(0, chirp(.075, 1250, 2100, .8)), (.095, chirp(.12, 1400, 2500, 1.))]), .10)
+
+
 if __name__ == "__main__":
     save("Throw", throw(), .55)
     save("Land", land(), .55)
@@ -262,3 +292,6 @@ if __name__ == "__main__":
     save("Star", star(), .45)
     for kind, peak in (("Tap", .42), ("Go", .46), ("Back", .42), ("Nope", .42)):
         save(f"Button_{kind}", button(kind), peak)
+    save("Jelly", jelly(), .56)
+    save("JellyGone", jelly_gone(), .55)
+    save("Squeak", squeak(), .34)
