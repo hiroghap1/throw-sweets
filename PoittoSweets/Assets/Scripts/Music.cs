@@ -1,24 +1,32 @@
+using System.Linq;
 using System.Runtime.InteropServices;
 using UnityEngine;
 
 /// <summary>
-/// BGM。シーンを読み直しても（リトライ）途切れず鳴り続ける。ポーズ中と、クリア・ゲームオーバーの音が鳴る間は小さくする。
+/// BGM。タイトルとステージ選択、遊んでいる間で曲を替える。シーンを読み直しても（リトライや次のステージ）途切れず鳴り続ける。ポーズ中と、クリア・ゲームオーバーの音が鳴る間は小さくする。
 /// ほかのアプリで音楽を聴いているときは鳴らさない（ボタンで入れ直せば鳴る）。
 /// </summary>
 public class Music : MonoBehaviour
 {
     private static Music instance;
 
-    public AudioClip clip;
+    [Tooltip("タイトルとステージ選択の曲")]
+    public AudioClip menuClip;
+    [Tooltip("遊んでいる間の曲")]
+    public AudioClip playClip;
     [Range(0f, 1f)] public float volume = 0.35f;
 
     /// <summary>一時的に止める（AudioCheck 用）</summary>
     public static bool Hold;
     /// <summary>いまの状態（調査とテスト用）</summary>
-    public static string State => instance == null ? "BGM なし" : $"BGM 音量={instance.source.volume:0.00} 再生={instance.source.isPlaying} 位置={instance.source.time:0.0}秒 ほかのアプリの音楽={instance.otherApp}";
-    public static float Volume => instance == null || !instance.source.isPlaying ? 0f : instance.source.volume;
+    public static string State => instance == null ? "BGM なし" : $"BGM 曲={instance.Now.clip.name} 音量={instance.Now.volume:0.00} 再生={instance.Now.isPlaying} 位置={instance.Now.time:0.0}秒 もう一方={instance.Other.volume:0.00} ほかのアプリの音楽={instance.otherApp}";
+    public static float Volume => instance == null || !instance.Now.isPlaying ? 0f : instance.Now.volume;
+    /// <summary>いま流れている曲の名前（テスト用）。2 曲が重なっている間は "+" でつなぐ</summary>
+    public static string Playing => instance == null ? "" : string.Join("+", new[] { instance.menu, instance.play }.Where(s => s.isPlaying && s.volume > 0f).Select(s => s.clip.name));
 
-    private AudioSource source;
+    private AudioSource menu, play;
+    private AudioSource Now => StageFlow.Playing ? play : menu;
+    private AudioSource Other => StageFlow.Playing ? menu : play;
     private bool on, otherApp;
     private float duckUntil;
 
@@ -32,15 +40,22 @@ public class Music : MonoBehaviour
         }
         instance = this;
         DontDestroyOnLoad(gameObject);
-        source = gameObject.AddComponent<AudioSource>();
+        menu = CreateSource(menuClip);
+        play = CreateSource(playClip);
+        on = SoundSettings.MusicOn;
+        otherApp = PoittoOtherMusicPlaying();
+    }
+
+    private AudioSource CreateSource(AudioClip clip)
+    {
+        var source = gameObject.AddComponent<AudioSource>();
         source.playOnAwake = false;
         source.spatialBlend = 0f;
         source.loop = true;
         source.clip = clip;
         source.volume = 0f;
         source.priority = 0; // 効果音がたくさん重なっても、曲は消えない
-        on = SoundSettings.MusicOn;
-        otherApp = PoittoOtherMusicPlaying();
+        return source;
     }
 
     private void OnApplicationPause(bool paused)
@@ -67,10 +82,20 @@ public class Music : MonoBehaviour
         float target = !on || otherApp || Hold ? 0f : volume;
         if (PauseMenu.IsPaused) target *= 0.45f;
         if (Time.unscaledTime < duckUntil) target *= 0.15f;
-        source.volume = Mathf.MoveTowards(source.volume, target, Time.unscaledDeltaTime * (target < source.volume ? 0.9f : 0.3f));
+        float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f); // シーンの読み込みで長くなった 1 コマで、急に切り替わらないように
 
-        if (source.volume <= 0f && source.isPlaying) source.Pause();
-        else if (source.volume > 0f && !source.isPlaying) source.Play();
+        // もう一方の曲は消して、頭に戻しておく（次は最初から始まる）
+        AudioSource now = Now, other = Other;
+        if (other.isPlaying)
+        {
+            other.volume = Mathf.MoveTowards(other.volume, 0f, dt * 0.7f);
+            if (other.volume <= 0f) other.Stop();
+        }
+        // 前の曲が小さくなってから入る。曲の頭は聞かせたいので、早めに上げる
+        if (other.isPlaying && other.volume > volume * 0.35f) target = 0f;
+        now.volume = Mathf.MoveTowards(now.volume, target, dt * (target < now.volume ? 0.9f : now.isPlaying && now.time > 1.5f ? 0.3f : 0.9f));
+        if (now.volume <= 0f && now.isPlaying) now.Pause();
+        else if (now.volume > 0f && !now.isPlaying) now.Play();
     }
 
 #if UNITY_IOS && !UNITY_EDITOR

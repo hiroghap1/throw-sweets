@@ -1553,7 +1553,9 @@ public static class Phase1SceneSetup
         sound.punchClip = LoadSound("Punch");
         sound.starClip = LoadSound("Star");
         new GameObject("UiSound").AddComponent<UiSound>().clips = new[] { "Tap", "Go", "Back", "Nope" }.Select(n => LoadSound($"Button_{n}")).ToArray();
-        new GameObject("Music").AddComponent<Music>().clip = LoadSound("Bgm", true); // generate_bgm.py で生成
+        var music = new GameObject("Music").AddComponent<Music>();
+        music.menuClip = LoadSound("Bgm", true);      // generate_bgm.py で生成
+        music.playClip = LoadSound("Bgm_Play", true); // generate_bgm_play.py で生成
     }
 
     private static AudioClip LoadSound(string name, bool music = false)

@@ -264,6 +264,7 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 - [ ] M PLUS Rounded 1c の著作権表示とライセンスを、公開時にアプリ内かストア説明へ載せる（`Assets/UI/Fonts/README.txt`）
 - [x] お客さんの猫: お菓子を欲しがっているのは猫、という設定。3 びき（ミルク = 白、キャラメル = 茶トラ、クッキー = はちわれ）× 6 表情（`python3 ArtSource/scripts/generate_cat_sprites.py`）。毛は 1 本ずつ描いている（`fur`。長さと向きは `flow`）。注文カードは猫の吹き出しで、届いたお菓子は猫が食べる。表情と動きは `CatView.cs`、ことばは `Stages.wish`（使う文字は自動でフォントに入る）
 - [x] ステージ 6〜10: 箱に入ったお菓子（`GiftBox.cs`、絵は `generate_box_sprites.py`）。箱は動かず、となりで合成すると開いて中身が出る。リボンつきは 2 回。10 は奥のケーキのまわりでお祝い（`StageFlow.Party`）
+- [x] 遊んでいる間の BGM「ぽいっと マーチ」（`python3 ArtSource/scripts/generate_bgm_play.py`。ハ長調、40 小節 約 81 秒）。タイトルとステージ選択は「おかしの カフェ」。切り替えは `Music.cs`（`StageFlow.Playing` で決まり、前の曲が小さくなってから次の曲が頭から始まる）。確認は `Playtest` の `CheckMusic`
 - [x] BGM「おかしの カフェ」（`python3 ArtSource/scripts/generate_bgm.py`。ハ長調、32 小節 約 83 秒でつなぎ目なくくり返す）。再生は `Music.cs`: リトライしても途切れない、ポーズ中とクリアの音の間は小さくなる、ほかのアプリで音楽を聴いているときは鳴らさない
 - [x] 音楽・効果音の入り切り（ポーズ画面とステージ選択。`SoundToggle.cs` / `SoundSettings.cs`、端末に保存）
 - [x] タイトル画面（`TitleView.cs`）: ロゴは `generate_logo.py`（「ぽ」の丸と「！」の点はマカロン、「っ」の上に猫）。奥のケーキの下にロゴ、手前の猫たちへお菓子を投げて見せる。並べ方は画面の縦横比に合わせて毎コマ決める。縦長の画面で見える背景の描き足し部分は、日よけで隠す

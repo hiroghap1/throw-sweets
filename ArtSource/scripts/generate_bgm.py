@@ -1,4 +1,4 @@
-"""BGM「おかしの カフェ」を計算で作る（外部素材なし）。実行: python3 ArtSource/scripts/generate_bgm.py   （約 20 秒）
+"""タイトルとステージ選択の BGM「おかしの カフェ」を計算で作る（外部素材なし。遊んでいる間の曲は generate_bgm_play.py）。実行: python3 ArtSource/scripts/generate_bgm.py   （約 20 秒）
 
 出力: PoittoSweets/Assets/Audio/Bgm.wav   44.1kHz 16bit ステレオ、32 小節 約 83 秒。最後から最初へ、切れ目なくつながる
 ハ長調・4 拍子・毎分 92 拍、少しはねる。A A' B A'' の形で、同じ伴奏の上を オルゴール → 木琴 → 高いオルゴール → 両方 が歌う。
@@ -100,13 +100,14 @@ def block():
 class Track:
     """左右の音量を付けて重ねる。はみ出した余韻は曲の頭へ回すので、くり返しても途切れない"""
 
-    def __init__(self):
-        self.x = np.zeros((LOOP, 2))
+    def __init__(self, loop=LOOP, beat=BEAT, swing=SWING):
+        self.x = np.zeros((loop, 2))
+        self.beat, self.swing = beat, swing
 
     def add(self, bar, beat, wave_, level, pan=0., loose=.005):
         whole, part = int(beat), beat % 1
-        at = (bar * 4 + whole + (SWING if part == .5 else part)) * BEAT + rng.normal(0, loose)
-        i = (round(at * SR) + np.arange(len(wave_))) % LOOP
+        at = (bar * 4 + whole + (self.swing if part == .5 else part)) * self.beat + rng.normal(0, loose)
+        i = (round(at * SR) + np.arange(len(wave_))) % len(self.x)
         a = (pan + 1) * np.pi / 4
         self.x[i] += (wave_ * level * rng.uniform(.92, 1.06))[:, None] * [np.cos(a), np.sin(a)]
 
@@ -149,19 +150,23 @@ def hall(x):
         ir = sosfilt(butter(1, [350, 4800], "bandpass", fs=SR, output="sos"), rng.standard_normal(len(t))) * np.exp(-t * 6.5)
         ir[:int(SR * .012)] = 0
         wet = fftconvolve(np.r_[x[-len(t):, c], x[:, c]], ir / np.sqrt((ir ** 2).sum()))
-        out[:, c] = wet[len(t):len(t) + LOOP]
+        out[:, c] = wet[len(t):len(t) + len(x)]
     return out
 
 
-if __name__ == "__main__":
-    lead, back, drums = song()
+def finish(name, lead, back, drums):
+    """響きを足し、音量を整えて書き出す"""
     x = lead + back + drums + .16 * hall(lead) + .10 * hall(back)
     x = sosfilt(butter(2, 45, "high", fs=SR, output="sos"), np.r_[x[-SR:], x], axis=0)[SR:]
     x = np.tanh(x / np.abs(x).max() * 1.25) / np.tanh(1.25) * .80                # 山だけをなだらかに抑える
-    with wave.open(str(OUT / "Bgm.wav"), "wb") as w:
+    with wave.open(str(OUT / f"{name}.wav"), "wb") as w:
         w.setnchannels(2)
         w.setsampwidth(2)
         w.setframerate(SR)
         w.writeframes((x * 32767).astype("<i2").tobytes())
     rms = lambda v: 20 * np.log10(np.sqrt((v ** 2).mean()))
-    print(f"[bgm] {LOOP / SR:.1f}s 平均 {rms(x):.1f}dB 旋律 {rms(lead):.1f} 伴奏 {rms(back):.1f} 打楽器 {rms(drums):.1f} つなぎ目の段差 {np.abs(x[0] - x[-1]).max():.4f}")
+    print(f"[bgm] {name} {len(x) / SR:.1f}s 平均 {rms(x):.1f}dB 旋律 {rms(lead):.1f} 伴奏 {rms(back):.1f} 打楽器 {rms(drums):.1f} つなぎ目の段差 {np.abs(x[0] - x[-1]).max():.4f}")
+
+
+if __name__ == "__main__":
+    finish("Bgm", *song())

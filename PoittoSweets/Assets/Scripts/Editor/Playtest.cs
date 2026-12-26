@@ -172,6 +172,7 @@ public static class Playtest
             yield return Click("PauseClose");
             yield return Frames(3);
             Closed("ポーズ → 再開（投げていない）", !PauseMenu.IsPaused && StageFlow.Instance.Used == 0 && StageFlow.Current == 4);
+            yield return CheckMusic();
             foreach (bool cleared in new[] { false, true })
             {
                 StageFlow.Instance.Play(cleared ? 10 : 4); // 10 は猫が 3 びき座る
@@ -185,6 +186,32 @@ public static class Playtest
                 yield return Frames(20);
                 Closed(cleared ? "クリア → 選択" : "失敗 → 選択", StageFlow.Current == StageFlow.Select);
             }
+        }
+
+        // 遊んでいる間と、選択・タイトルとで曲が替わること。次のステージややり直しでは、続きから鳴り続けること
+        private static IEnumerator CheckMusic()
+        {
+            int stage = StageFlow.Current;
+            yield return new WaitForSecondsRealtime(2.5f);
+            string play = Music.Playing;
+            StageFlow.Instance.Retry();
+            yield return new WaitForSecondsRealtime(0.5f);
+            string retry = Music.State;
+            StageFlow.Instance.ToSelect();
+            yield return new WaitForSecondsRealtime(2.5f);
+            string select = Music.Playing, state = Music.State;
+            StageFlow.Instance.ToTitle();
+            yield return new WaitForSecondsRealtime(0.5f);
+            string title = Music.Playing;
+            StageFlow.Instance.Play(stage);
+            yield return new WaitForSecondsRealtime(0.4f);
+            string change = Music.State;
+            yield return new WaitForSecondsRealtime(2f);
+            string again = Music.Playing;
+            string all = $"遊び={play} 選択={select} タイトル={title} ステージ={again}";
+            if (all == "遊び=Bgm_Play 選択=Bgm タイトル=Bgm ステージ=Bgm_Play") Debug.Log($"[Playtest] 曲の切り替え=True {all}");
+            else Debug.LogError($"[Playtest] 曲の切り替えがおかしい {all}");
+            Debug.Log($"[Playtest] やり直した直後: {retry} / 選択: {state} / 切り替え中: {change}");
         }
 
         private static void Closed(string what, bool ok)
