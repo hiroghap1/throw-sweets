@@ -13,12 +13,10 @@ public class MergeSystem : MonoBehaviour
     public void Merge(SweetController a, SweetController b)
     {
         SweetData from = a.Wild ? b.data : a.data; // にじいろマカロンは、相手と同じお菓子としてふるまう
+        // 最大ティア同士は合成しない
+        if (from.tier >= tiers.Length) return;
+
         a.isMerging = b.isMerging = true;
-        if (from.tier >= tiers.Length)
-        {
-            StartCoroutine(Finale(a, b));
-            return;
-        }
         SweetData next = tiers[from.tier]; // tier は 1 始まりのため [tier] が次ティア
         Vector3 mid = (a.transform.position + b.transform.position) * 0.5f;
         Vector3 velocity = (a.GetComponent<Rigidbody>().linearVelocity + b.GetComponent<Rigidbody>().linearVelocity) * 0.5f;
@@ -39,43 +37,58 @@ public class MergeSystem : MonoBehaviour
         Appear(next, mid, velocity, startScale);
     }
 
-    /// <summary>一番大きいケーキ 2 つのボーナス点</summary>
+    /// <summary>エンドレスで、一番大きいケーキができたときのボーナス点</summary>
     public const int FinaleScore = 5000;
+    /// <summary>パーティーになった回数（自動テストと計測用）</summary>
+    public static int Finales;
+    /// <summary>一番大きいケーキが奥へ飛んでいく途中。すぐに場所が空くので、この間はゲームオーバーにしない</summary>
+    public bool Leaving => leaving > 0;
+    private int leaving;
 
-    // 一番大きいケーキどうしは、寄り添ってふくらみ、はじけて消える。場所が空き、中から猫が飛び出してお祝いする
-    private IEnumerator Finale(SweetController a, SweetController b)
+    // エンドレス: 一番大きいケーキは、少し見せてから奥のケーキのところへ飛んでいき、パーティーになる。場所が大きく空く
+    private IEnumerator Leap(SweetController cake)
     {
-        SweetController[] pair = { a, b };
-        var from = new Vector3[2];
-        var size = new Vector3[2];
-        float radius = tiers[^1].radius;
-        for (int i = 0; i < 2; i++)
-        {
-            pair[i].GetComponent<Rigidbody>().isKinematic = true;
-            pair[i].GetComponent<Collider>().enabled = false;
-            pair[i].GetComponentInChildren<SweetFace>().SetSurprised(true);
-            from[i] = pair[i].transform.position;
-            size[i] = pair[i].transform.localScale;
-        }
-        Vector3 mid = (from[0] + from[1]) * 0.5f;
-        SoundPlayer.Swap();
-        const float sec = 0.55f;
-        for (float t = 0f; t < sec; t += Time.deltaTime)
-        {
-            float k = t / sec, near = Mathf.SmoothStep(0f, 1f, k) * 0.55f;
-            float wobble = 1f + 0.05f * k + 0.05f * k * Mathf.Sin(t * 42f);
-            for (int i = 0; i < 2; i++)
-            {
-                pair[i].transform.position = Vector3.Lerp(from[i], mid, near);
-                pair[i].transform.localScale = size[i] * wobble;
-            }
-            yield return null;
-        }
-        Destroy(a.gameObject);
-        Destroy(b.gameObject);
+        leaving++;
+        yield return Fly(cake);
+        leaving--;
+        if (cake == null) yield break;
+        Destroy(cake.gameObject);
+        Finales++;
         GameManager.Instance.AddScore(FinaleScore);
-        if (MergeEffect.Instance != null) MergeEffect.Instance.Play(mid, radius, tiers.Length, Camera.main);
-        if (StageFlow.Instance != null) StageFlow.Instance.CelebrateFinale(mid, FinaleScore);
+        StageFlow.Instance.CelebrateFinale(FinaleScore);
+    }
+
+    private static IEnumerator Fly(SweetController cake)
+    {
+        yield return new WaitForSeconds(0.55f);
+        if (cake == null) yield break;
+        cake.GetComponent<Rigidbody>().isKinematic = true;
+        cake.GetComponent<Collider>().enabled = false;
+        cake.GetComponentInChildren<SweetShadow>().gameObject.SetActive(false);
+        cake.GetComponentInChildren<SweetFace>().SetSurprised(true);
+        SoundPlayer.Throw(cake.data.radius);
+        Camera cam = Camera.main;
+        Transform body = cake.transform;
+        Vector3 from = body.position, size = body.localScale;
+        Ray ray = cam.ViewportPointToRay(cam.WorldToViewportPoint(StageFlow.BackCake(cam)));
+        Vector3 to = ray.GetPoint((9f - ray.origin.z) / ray.direction.z); // 奥のケーキと同じ場所に見える、カウンターの少し先
+        const float crouch = 0.16f, fly = 0.62f;
+        for (float t = 0f; t < crouch; t += Time.deltaTime) // ぐっとしゃがんでから
+        {
+            float k = Mathf.Sin(t / crouch * Mathf.PI * 0.5f);
+            body.localScale = Vector3.Scale(size, new Vector3(1f + 0.08f * k, 1f - 0.12f * k, 1f));
+            yield return null;
+            if (cake == null) yield break;
+        }
+        for (float t = 0f; t < fly; t += Time.deltaTime)
+        {
+            float k = t / fly;
+            body.position = Vector3.Lerp(from, to, k) + cam.transform.up * (Mathf.Sin(k * Mathf.PI) * 1.5f);
+            body.localScale = size * Mathf.Lerp(1f, 1.16f / cake.data.radius, k); // 着くころに、奥のケーキと同じくらいの大きさに見える
+            if (MergeEffect.Instance != null) MergeEffect.Instance.Trail(body.position, cake.data.radius * 0.7f, cam);
+            yield return null;
+            if (cake == null) yield break;
+        }
     }
 
     /// <summary>お菓子をカウンターに出し、startScale 倍から等倍へふくらませる（合成と、箱が開いたとき）</summary>
@@ -84,7 +97,10 @@ public class MergeSystem : MonoBehaviour
     private IEnumerator SpawnMerged(SweetData next, Vector3 pos, Vector3 velocity, float startScale)
     {
         GameObject go = Instantiate(next.prefab, pos, Quaternion.identity);
-        go.GetComponent<SweetController>().OnLaunched();
+        var made = go.GetComponent<SweetController>();
+        made.OnLaunched();
+        bool leaves = next.tier == tiers.Length && StageFlow.Current == StageFlow.Endless;
+        made.isMerging = leaves; // 飛んでいくまでの間、ほかのものとは合体しない
         var face = go.GetComponentInChildren<SweetFace>();
         if (face != null)
         {
@@ -110,5 +126,6 @@ public class MergeSystem : MonoBehaviour
             scale = grown;
             go.transform.localScale = fullScale * scale;
         }
+        if (leaves) StartCoroutine(Leap(made));
     }
 }

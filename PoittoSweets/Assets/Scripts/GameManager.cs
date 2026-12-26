@@ -79,6 +79,11 @@ public class GameManager : MonoBehaviour
 
     private void CheckGameOver()
     {
+        if (MergeSystem.Instance.Leaving)
+        {
+            ShowDanger(0f);
+            return;
+        }
         bool anyOverLine = false;
         foreach (var sweet in SweetController.All)
         {

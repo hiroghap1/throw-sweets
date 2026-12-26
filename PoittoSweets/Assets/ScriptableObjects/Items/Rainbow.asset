@@ -15,7 +15,7 @@ MonoBehaviour:
   tier: 0
   displayName: "\u306B\u3058\u3044\u308D\u30DE\u30AB\u30ED\u30F3"
   prefab: {fileID: 5635839405646634553, guid: b68903299005d409f8e4164282276d90, type: 3}
-  radius: 0.36
+  radius: 0.325
   mass: 1.1
   scoreOnMerge: 0
   dropWeight: 0

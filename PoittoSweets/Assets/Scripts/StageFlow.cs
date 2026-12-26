@@ -64,7 +64,7 @@ public class StageFlow : MonoBehaviour
 
     [Tooltip("注文した猫")]
     public CatView cat;
-    [Tooltip("一番大きいケーキ 2 つがはじけたときに、中から飛び出す 3 びき")]
+    [Tooltip("エンドレスのパーティーで、奥のケーキから飛び出す 3 びき")]
     public CatView[] finaleCats;
     public GiftBox boxPrefab;
     public Pudding puddingPrefab;
@@ -390,17 +390,15 @@ public class StageFlow : MonoBehaviour
         yield return items.Fill(resultGauge, stars);
     }
 
-    // 奥のケーキのまわりで光がはじけ、紙ふぶきが降る
-    private IEnumerator Party()
-    {
-        Camera cam = Camera.main;
-        Vector2 cake = UiFx.Instance.FromWorld(cam.transform.Find("Backdrop").TransformPoint(0f, 0.25f / CameraFit.BackdropMargin, 0f), cam); // 背景の絵の中の、ケーキの中心
-        return Party(cake);
-    }
+    /// <summary>背景の絵の中の、奥のケーキの中心</summary>
+    public static Vector3 BackCake(Camera cam) => cam.transform.Find("Backdrop").TransformPoint(0f, 0.25f / CameraFit.BackdropMargin, 0f);
 
-    private IEnumerator Party(Vector2 cake)
+    // 奥のケーキのまわりで光がはじけ、紙ふぶきが降る
+    private IEnumerator Party(bool chord = true)
     {
         var fx = UiFx.Instance;
+        Camera cam = Camera.main;
+        Vector2 cake = fx.FromWorld(BackCake(cam), cam);
         var halo = new GameObject("PartyRays").AddComponent<Image>();
         halo.raycastTarget = false;
         halo.sprite = fx.rays;
@@ -408,7 +406,7 @@ public class StageFlow : MonoBehaviour
         halo.rectTransform.SetAsFirstSibling();
         halo.rectTransform.localPosition = cake;
         StartCoroutine(fx.Confetti(3.2f));
-        SoundPlayer.Merge(MergeSystem.Instance.tiers.Length);
+        if (chord) SoundPlayer.Merge(MergeSystem.Instance.tiers.Length);
         float next = 0f;
         for (float t = 0f; t < 3.2f; t += Time.deltaTime)
         {
@@ -426,20 +424,20 @@ public class StageFlow : MonoBehaviour
         Destroy(halo.gameObject);
     }
 
-    /// <summary>一番大きいケーキ 2 つがはじけた。遊びは止めずにお祝いする</summary>
-    public void CelebrateFinale(Vector3 world, int score)
+    /// <summary>エンドレスで、一番大きいケーキが奥のケーキに届いた。遊びは止めずにお祝いする</summary>
+    public void CelebrateFinale(int score)
     {
         var fx = UiFx.Instance;
-        Vector2 half = fx.back.rect.size * 0.5f, at = fx.FromWorld(world, Camera.main);
-        at.x = Mathf.Clamp(at.x, -half.x + 400f, half.x - 400f); // 3 びきが画面からはみ出さない
-        at.y = Mathf.Min(at.y, half.y - 900f); // 上の得点やカードに、ことばを重ねない
-        StartCoroutine(Party(at));
-        StartCoroutine(FinaleCats(at));
+        Vector2 cake = fx.FromWorld(BackCake(Camera.main), Camera.main), at = cake + Vector2.down * 560f;
+        StartCoroutine(Party(false));
+        StartCoroutine(FinaleCats(cake, at));
+        SoundPlayer.OpenBox();
+        fx.Burst(cake, 24, 760f, 66f);
         fx.Shout($"パーティー！\n+{score:N0}", at + Vector2.up * 245f, 2.6f);
     }
 
-    // ケーキの中から弧を描いて飛び出し、何度か跳ねてから、ぽんっと消える
-    private IEnumerator FinaleCats(Vector2 at)
+    // 奥のケーキから弧を描いてカウンターに飛び降り、何度か跳ねてから、ぽんっと消える
+    private IEnumerator FinaleCats(Vector2 from, Vector2 at)
     {
         SoundPlayer.Meow();
         foreach (int i in new[] { 0, 2, 1 }) // まん中の 1 ぴきは、いちばん手前
@@ -456,9 +454,9 @@ public class StageFlow : MonoBehaviour
             for (int i = 0; i < finaleCats.Length; i++)
             {
                 float k = Mathf.Clamp01(t / fly), gone = Mathf.Clamp01((t - stay) / leave);
-                var to = new Vector2((i - 1) * 255f, i == 1 ? -190f : -130f);
+                Vector2 to = at + new Vector2((i - 1) * 255f, i == 1 ? -190f : -130f);
                 var rt = (RectTransform)finaleCats[i].transform;
-                rt.anchoredPosition = at + to * k + Vector2.up * (Mathf.Sin(k * Mathf.PI) * 260f);
+                rt.anchoredPosition = Vector2.Lerp(from, to, k) + Vector2.up * (Mathf.Sin(k * Mathf.PI) * 200f);
                 rt.localScale = Vector3.one * (UiFx.Overshoot(k) * (1f - gone));
             }
             if (t >= hop)
@@ -466,7 +464,7 @@ public class StageFlow : MonoBehaviour
                 hop += 0.7f;
                 foreach (var c in finaleCats) c.Hop();
             }
-            if (!fanfare && t > 0.9f)
+            if (!fanfare && t > 0.25f)
             {
                 fanfare = true;
                 SoundPlayer.Clear();

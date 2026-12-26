@@ -415,7 +415,7 @@ public static class Phase1SceneSetup
         data = ScriptableObject.CreateInstance<SweetData>();
         data.tier = 0;
         data.displayName = Items.Info[(int)Items.Kind.Rainbow].name;
-        data.radius = 0.36f;
+        data.radius = 0.325f;
         data.mass = 1.1f;
         data.dropWeight = 0f;
         AssetDatabase.CreateAsset(data, path);
@@ -1457,8 +1457,8 @@ public static class Phase1SceneSetup
     private static string JapaneseText => FixedText + string.Concat(Items.Info.Select(i => i.name + i.text)).Replace("\n", "") + string.Concat(Stages.CatNames) + string.Concat(Stages.All.Select(s => s.wish + Stages.TipText(s.tip))).Replace("\n", "")
         + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + Ascii;
     private static readonly string Ascii = string.Concat(Enumerable.Range(0x20, 0x5F).Select(c => (char)c)) + "×＋→";
-    private const string EndlessGoal = "ケーキ 2つで\nパーティー！";
-    private const string FixedText = "ケーキつでパティおなか すいたにゃ…少ない数でクリアすると 星アップ！いいね！すごい！さいこう！てんさい！投以内投でクリア！パーフェクト！あと投へらすと つもう一度チャレンジ！あとつで プレゼント！プレゼントだにゃ！0123456789";
+    private const string EndlessGoal = "大きなケーキで\nパーティー！";
+    private const string FixedText = "大きなケーキでパティおなか すいたにゃ…少ない数でクリアすると 星アップ！いいね！すごい！さいこう！てんさい！投以内投でクリア！パーフェクト！あと投へらすと つもう一度チャレンジ！あとつで プレゼント！プレゼントだにゃ！0123456789";
 
     // M PLUS Rounded 1c（SIL Open Font License。Assets/UI/Fonts/README.txt）から、使う文字だけの字形を作る
     private static TMP_FontAsset CreateJapaneseFont()
@@ -1517,8 +1517,8 @@ public static class Phase1SceneSetup
             var label = CreateText(tile.transform, "Label", endless ? "ENDLESS" : (i + 1).ToString(), endless ? 54 : 60, top, new Vector2(0, -6), new Vector2(endless ? 480 : 240, 72), HudBrown, labelFont);
             if (endless)
             {
-                for (int k = 0; k < 2; k++) StageFlow.SetIcon(CreateRaw(tile.transform, $"Icon{k}", new Vector2(-188 + k * 92, 0), 124), tiers[^1]);
-                CreateText(tile.transform, "Goal", EndlessGoal, 36, mid, new Vector2(104, 2), new Vector2(280, 110), HudBrown).textWrappingMode = TextWrappingModes.NoWrap;
+                StageFlow.SetIcon(CreateRaw(tile.transform, "Icon", new Vector2(-150, 0), 140), tiers[^1]);
+                CreateText(tile.transform, "Goal", EndlessGoal, 38, mid, new Vector2(76, 2), new Vector2(320, 110), HudBrown).textWrappingMode = TextWrappingModes.NoWrap;
                 flow.bestText = CreateText(tile.transform, "Best", "BEST 12,345", 38, bottom, new Vector2(0, 10), new Vector2(460, 52), HudBrown, labelFont);
                 AddButton(tile, flow.Play, StageFlow.Endless);
                 continue;

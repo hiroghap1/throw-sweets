@@ -65,15 +65,23 @@ public class SweetSpawner : MonoBehaviour
         return tiers[tier - 1];
     }
 
+    // エンドレス: はじめは小さいお菓子が多く、遊ぶほど、大きめのお菓子が増えていく。
+    // ずっと同じ割合だと、一番大きいケーキまでに 500 投ほどかかってしまう
+    private static readonly float[] LateWeights = { 1f, 1.5f, 2.5f, 3f, 3f };
+    private const int RampFrom = 30, RampTo = 120; // 何投目から何投目にかけて変わるか
+    private int picked;
+
     private SweetData PickWeighted()
     {
+        float late = Mathf.InverseLerp(RampFrom, RampTo, picked++);
+        float Weight(int i) => i < LateWeights.Length ? Mathf.Lerp(tiers[i].dropWeight, LateWeights[i], late) : tiers[i].dropWeight;
         float total = 0f;
-        foreach (var t in tiers) total += t.dropWeight;
+        for (int i = 0; i < tiers.Length; i++) total += Weight(i);
         float r = Random.value * total;
-        foreach (var t in tiers)
+        for (int i = 0; i < tiers.Length; i++)
         {
-            r -= t.dropWeight;
-            if (r <= 0f) return t;
+            r -= Weight(i);
+            if (r <= 0f) return tiers[i];
         }
         return tiers[0];
     }

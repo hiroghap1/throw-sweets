@@ -4,20 +4,20 @@ using UnityEngine;
 public static class ProjectSetup
 {
     // PLAN.md §3.4 / §4 / §7.3 の初期値。直径は前ティアの約 1.2 倍、スコアは倍々 + 最大ティア 1000
-    // 半径は T8 直径がフィールド幅 3.6 の約 52% に収まるスケール（モックの奥の大ケーキと同等比率）
+    // 半径は T8 直径がフィールド幅 3.6 の約 54% に収まるスケール。これより大きいと、エンドレスで一番大きいケーキを作る場所が残らない（BalanceSim で測って決めた）
     private static readonly (int tier, string assetName, string display, float radius, float mass, int score, float weight)[] Tiers =
     {
-        (1, "Sweet_T01_MacaronMint", "ミントマカロン", 0.29f, 0.85f, 0, 3f),
-        (2, "Sweet_T02_MacaronPink", "ピンクマカロン", 0.36f, 1.1f, 5, 3f),
-        (3, "Sweet_T03_ChocoPuff", "チョコシュー", 0.45f, 1.5f, 10, 2.5f),
-        (4, "Sweet_T04_CupcakePink", "ピンクカップケーキ", 0.54f, 2.1f, 20, 2f),
-        (5, "Sweet_T05_CupcakeChoco", "チョコカップケーキ", 0.64f, 2.8f, 30, 1.5f),
-        (6, "Sweet_T06_RollCakePink", "ピンクロールケーキ", 0.76f, 3.6f, 50, 0f),
-        (7, "Sweet_T07_RollCakeChoco", "チョコロールケーキ", 0.9f, 4.5f, 70, 0f),
-        (8, "Sweet_T08_Shortcake", "ショートケーキ", 1.07f, 5.8f, 100, 0f),
-        (9, "Sweet_T09_DecorationCake", "デコレーションケーキ", 1.29f, 7.8f, 180, 0f),
-        (10, "Sweet_T10_WholeCake", "ホールケーキ", 1.58f, 11f, 320, 0f),
-        (11, "Sweet_T11_GrandCake", "グランドいちごケーキ", 1.93f, 17f, 1000, 0f),
+        (1, "Sweet_T01_MacaronMint", "ミントマカロン", 0.26f, 0.85f, 0, 3f),
+        (2, "Sweet_T02_MacaronPink", "ピンクマカロン", 0.325f, 1.1f, 5, 3f),
+        (3, "Sweet_T03_ChocoPuff", "チョコシュー", 0.405f, 1.5f, 10, 2.5f),
+        (4, "Sweet_T04_CupcakePink", "ピンクカップケーキ", 0.485f, 2.1f, 20, 2f),
+        (5, "Sweet_T05_CupcakeChoco", "チョコカップケーキ", 0.575f, 2.8f, 30, 1.5f),
+        (6, "Sweet_T06_RollCakePink", "ピンクロールケーキ", 0.685f, 3.6f, 50, 0f),
+        (7, "Sweet_T07_RollCakeChoco", "チョコロールケーキ", 0.81f, 4.5f, 70, 0f),
+        (8, "Sweet_T08_Shortcake", "ショートケーキ", 0.965f, 5.8f, 100, 0f),
+        (9, "Sweet_T09_DecorationCake", "デコレーションケーキ", 1.16f, 7.8f, 180, 0f),
+        (10, "Sweet_T10_WholeCake", "ホールケーキ", 1.42f, 11f, 320, 0f),
+        (11, "Sweet_T11_GrandCake", "グランドいちごケーキ", 1.74f, 17f, 1000, 0f),
     };
 
     [MenuItem("PoittoSweets/プロジェクト初期セットアップ")]

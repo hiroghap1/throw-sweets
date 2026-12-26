@@ -153,38 +153,33 @@ public static class Playtest
             EditorApplication.Exit(0);
         }
 
-        // エンドレス: 一番大きいケーキ 2 つ（または、にじいろマカロンと 1 つ）で、はじけて消えてボーナス点
+        // エンドレス: 一番大きいケーキができると、奥のケーキへ飛んでいってパーティーになる
         private static IEnumerator CheckFinale(string dir)
         {
             StageFlow.Instance.Play(StageFlow.Endless);
             yield return Frames(40);
             int last = MergeSystem.Instance.tiers.Length;
             static int Score() => int.Parse(GameManager.Instance.scoreText.text, System.Globalization.NumberStyles.Any);
-            static void Put(SweetData d, float x, float z, float speed = 0f)
+            foreach (float z in new[] { 4.4f, 1.4f }) // 奥でできたときと、手前でできたとき
             {
-                var s = Instantiate(d.prefab, new Vector3(x, InputHandler.SurfaceY(z) + d.radius, z), Quaternion.identity).GetComponent<SweetController>();
-                s.OnLaunched();
-                s.GetComponent<Rigidbody>().linearVelocity = Vector3.forward * speed;
-            }
-            SweetData big = MergeSystem.Instance.tiers[last - 1];
-            foreach (bool wild in new[] { false, true })
-            {
-                Put(MergeSystem.Instance.tiers[2], 1.8f, 0.6f); // 近くのほかのお菓子は残る
-                Put(big, 0f, 6.0f);
-                yield return Frames(30);
-                int before = Score();
-                if (wild) Put(FindFirstObjectByType<ItemBar>().rainbow, 0f, 2.6f, 4f);
-                else Put(big, 0f, 1.6f, 2.5f);
-                string tag = wild ? "finale_rainbow" : "finale";
-                for (int f = 0; f < 200 && !SweetController.All.Any(s => s.isMerging); f++) yield return null;
-                for (int n = 0; n < 9; n++)
+                yield return Pair(3, 1.7f, z - 2.6f);
+                yield return Frames(60);
+                int before = Score(), parties = MergeSystem.Finales, clears = SoundPlayer.ClearCount;
+                yield return Pair(last - 1, 0f, z);
+                string tag = z > 3f ? "finale" : "finale_near";
+                float loudest = 0f;
+                var heard = new float[1024];
+                for (int n = 0; n < 14; n++)
                 {
-                    yield return Shot(Path.Combine(dir, $"{tag}{n}.png"), 1080, 1920);
-                    yield return Frames(n < 6 ? 11 : 32);
+                    AudioListener.GetOutputData(heard, 0);
+                    loudest = Mathf.Max(loudest, heard.Max(Mathf.Abs));
+                    yield return Frames(n < 10 ? 9 : 30);
+                    yield return Shot(Path.Combine(dir, $"{tag}{n:00}.png"), 1080, 1920);
                 }
                 yield return Shot(Path.Combine(dir, $"{tag}_iphone.png"), 1179, 2556);
-                yield return Frames(90);
-                Debug.Log($"[Playtest] 最後のケーキ{(wild ? "とにじいろ" : " 2 つ")}: 消えた={SweetController.All.All(s => s.data.tier != last && !s.Wild)} ほかは残った={SweetController.All.Count(s => s.Launched)} 得点={Score() - before} 続けられる={!GameManager.Instance.IsGameOver} 猫がひっこんだ={StageFlow.Instance.finaleCats.All(c => !c.gameObject.activeSelf)}");
+                yield return Frames(120);
+                Debug.Log($"[Playtest] パソコンから出る音: 音量={AudioListener.volume} いちばん大きい音={loudest:0.0000}（0 なら無音）");
+                Debug.Log($"[Playtest] 最後のケーキ（z={z}）: パーティー={MergeSystem.Finales - parties}回 ファンファーレ={SoundPlayer.ClearCount - clears}回 カウンターから消えた={SweetController.All.All(s => s.data.tier != last)} ほかは残った={SweetController.All.Count(s => s.Launched)} 得点={Score() - before} 続けられる={!GameManager.Instance.IsGameOver} 猫がひっこんだ={StageFlow.Instance.finaleCats.All(c => !c.gameObject.activeSelf)}");
             }
         }
 
@@ -782,6 +777,7 @@ public static class Playtest
                 yield return Shot(Path.Combine(dir, $"merge_{tier + 1}.png"), 1080, 1920);
                 for (int f = 0; f < 80; f++) yield return null;
                 Debug.Log($"[Playtest] 合成 {tier}→{tier + 1}: {SweetController.All.Any(s => s.Launched && s.data.tier == tier + 1)}");
+                while (MergeSystem.Instance.Leaving) yield return null; // 奥のケーキへ飛んでいくのを待つ
                 foreach (var s in SweetController.All.Where(s => s.Launched).ToArray()) Destroy(s.gameObject);
                 yield return null;
             }

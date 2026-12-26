@@ -16,6 +16,7 @@ using UnityEngine.SceneManagement;
 /// -simOnly 6,7 で、測るステージを選べる。
 /// さらに -simSwap 3 を付けると、狙うボットが NEXT との入れ替えを 3 回まで使う。
 /// -simBag 4,4,5 で、手元に出る組み合わせを変えて試せる。
+/// -simAim を付けると、エンドレスを狙うボットだけで測る。
 /// 傾き・摩擦を負の値にする（大きさと壁は省く）と、いまのゲームの設定のまま測る。
 /// </summary>
 public static class BalanceSim
@@ -45,7 +46,7 @@ public static class BalanceSim
 
     private class Runner : MonoBehaviour
     {
-        private const int MaxThrows = 400;
+        private const int MaxThrows = 600;
         private (SweetData, float)[] tiersBase;
 
         // ぶつかったあとの思いがけない動き。実際に動いた距離から測る（同じお菓子は 0.5 秒に 1 回まで数える）
@@ -53,6 +54,7 @@ public static class BalanceSim
         private readonly int[] odd = new int[3]; // 跳ね上がり / 手前へ / 横
         private readonly float[] peak = new float[3];
         private int oddThrows;
+        private readonly List<int> partyAt = new();
 
         private int tick;
 
@@ -103,7 +105,9 @@ public static class BalanceSim
                 Resize(size);
                 foreach (bool smart in new[] { false, true })
                 {
+                    if (!smart && Array.IndexOf(Environment.GetCommandLineArgs(), "-simAim") >= 0) continue; // 狙うボットだけ
                     var rows = new List<float[]>();
+                    var parties = new List<string>();
                     Array.Clear(odd, 0, 3); Array.Clear(peak, 0, 3); oddThrows = 0;
                     for (int g = 0; g < games; g++)
                     {
@@ -113,10 +117,13 @@ public static class BalanceSim
                         yield return null;
                         Physics.gravity = tilt >= 0f ? Quaternion.Euler(-tilt, 0f, 0f) * Vector3.down * 9.81f : InputHandler.Gravity;
                         GameObject.Find("WallBack").transform.position = new Vector3(0f, 1.5f, wall);
+                        MergeSystem.Finales = 0;
+                        partyAt.Clear();
                         yield return Game(smart, friction, rows);
+                        parties.Add(partyAt.Count == 0 ? "-" : string.Join("/", partyAt)); // 何投目でパーティーになったか
                     }
                     float Avg(int i) => rows.Average(r => r[i]);
-                    Debug.Log($"[Sim] {p[0]} {(smart ? "狙う" : "適当")}: 投げ={Avg(0):0} ({string.Join(",", rows.Select(r => r[0]))}) 得点={Avg(1):0} 最大ティア={string.Join(",", rows.Select(r => r[2]))} " +
+                    Debug.Log($"[Sim] {p[0]} {(smart ? "狙う" : "適当")}: 投げ={Avg(0):0} ({string.Join(",", rows.Select(r => r[0]))}) 得点={Avg(1):0} 最大ティア={string.Join(",", rows.Select(r => r[2]))} パーティー={string.Join(",", parties)} " +
                               $"終了時の個数={Avg(3):0} 埋まり[手前/中/奥]={Avg(4):0}/{Avg(5):0}/{Avg(6):0}% 越えたのに続いた回数={Avg(7):0.0} 最長={rows.Max(r => r[8]):0.0}秒 終了までの越え時間={Avg(9):0.0}秒");
                     Debug.Log($"[Sim] {p[0]} 思いがけない動き（100 投あたり / 最大の速さ m/s）: 跳ね上がり={100f * odd[0] / oddThrows:0.0}/{peak[0]:0.0} 手前へ={100f * odd[1] / oddThrows:0.0}/{peak[1]:0.0} 横={100f * odd[2] / oddThrows:0.0}/{peak[2]:0.0}");
                 }
@@ -197,6 +204,7 @@ public static class BalanceSim
                 input.spawner.Throw(input.ThrowVelocity(input.spawner.Current.data.radius));
                 thrown++;
                 oddThrows++;
+                while (partyAt.Count < MergeSystem.Finales) partyAt.Add(thrown);
             }
             if (since.Count > 0) final = Time.time - since.Values.Min();
             var all = SweetController.All.Where(s => s.Launched).ToArray();

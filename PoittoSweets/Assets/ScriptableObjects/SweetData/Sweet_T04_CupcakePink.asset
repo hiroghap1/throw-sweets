@@ -15,7 +15,7 @@ MonoBehaviour:
   tier: 4
   displayName: "\u30D4\u30F3\u30AF\u30AB\u30C3\u30D7\u30B1\u30FC\u30AD"
   prefab: {fileID: 2418207162076585360, guid: f3c11ccb48eaa4deaa65eb64cea98145, type: 3}
-  radius: 0.54
+  radius: 0.485
   mass: 2.1
   scoreOnMerge: 20
   dropWeight: 2
