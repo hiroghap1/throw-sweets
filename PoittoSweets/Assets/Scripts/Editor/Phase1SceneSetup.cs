@@ -1257,6 +1257,22 @@ public static class Phase1SceneSetup
         flow.resultCats = Enumerable.Range(0, 3)
             .Select(i => CreateCat(flow.resultCard, $"Cat{i}", i, new Vector2(0.5f, 1f), new Vector2((i - 1) * 235, i == 1 ? -8 : -12), i == 1 ? 350 : 290)).ToArray();
         flow.resultInfo = CreateText(inner, "Info", "12投でクリア！", 50, mid, new Vector2(0, 160), new Vector2(640, 150), HudBrown, labelFont);
+        flow.resultScore = CreateText(inner, "Score", "12,345", 124, mid, new Vector2(0, 410), new Vector2(640, 150), HudCream, scoreFont);
+        flow.resultScore.enableAutoSizing = true;
+        flow.resultScore.fontSizeMin = 70;
+        flow.resultScore.fontSizeMax = 124;
+        flow.resultScore.textWrappingMode = TextWrappingModes.NoWrap;
+        Image box = CreatePuff(inner, "Box", "TileRose", mid, new Vector2(0, 24), new Vector2(604, 344));
+        flow.resultBox = box.gameObject;
+        flow.resultBoxTitle = CreateText(box.transform, "Title", "いちばん 大きな お菓子", 40, mid, new Vector2(0, 122), new Vector2(560, 60), HudBrown);
+        flow.resultSlots = Enumerable.Range(0, 2).Select(i =>
+        {
+            var root = new GameObject($"Slot{i}", typeof(RectTransform)).GetComponent<RectTransform>();
+            root.SetParent(box.transform, false);
+            root.sizeDelta = new Vector2(280, 190);
+            return new StageFlow.Slot { root = root, icon = CreateRaw(root, "Icon", Vector2.zero, 186), count = CreateText(root, "Count", "×1", 76, mid, new Vector2(88, 0), new Vector2(140, 100), HudBrown, labelFont) };
+        }).ToArray();
+        flow.resultBoxName = CreateText(box.transform, "Name", "グランドいちごケーキ", 42, mid, new Vector2(0, -124), new Vector2(560, 60), HudBrown);
         flow.nextButton = CreateMenuButton(inner, "NextStageButton", "NEXT", -78, "Pink", labelFont).gameObject;
         AddButton(flow.nextButton.GetComponent<Image>(), flow.NextStage);
         AddButton(CreateMenuButton(inner, "ResultRetryButton", "RETRY", -234, "Green", labelFont), flow.Retry);
@@ -1455,10 +1471,10 @@ public static class Phase1SceneSetup
 
     // 画面に出す日本語。ここに無い文字は表示できないので、文言を増やしたら足す
     private static string JapaneseText => FixedText + string.Concat(Items.Info.Select(i => i.name + i.text)).Replace("\n", "") + string.Concat(Stages.CatNames) + string.Concat(Stages.All.Select(s => s.wish + Stages.TipText(s.tip))).Replace("\n", "")
-        + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + Ascii;
+        + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + string.Concat(LoadTiers().Select(t => t.displayName)) + Ascii;
     private static readonly string Ascii = string.Concat(Enumerable.Range(0x20, 0x5F).Select(c => (char)c)) + "×＋→";
     private const string EndlessGoal = "大きなケーキで\nパーティー！";
-    private const string FixedText = "大きなケーキでパティおなか すいたにゃ…少ない数でクリアすると 星アップ！いいね！すごい！さいこう！てんさい！投以内投でクリア！パーフェクト！あと投へらすと つもう一度チャレンジ！あとつで プレゼント！プレゼントだにゃ！0123456789";
+    private const string FixedText = "いちばん 大きな お菓子あと これだけ！しんきろく！回大きなケーキでパティおなか すいたにゃ…少ない数でクリアすると 星アップ！いいね！すごい！さいこう！てんさい！投以内投でクリア！パーフェクト！あと投へらすと つもう一度チャレンジ！あとつで プレゼント！プレゼントだにゃ！0123456789";
 
     // M PLUS Rounded 1c（SIL Open Font License。Assets/UI/Fonts/README.txt）から、使う文字だけの字形を作る
     private static TMP_FontAsset CreateJapaneseFont()

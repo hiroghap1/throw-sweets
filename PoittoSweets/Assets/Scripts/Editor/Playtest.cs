@@ -59,6 +59,13 @@ public static class Playtest
                 EditorApplication.Exit(0);
                 yield break;
             }
+            if (Arg("-playtestOnly") == "result")
+            {
+                DontDestroyOnLoad(gameObject);
+                yield return CheckResults(dir);
+                EditorApplication.Exit(0);
+                yield break;
+            }
             if (Arg("-playtestOnly") == "finale")
             {
                 DontDestroyOnLoad(gameObject);
@@ -148,6 +155,7 @@ public static class Playtest
             yield return CheckPages(dir);
             yield return CheckToys(dir);
             yield return CheckFinale(dir);
+            yield return CheckResults(dir);
             yield return CheckTitle(dir);
             yield return CheckClose(dir);
             EditorApplication.Exit(0);
@@ -180,6 +188,32 @@ public static class Playtest
                 yield return Frames(120);
                 Debug.Log($"[Playtest] パソコンから出る音: 音量={AudioListener.volume} いちばん大きい音={loudest:0.0000}（0 なら無音）");
                 Debug.Log($"[Playtest] 最後のケーキ（z={z}）: パーティー={MergeSystem.Finales - parties}回 ファンファーレ={SoundPlayer.ClearCount - clears}回 カウンターから消えた={SweetController.All.All(s => s.data.tier != last)} ほかは残った={SweetController.All.Count(s => s.Launched)} 得点={Score() - before} 続けられる={!GameManager.Instance.IsGameOver} 猫がひっこんだ={StageFlow.Instance.finaleCats.All(c => !c.gameObject.activeSelf)}");
+            }
+        }
+
+        // 結果の画面: エンドレス（記録更新・更新なし・パーティーあり）と、注文が残ったステージ
+        private static IEnumerator CheckResults(string dir)
+        {
+            foreach (var (stage, name) in new[] { (0, "record"), (0, "endless"), (0, "party"), (4, "stage") })
+            {
+                StageFlow.Instance.Play(stage);
+                yield return Frames(40);
+                if (stage > 0)
+                {
+                    yield return Click("StartButton");
+                    yield return Frames(20);
+                }
+                else yield return Pair(name == "record" ? 8 : name == "party" ? 10 : 6, 0f, 4f);
+                yield return Frames(name == "party" ? 330 : 60); // パーティーが終わるまで
+                int fanfare = SoundPlayer.ClearCount;
+                GameManager.Instance.End(false, stage > 0 ? "NO MORE THROWS" : "GAME OVER");
+                yield return Frames(75);
+                yield return Shot(Path.Combine(dir, $"result_{name}0.png"), 1080, 1920);
+                yield return Frames(80);
+                yield return Shot(Path.Combine(dir, $"result_{name}.png"), 1080, 1920);
+                yield return Shot(Path.Combine(dir, $"result_{name}_iphone.png"), 1179, 2556);
+                var flow = StageFlow.Instance;
+                Debug.Log($"[Playtest] 結果の画面 {name}: 得点={flow.resultScore.text}（{GameManager.Instance.scoreText.text}） {flow.resultInfo.text} / {flow.resultBoxTitle.text} {flow.resultBoxName.text} {string.Join(" ", flow.resultSlots.Where(s => s.count.isActiveAndEnabled).Select(s => s.count.text))} ファンファーレ={SoundPlayer.ClearCount - fanfare}");
             }
         }
 

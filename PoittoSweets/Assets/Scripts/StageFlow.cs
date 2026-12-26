@@ -110,6 +110,12 @@ public class StageFlow : MonoBehaviour
     [Tooltip("左・中央・右。ふだんは中央だけ、最後のステージは 3 びき")]
     public CatView[] resultCats;
     public Sprite starOn, starOff;
+    [Tooltip("エンドレスの得点")]
+    public TextMeshProUGUI resultScore;
+    [Tooltip("クリアでないときの囲み。エンドレスは一番大きく育ったお菓子、ステージは届けられなかった注文")]
+    public GameObject resultBox;
+    public TextMeshProUGUI resultBoxTitle, resultBoxName;
+    public Slot[] resultSlots;
 
     [Header("星のメーターとアイテム")]
     public ItemBar items;
@@ -331,6 +337,53 @@ public class StageFlow : MonoBehaviour
     /// <summary>GameManager から、終わったときに 1 回だけ呼ばれる</summary>
     public void ShowResult(bool cleared, string title, int score) => StartCoroutine(Result(cleared, title, score));
 
+    // エンドレスは一番大きく育ったお菓子、ステージは届けられなかった注文を見せる（次はこうしよう、と思えるように）
+    private void FillResultBox()
+    {
+        var made = MergeSystem.Instance;
+        resultBoxTitle.text = Stage == null ? "いちばん 大きな お菓子" : "あと これだけ！";
+        resultBoxName.text = Stage != null ? "" : made.Parties > 0 ? $"パーティー {made.Parties}回！" : made.tiers[made.Biggest - 1].displayName;
+        var items = Stage == null ? new[] { (tier: made.Biggest, count: 0) }
+            : Stage.orders.Select((o, i) => (o.tier, count: left[i])).Where(o => o.count > 0).ToArray();
+        for (int i = 0; i < resultSlots.Length; i++)
+        {
+            Slot s = resultSlots[i];
+            s.root.gameObject.SetActive(i < items.Length);
+            if (i >= items.Length) continue;
+            s.root.anchoredPosition = new Vector2((i - (items.Length - 1) * 0.5f) * 280f, Stage == null ? -4f : -34f);
+            s.icon.rectTransform.anchoredPosition = new Vector2(Stage == null ? 0f : -50f, 0f);
+            SetIcon(s.icon, made.tiers[items[i].tier - 1]);
+            s.count.gameObject.SetActive(Stage != null);
+            s.count.text = $"×{items[i].count}";
+        }
+    }
+
+    private IEnumerator CountScore(int score, bool record)
+    {
+        const float sec = 0.8f;
+        for (float t = 0f; t < sec; t += Time.deltaTime)
+        {
+            float k = 1f - t / sec;
+            resultScore.text = $"{score * (1f - k * k * k):N0}";
+            yield return null;
+        }
+        resultScore.text = $"{score:N0}";
+        if (record)
+        {
+            resultRays.gameObject.SetActive(true);
+            StartCoroutine(SpinRays());
+            StartCoroutine(UiFx.Instance.Confetti(2.6f));
+            SoundPlayer.Clear();
+            resultCats[1].Hop();
+        }
+        for (float t = 0f; t < 0.3f; t += Time.deltaTime)
+        {
+            resultScore.transform.localScale = Vector3.one * (1f + 0.22f * Mathf.Sin(t / 0.3f * Mathf.PI));
+            yield return null;
+        }
+        resultScore.transform.localScale = Vector3.one;
+    }
+
     private IEnumerator Result(bool cleared, string title, int score)
     {
         int stars = 0;
@@ -341,6 +394,7 @@ public class StageFlow : MonoBehaviour
             Progress.SaveStars(Current, stars);
         }
         int best = Progress.Best;
+        bool record = Current == Endless && score > best;
         if (Current == Endless) Progress.SaveBest(score);
 
         if (Stage != null && !cleared) cat.Set(Stage.cat, CatView.Mood.Sad);
@@ -353,22 +407,28 @@ public class StageFlow : MonoBehaviour
         for (int i = 0; i < resultCats.Length; i++)
         {
             resultCats[i].gameObject.SetActive(party || i == 1);
-            resultCats[i].Set(party ? i : Stage != null ? Stage.cat : 0, cleared || Current == Endless ? CatView.Mood.Happy : CatView.Mood.Sad);
-            if (cleared) resultCats[i].Hop();
+            resultCats[i].Set(party ? i : Stage != null ? Stage.cat : 0, cleared || record ? CatView.Mood.Happy : Current == Endless ? CatView.Mood.Wait : CatView.Mood.Sad);
+            if (cleared || record) resultCats[i].Hop();
         }
         SoundPlayer.Meow();
         nextButton.SetActive(cleared && Current < Stages.All.Length && Stages.IsOpen(Stages.Page(Current + 1)));
-        resultInfo.rectTransform.anchoredPosition = new Vector2(0f, nextButton.activeSelf ? 242f : cleared ? 180f : 90f);
+        resultInfo.rectTransform.anchoredPosition = new Vector2(0f, nextButton.activeSelf ? 242f : cleared ? 180f : Stage != null ? 246f : 296f);
         resultGauge.gameObject.SetActive(cleared);
         ((RectTransform)resultGauge.transform).anchoredPosition = new Vector2(0f, nextButton.activeSelf ? 86f : 10f);
         if (cleared) resultGauge.Show(Items.Gauge - stars);
         foreach (var s in resultStars) s.gameObject.SetActive(Stage != null);
         SetStars(resultStars, 0);
         resultInfo.text = Current == Endless
-            ? $"SCORE {score:N0}\n{(score > best ? "NEW RECORD!" : $"BEST {best:N0}")}"
-            : cleared ? $"{Used}投でクリア！\n{Advice(stars)}" : "おなか すいたにゃ…\nもう一度チャレンジ！";
+            ? record ? "しんきろく！" : $"BEST {best:N0}"
+            : cleared ? $"{Used}投でクリア！\n{Advice(stars)}" : "おなか すいたにゃ…";
+        if (record) resultInfo.color = new Color(0.92f, 0.35f, 0.45f);
+        resultScore.gameObject.SetActive(Current == Endless);
+        resultScore.text = "0";
+        resultBox.SetActive(!cleared);
+        if (!cleared) FillResultBox();
         resultRays.gameObject.SetActive(cleared);
         StartCoroutine(PopIn(resultCard));
+        if (Current == Endless) yield return CountScore(score, record);
         if (!cleared) yield break;
         StartCoroutine(SpinRays());
         StartCoroutine(UiFx.Instance.Confetti(2.6f));

@@ -8,6 +8,11 @@ public class MergeSystem : MonoBehaviour
     [Tooltip("ティア昇順（1〜11）")]
     public SweetData[] tiers;
 
+    /// <summary>この回で作った、いちばん大きいお菓子（まだ合成していなければ 1）</summary>
+    public int Biggest { get; private set; } = 1;
+    /// <summary>この回でパーティーになった回数</summary>
+    public int Parties { get; private set; }
+
     private void Awake() => Instance = this;
 
     public void Merge(SweetController a, SweetController b)
@@ -28,6 +33,7 @@ public class MergeSystem : MonoBehaviour
         if (UiFx.Instance != null) UiFx.Instance.Praise(combo, UiFx.Instance.FromWorld(mid + Camera.main.transform.up * (next.radius * 1.5f), Camera.main));
         if (MergeEffect.Instance != null) MergeEffect.Instance.Play(mid, next.radius, next.tier, Camera.main);
         SoundPlayer.Merge(next.tier);
+        Biggest = Mathf.Max(Biggest, next.tier);
         GiftBox.OnMerged(mid, next.radius);
         if (StageFlow.Instance != null)
         {
@@ -54,6 +60,7 @@ public class MergeSystem : MonoBehaviour
         if (cake == null) yield break;
         Destroy(cake.gameObject);
         Finales++;
+        Parties++;
         GameManager.Instance.AddScore(FinaleScore);
         StageFlow.Instance.CelebrateFinale(FinaleScore);
     }
