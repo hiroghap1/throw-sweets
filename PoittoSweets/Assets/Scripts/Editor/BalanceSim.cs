@@ -13,7 +13,7 @@ using UnityEngine.SceneManagement;
 /// 「ラインを越えたお菓子があるのに続いた時間」を記録する。
 ///   Unity -batchmode -executeMethod BalanceSim.Run -sim "名前:奥への傾き(度):摩擦:大きさの倍率:奥の壁のz;..." -simGames 4 （-quit は付けない）
 /// -simStages を付けると、代わりに各ステージを -simGames 回ずつ遊び、クリアまでに投げた数を出す（投げる数の上限と星の基準を決めるため、上限は外して測る）。
-/// -simOnly 6,7 で、測るステージを選べる。
+/// -simOnly 6,7 で、測るステージを選べる。お菓子の順番は回ごとに決まっているので、測り足すときは -simFrom 16 のように、始める番号をずらす。
 /// さらに -simSwap 3 を付けると、狙うボットが NEXT との入れ替えを 3 回まで使う。
 /// -simBag 4,4,5 で、手元に出る組み合わせを変えて試せる。
 /// -simAim を付けると、狙うボットだけで測る（時間が半分になる）。
@@ -197,7 +197,7 @@ public static class BalanceSim
                     int failed = 0, boxesLeft = 0;
                     for (int g = 0; g < games; g++)
                     {
-                        UnityEngine.Random.InitState(500 + g);
+                        UnityEngine.Random.InitState(500 + g + int.Parse(Arg("-simFrom") ?? "0"));
                         StageFlow.Current = HasDaily ? StageFlow.Daily : s;
                         DailyMenu.Forced = s - 1;
                         DailyMenu.Begin();
