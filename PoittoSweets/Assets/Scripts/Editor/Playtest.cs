@@ -73,6 +73,13 @@ public static class Playtest
                 EditorApplication.Exit(0);
                 yield break;
             }
+            if (Arg("-playtestOnly") == "stories")
+            {
+                DontDestroyOnLoad(gameObject);
+                yield return CheckStories(dir);
+                EditorApplication.Exit(0);
+                yield break;
+            }
             if (Arg("-playtestOnly") == "shops")
             {
                 DontDestroyOnLoad(gameObject);
@@ -207,6 +214,7 @@ public static class Playtest
             yield return CheckPet(dir);
             yield return CheckDaily(dir);
             yield return CheckShops(dir);
+            yield return CheckStories(dir);
             yield return CheckZukan(dir); // 記録を書きかえるので最後に
             EditorApplication.Exit(0);
         }
@@ -265,6 +273,152 @@ public static class Playtest
                 var flow = StageFlow.Instance;
                 Debug.Log($"[Playtest] 結果の画面 {name}: 得点={flow.resultScore.text}（{GameManager.Instance.scoreText.text}） {flow.resultInfo.text} / {flow.resultBoxTitle.text} {flow.resultBoxName.text} {string.Join(" ", flow.resultSlots.Where(s => s.count.isActiveAndEnabled).Select(s => s.count.text))} ファンファーレ={SoundPlayer.ClearCount - fanfare}");
             }
+        }
+
+        // お話の画面の、ことばの所を押す
+        private static IEnumerator TapStory()
+        {
+            Camera cam = Camera.main;
+            var book = PartnerMode.Instance.book;
+            var canvas = GameObject.Find("HUD").GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = cam;
+            canvas.planeDistance = 1f;
+            yield return null;
+            cam.Render();
+            yield return null;
+            var data = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current)
+                { position = RectTransformUtility.WorldToScreenPoint(cam, book.caption.rectTransform.TransformPoint(book.caption.rectTransform.rect.center)) };
+            var hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+            canvas.GetComponent<UnityEngine.UI.GraphicRaycaster>().Raycast(data, hits);
+            if (hits.Count == 0 || hits[0].gameObject.name != "StoryTap") Debug.LogError($"[Playtest] お話 を押せない（一番手前: {(hits.Count > 0 ? hits[0].gameObject.name : "なし")}）");
+            else UnityEngine.EventSystems.ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, data, UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            yield return null;
+        }
+
+        // 開いているお話を最後まで読む。1 ページずつ画像に残し、はみ出しも調べる
+        private static IEnumerator ReadThrough(string dir, string name)
+        {
+            var book = PartnerMode.Instance.book;
+            int pages = Stories.All[book.Index].pages.Length;
+            Time.captureDeltaTime = 1f / 60f; // 画像を書き出す重いコマで、文字が一気に進まないようにする
+            for (int guard = 0; guard < pages + 3 && book.panel.activeSelf; guard++)
+            {
+                yield return new WaitForSeconds(0.2f); // めくった直後は、続けて押しても進まない
+                int page = book.Page;
+                bool full = true;
+                if (book.text.textInfo.characterCount > 14) // 途中で押すと、全部出る（短いことばは、押す前に出終わる）
+                {
+                    bool typing = book.Typing;
+                    yield return TapStory();
+                    yield return Frames(3);
+                    full = typing && !book.Typing && book.Page == page;
+                }
+                else while (book.Typing) yield return null;
+                if (page >= 0 && page < pages && Stories.All[book.Index].pages[page] is { } moving && (moving.act == Stories.Act.Toss || moving.fx == Stories.Fx.Shooting))
+                {
+                    yield return new WaitForSeconds(moving.act == Stories.Act.Toss ? 0.2f : 0.35f); // 動いている途中
+                    yield return Shot(Path.Combine(dir, $"{name}_{page + 1}_mid.png"), 1080, 1920);
+                }
+                yield return new WaitForSeconds(page >= 0 && page < pages && Stories.All[book.Index].pages[page] is var p && (p.act != Stories.Act.Stay || p.fx != Stories.Fx.None) ? 0.9f : 0.5f);
+                book.text.ForceMeshUpdate();
+                if (book.text.isTextOverflowing || book.text.fontSize < 40f || book.text.textInfo.lineCount > 3) Debug.LogError($"[Playtest] お話の文字がおかしい: {book.Index} の {page}: {book.text.fontSize:0} {book.text.textInfo.lineCount}行 {book.text.text}");
+                if (!full) Debug.LogError($"[Playtest] お話の文字の出かたがおかしい: {book.Index} の {page}");
+                yield return Shot(Path.Combine(dir, $"{name}_{page + 1}.png"), 1080, 1920);
+                yield return TapStory();
+                yield return Frames(2);
+                if (book.panel.activeSelf && book.Page != page + 1) Debug.LogError($"[Playtest] お話が進まない: {book.Index} の {page} → {book.Page}");
+            }
+        }
+
+        // お話: 仲良しのハートで開く → おねだりの結果で続けて読める → 本だなで読む → 全部読むと最後のお話
+        private static IEnumerator CheckStories(string dir)
+        {
+            void Clear()
+            {
+                for (int i = 0; i < Stories.All.Length; i++) Progress.Save($"story_{i}", 0);
+                for (int i = 0; i < 3; i++) Progress.Save($"bond_{i}", 0);
+            }
+            Progress.Save("howto_done", 1);
+            Progress.Save("partner_seen", 1);
+            Progress.Save("shop", 0);
+            Clear();
+            Stories.Announce = true;
+            StageFlow.Instance.ToTitle();
+            yield return Frames(120);
+            var title = FindFirstObjectByType<TitleView>();
+            StoryShelf Shelf() => PartnerMode.Instance.book.shelf;
+            Debug.Log($"[Playtest] お話: まだ開いていない NEW なし={!title.picker.fresh.activeSelf && !Stories.News}");
+            yield return Click("TitlePartnerButton");
+            yield return Frames(30);
+            yield return Shot(Path.Combine(dir, "story_picker.png"), 1080, 1920);
+            yield return Click("StoryShelfButton");
+            yield return Frames(40);
+            yield return Shot(Path.Combine(dir, "story_shelf0.png"), 1080, 1920);
+            yield return Click("Story3");
+            yield return Frames(10);
+            string need = Shelf().note.text;
+            yield return Click("Story9");
+            yield return Frames(20);
+            Debug.Log($"[Playtest] お話: 開いていないと読めない={!PartnerMode.Instance.book.panel.activeSelf} ことば={need} / {Shelf().note.text}");
+            yield return Click("StoryShelfClose");
+            yield return Frames(3);
+            Closed("本だな → 相方選び", !Shelf().panel.activeSelf && title.picker.panel.activeSelf && title.picker.card.gameObject.activeInHierarchy);
+
+            // おねだりで 6 こ届けて終わる → プレゼントのあと、1 話めが開く
+            Progress.Save("bond_1", 2);
+            StageFlow.Instance.PlayPartner(1);
+            yield return Frames(60);
+            var partner = PartnerMode.Instance;
+            typeof(PartnerMode).GetProperty("Served").SetValue(partner, 6);
+            GameManager.Instance.End(false, PartnerMode.Over);
+            var items = StageFlow.Instance.items;
+            for (int f = 0; f < 2400 && !partner.book.panel.activeSelf; f++)
+            {
+                if (items.giftPanel.activeSelf && items.giftOk.activeSelf) items.GiftOk();
+                yield return null;
+            }
+            Debug.Log($"[Playtest] お話: 仲良しになって開いた={partner.book.panel.activeSelf} お話={partner.book.Index}（3） 届けた数={PartnerMode.Bond(1)}");
+            yield return Frames(20);
+            yield return Shot(Path.Combine(dir, "story_iphone.png"), 1179, 2556);
+            yield return Shot(Path.Combine(dir, "story_ipad.png"), 1536, 2048);
+            yield return TapStory();
+            yield return Click("StoryClose");
+            yield return Frames(3);
+            Closed("お話の途中 → 結果", !partner.book.panel.activeSelf && StageFlow.Instance.resultPanel.activeSelf);
+            Debug.Log($"[Playtest] お話: 途中で閉じたら、まだ NEW={Stories.IsNew(3)}");
+            yield return Click("ResultClose");
+            yield return Frames(90);
+            title = FindFirstObjectByType<TitleView>();
+            Debug.Log($"[Playtest] お話: 相方選びに戻った={title.picker.panel.activeSelf} NEW={Shelf().mark.activeSelf}");
+            yield return Shot(Path.Combine(dir, "story_picker_new.png"), 1080, 1920);
+
+            // 全部のお話を、本だなから順に読む
+            for (int i = 0; i < 3; i++) Progress.Save($"bond_{i}", 80);
+            yield return Click("StoryShelfButton");
+            yield return Frames(40);
+            yield return Shot(Path.Combine(dir, "story_shelf1.png"), 1179, 2556);
+            for (int i = 0; i < Stories.All.Length; i++)
+            {
+                if (!Stories.IsOpen(i)) Debug.LogError($"[Playtest] お話が進まない: {i} が開いていない");
+                yield return Click($"Story{i}");
+                bool wet = Stories.All[i].scene == "Street";
+                yield return new WaitForSeconds(0.3f);
+                if (SoundPlayer.Raining != wet) Debug.LogError($"[Playtest] 雨の音がおかしい: {i}");
+                yield return ReadThrough(dir, $"story{i}");
+                Closed($"お話 {i} → 本だな", !PartnerMode.Instance.book.panel.activeSelf && Shelf().panel.activeSelf && Shelf().card.gameObject.activeSelf && Stories.IsRead(i));
+                yield return new WaitForSeconds(1f);
+                if (i == Stories.All.Length - 2) yield return Shot(Path.Combine(dir, "story_shelf2.png"), 1080, 1920);
+            }
+            yield return Shot(Path.Combine(dir, "story_shelf_ipad.png"), 1536, 2048);
+            Debug.Log($"[Playtest] お話: 全部読んだ={!Stories.News} NEW が消えた={!Shelf().mark.activeSelf && !title.picker.fresh.activeSelf} 音={SoundPlayer.StoryCount}回");
+            yield return Click("StoryShelfClose");
+            yield return Frames(3);
+            yield return Click("PartnerClose");
+            yield return Frames(3);
+            Clear();
+            Stories.Announce = false;
         }
 
         // お店: 星が足りないと開かない → クリアで開いてお知らせ → 選ぶと背景が変わり、次に起動してもそのまま

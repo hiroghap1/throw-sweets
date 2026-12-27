@@ -17,6 +17,13 @@
   Jelly.wav        プリンにぶつかる   : 「ぷるんっ」。高さはド（C5）
   JellyGone.wav    プリンが消える     : 「ぷるんっ、きらり」
   Squeak.wav       ねずみにぶつかる   : 「チュチュッ」
+  Page.wav         お話のページ       : 紙を「ぱらっ」
+  Suzu.wav         首のすず           : 「ちりん、ちりん」
+  Ding.wav         オーブン           : 「チーン」
+  Wind.wav         ゼンマイ           : 「きりきり、きりり」
+  Growl.wav        おなか             : 「ぐう〜っ」
+  Shooting.wav     ながれ星           : きらきらと下りる
+  Rain.wav         雨の夜             : さーっと、つなぎ目なくくり返す
   Button_*.wav     ボタンを押す       : Tap「ぽちっ」 / Go「ぽろんっ」（始まる・進む） / Back「ぽこっ」（閉じる） / Nope「ぽすぽす」（使えない）
 """
 import wave
@@ -78,10 +85,11 @@ def room(x, amount=.16):
     return out + amount * sosfilt(butter(1, 4200, "low", fs=SR, output="sos"), wet)
 
 
-def save(name, x, peak):
+def save(name, x, peak, loop=False):
     fade = int(SR * .03)
     x = x - x.mean()
-    x[-fade:] *= np.linspace(1, 0, fade)
+    if not loop:
+        x[-fade:] *= np.linspace(1, 0, fade)
     x = x / np.abs(x).max() * peak
     OUT.mkdir(parents=True, exist_ok=True)
     with wave.open(str(OUT / f"{name}.wav"), "wb") as w:
@@ -305,6 +313,70 @@ def squeak():
     return room(mix([(0, chirp(.075, 1250, 2100, .8)), (.095, chirp(.12, 1400, 2500, 1.))]), .10)
 
 
+def page():
+    """紙をめくる「ぱらっ」"""
+    t = t_(.24)
+    n = rng.standard_normal(len(t))
+    x = band(n, 1800, 7000) * np.exp(-((t - .07) / .035) ** 2) + .6 * band(n, 900, 3200) * np.exp(-((t - .15) / .03) ** 2)
+    return x
+
+
+def suzu():
+    """小さなすず。高い倍音が少しずれて、ちりちりとゆれる"""
+    def one(level):
+        t = t_(.55)
+        x = sum(a * np.sin(2 * np.pi * f * t + p) * np.exp(-t * d) for f, a, d, p in ((note(100), 1, 9, 0), (note(100) * 1.012, .7, 10, 1), (note(107), .5, 13, 2), (note(112) * 1.01, .3, 17, 0)))
+        shake = .6 + .4 * np.abs(np.sin(2 * np.pi * 13 * t))
+        return level * x * shake * np.minimum(t / .002, 1)
+    return room(mix([(0, one(1)), (.16, one(.7)), (.42, one(.9)), (.56, one(.5))]), .2)
+
+
+def ding():
+    return room(mix([(0, bell(note(88), 1.6, 1.)), (0, bell(note(95), 1.2, .35))]), .2)
+
+
+def wind():
+    """ゼンマイを巻く、小さな歯車の音。だんだん高くなる"""
+    def tick(f):
+        t = t_(.03)
+        return (np.sin(2 * np.pi * f * t) + .5 * np.sin(2 * np.pi * f * 2.7 * t)) * np.exp(-t * 190)
+    parts, s = [], 0.
+    for turn in range(3):
+        for i in range(9):
+            parts.append((s, tick(1300 + turn * 180 + i * 22) * (.7 + .3 * (i % 2))))
+            s += .032
+        s += .13
+    return room(mix(parts), .1)
+
+
+def growl():
+    """おなかの「ぐう〜っ」。こもった低い声がゆれながら上がって下がる"""
+    t = t_(.85)
+    k = t / t[-1]
+    f = 118 + 46 * np.sin(np.pi * k ** .8) + 9 * np.sin(2 * np.pi * 11 * t)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    x = sum(np.sin(ph * n) / n ** .7 for n in range(1, 9)) * (.62 + .38 * np.sin(2 * np.pi * 17 * t))
+    return band(x, 160, 900) * np.sin(np.pi * np.clip(k * 1.02, 0, 1)) ** .6
+
+
+def shooting():
+    return room(mix([(i * .045, bell(note(n), .8, .8 - i * .06)) for i, n in enumerate((108, 105, 103, 100, 98, 96, 93))]), .3)
+
+
+def rain(sec=4.):
+    """さーっという雨と、ぽつぽつ。最後と最初を重ねて、つなぎ目を消す"""
+    n, over = int(SR * sec), int(SR * .5)
+    m = n + over
+    x = band(rng.standard_normal(m), 1400, 7500) * .5 + band(rng.standard_normal(m), 300, 1400) * .35
+    for _ in range(90):
+        i, f = rng.integers(0, m - 1600), rng.uniform(1400, 3400)
+        t = np.arange(1500) / SR
+        x[i:i + 1500] += rng.uniform(.5, 1.6) * np.sin(2 * np.pi * f * (1 + t * 9) * t) * np.exp(-t * 170)
+    w = np.sin(np.linspace(0, np.pi / 2, over))
+    x[:over] = x[:over] * w + x[n:] * w[::-1]
+    return x[:n]
+
+
 if __name__ == "__main__":
     save("Throw", throw(), .55)
     save("Land", land(), .55)
@@ -328,3 +400,10 @@ if __name__ == "__main__":
     save("Squeak", squeak(), .34)
     save("Purr", purr(), .55)
     save("Stamp", stamp(), .62)
+    save("Page", page(), .30)
+    save("Suzu", suzu(), .40)
+    save("Ding", ding(), .50)
+    save("Wind", wind(), .34)
+    save("Growl", growl(), .42)
+    save("Shooting", shooting(), .34)
+    save("Rain", rain(), .30, loop=True)

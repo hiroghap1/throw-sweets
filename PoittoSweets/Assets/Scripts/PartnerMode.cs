@@ -48,6 +48,7 @@ public class PartnerMode : MonoBehaviour
     public Sprite heartOn, heartOff;
     [Tooltip("結果の画面の、仲良しのハート")]
     public Image[] resultHearts;
+    public StoryBook book;
 
     /// <summary>届けた数</summary>
     public int Served { get; private set; }
@@ -76,6 +77,8 @@ public class PartnerMode : MonoBehaviour
     private static readonly int[] BondSteps = { 5, 15, 30, 50, 80 };
     private const int BondAfter = 30; // ハートが全部うまったあとも、これだけ届けるごとにプレゼント
     public static int BondHearts => BondSteps.Length;
+    /// <summary>ハートがこの数になるまでに、届ける数</summary>
+    public static int Need(int hearts) => hearts == 0 ? 0 : BondSteps[hearts - 1];
     public static int Bond(int cat) => Progress.Load($"bond_{cat}");
     /// <summary>届けた数から、仲良しの段（0〜）</summary>
     public static int Level(int bond) => bond < BondSteps[^1] ? BondSteps.Count(s => bond >= s) : BondSteps.Length + (bond - BondSteps[^1]) / BondAfter;
@@ -281,7 +284,7 @@ public class PartnerMode : MonoBehaviour
         flow.resultBoxName.text = Note(bond);
     }
 
-    /// <summary>届けた数だけ仲良しがふえ、段が上がるたびにプレゼントが開く</summary>
+    /// <summary>届けた数だけ仲良しがふえ、段が上がるたびにプレゼントが開く。お話が開いたら、続けて読む</summary>
     public IEnumerator GrowBond(ItemBar items)
     {
         for (int bond = bondBefore + 1; bond <= bondBefore + Served; bond++)
@@ -301,5 +304,9 @@ public class PartnerMode : MonoBehaviour
             yield return new WaitForSeconds(0.5f);
             yield return items.Present();
         }
+        int story = Stories.Asking ? Stories.JustOpened(Cat, bondBefore) : -1; // 仲良くなって開いたお話は、その場で読める
+        if (story < 0) yield break;
+        yield return new WaitForSeconds(0.5f);
+        book.Read(story);
     }
 }

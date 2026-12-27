@@ -148,6 +148,7 @@ public static class Phase1SceneSetup
     private static readonly string[] Cloths = { "Pink", "Mint", "Night" };
     private static string ShopPath(string name) => $"Assets/Resources/Shops/{name}.png";
     private static string ShopPicture(Shops.Shop shop) => $"Assets/UI/Shops/Shop_{(shop.id == "" ? "Strawberry" : shop.id)}.png";
+    private static string StoryPath(string name) => $"Assets/UI/Stories/{name}.png"; // generate_story_pictures.py
     private static string EnvPath(string name) => $"Assets/Textures/Environment/{name}.png";
     private static Texture2D LoadEnv(string name) => AssetDatabase.LoadAssetAtPath<Texture2D>(EnvPath(name));
 
@@ -216,6 +217,23 @@ public static class Phase1SceneSetup
             if (System.IO.File.Exists(ShopPath("Awning" + shop.id))) ConfigureSprite(ShopPath("Awning" + shop.id), Vector4.zero);
         }
         foreach (Shops.Shop shop in Shops.All) ConfigureSprite(ShopPicture(shop), Vector4.zero);
+        foreach (string scene in Stories.All.Select(s => s.scene).Distinct()) // お話の場面。読むときだけ読みこむ
+            ConfigureTexture($"Assets/Resources/Stories/{scene}.png", ti =>
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.mipmapEnabled = false;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.npotScale = TextureImporterNPOTScale.None;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+            });
+        foreach (string name in Enumerable.Range(0, Stories.All.Length).Select(i => $"Story_{i}").Concat(new[] { "Frame", "Arrow", "Shooting" })) ConfigureSprite(StoryPath(name), Vector4.zero);
+        ConfigureTexture(StoryPath("Plate"), ti =>
+        {
+            ti.textureType = TextureImporterType.Default;
+            ti.alphaIsTransparency = false;
+            ti.mipmapEnabled = true;
+            ti.wrapMode = TextureWrapMode.Clamp;
+        });
         ConfigureTexture(EnvPath("LaunchLine"), ti =>
         {
             ti.textureType = TextureImporterType.Default;
@@ -1108,6 +1126,7 @@ public static class Phase1SceneSetup
         BuildPartnerPicker(hud, title, scoreFont);
         BuildStampCard(hud, title, items, scoreFont, labelFont);
         BuildShopPicker(hud, title.shops, scoreFont);
+        BuildStories(hud, title.picker, partner, scoreFont);
         BuildZukan(hud, zukan, scoreFont, labelFont);
         Tutorial tutorial = BuildTutorial(hud, flow);
         partner.talk = tutorial;
@@ -1335,8 +1354,13 @@ public static class Phase1SceneSetup
             AddButton(row, picker.Pick, i);
             return line;
         }).ToArray();
-        picker.bestText = CreateText(inner, "Best", "", 40, mid, new Vector2(0, -574), new Vector2(690, 60), HudBrown);
-        FitText(picker.bestText, 28, 40);
+        picker.bestText = CreateText(inner, "Best", "", 36, mid, new Vector2(-150, -576), new Vector2(400, 60), HudBrown);
+        FitText(picker.bestText, 24, 36);
+        Image stories = CreateSmallButton(inner, "StoryShelfButton", Stories.Short, "Blue", new Vector2(212, -576), new Vector2(286, 104), 46, null);
+        var shelf = hud.AddComponent<StoryShelf>();
+        shelf.picker = picker;
+        shelf.mark = CreateNew(stories.transform, new Vector2(112, 46));
+        AddButton(stories, shelf.Open);
         veil.gameObject.SetActive(false);
     }
 
@@ -1420,6 +1444,127 @@ public static class Phase1SceneSetup
         CreateImage(inner, "Star", PanelPath("StarOn"), mid, new Vector2(-44, -446), Vector2.one * 76, Image.Type.Simple);
         shops.total = CreateText(inner, "Total", "60", 56, mid, new Vector2(44, -448), new Vector2(110, 76), HudBrown);
         veil.gameObject.SetActive(false);
+    }
+
+    // お話の本だなと、読む画面
+    private static void BuildStories(GameObject hud, PartnerPicker picker, PartnerMode partner, Material scoreFont)
+    {
+        var mid = new Vector2(0.5f, 0.5f);
+        var low = new Vector2(0.5f, 0f);
+        string[] tags = { "ButtonPink", "ButtonGreen", "ButtonCaramel" };
+        var shelf = hud.GetComponent<StoryShelf>();
+        var book = hud.AddComponent<StoryBook>();
+        shelf.book = book;
+        book.shelf = shelf;
+        partner.book = book;
+        var back = hud.GetComponent<PauseMenu>();
+        back.book = book;
+        back.shelf = shelf;
+
+        // 本だな: 猫ごとに縦に 3 話、下に最後のお話
+        var (veil, inner, _) = CreatePanel(hud, "StoryShelfPanel", "HowTo", Stories.Short, new Vector2(860, 1500), scoreFont);
+        shelf.panel = veil.gameObject;
+        shelf.card = (RectTransform)inner.parent;
+        shelf.cats = Enumerable.Range(0, Stages.CatNames.Length).Select(i =>
+        {
+            float x = (i - 1) * 238f;
+            CatView cat = CreateCat(inner, $"Cat{i}", i, mid, new Vector2(x, 462), 172, pet: true);
+            Image tag = CreatePuff(inner, $"Name{i}", tags[i], mid, new Vector2(x, 442), new Vector2(196, 56));
+            CreateText(tag.transform, "Text", Stages.CatNames[i], 32, mid, new Vector2(0, 2), new Vector2(186, 50), HudCream).textWrappingMode = TextWrappingModes.NoWrap;
+            return cat;
+        }).ToArray();
+        shelf.cards = Stories.All.Select((s, i) =>
+        {
+            bool last = s.cat == Stories.Everyone;
+            Image tile = last
+                ? CreatePuff(inner, $"Story{i}", "TileHoney", mid, new Vector2(0, -482), new Vector2(706, 188))
+                : CreatePuff(inner, $"Story{i}", "TileRose", mid, new Vector2((s.cat - 1) * 238f, 282 - (Stories.Number(i) - 1) * 256), new Vector2(228, 244));
+            Vector2 at = last ? new Vector2(-222, 0) : new Vector2(0, 36), size = new Vector2(210, 148) * (last ? 1.08f : 1f);
+            Image picture = CreateImage(tile.transform, "Picture", StoryPath($"Story_{i}"), mid, at, size, Image.Type.Simple);
+            TextMeshProUGUI name = CreateText(tile.transform, "Name", last ? s.name : s.name.Replace(" ", "\n"), last ? 42 : 29, mid, last ? new Vector2(118, 26) : new Vector2(0, -78), last ? new Vector2(420, 64) : new Vector2(212, 74), HudBrown);
+            FitText(name, 20, last ? 42 : 29);
+            name.lineSpacing = -18f;
+            if (last) FitText(CreateText(tile.transform, "Heading", Stories.Heading(i), 30, mid, new Vector2(118, -34), new Vector2(420, 46), HudPink), 20, 30);
+            RectTransform locked = CreateRect(tile.transform, "Locked", mid, at, size);
+            CreateImage(locked, "Lock", PanelPath("Lock"), mid, new Vector2(0, last ? 0 : 20), Vector2.one * 84, Image.Type.Simple);
+            var entry = new StoryShelf.Card { root = tile.rectTransform, picture = picture, locked = locked.gameObject, fresh = CreateNew(tile.transform, last ? new Vector2(306, 86) : new Vector2(76, 108)) };
+            if (!last)
+            {
+                Image pill = CreateSmallButton(locked, "Pill", $"{Stories.Left} 80こ", "Gray", new Vector2(0, -46), new Vector2(160, 48), 27, null);
+                entry.need = pill.GetComponentInChildren<TextMeshProUGUI>();
+            }
+            AddButton(tile, shelf.Choose, i);
+            return entry;
+        }).ToArray();
+        shelf.note = CreateText(inner, "Note", Stories.Pick, 34, mid, new Vector2(0, -606), new Vector2(700, 48), HudBrown);
+        FitText(shelf.note, 24, 34);
+        veil.gameObject.SetActive(false);
+
+        // 読む画面: どこを押しても次へ
+        var (cover, page, title) = CreatePanel(hud, "StoryPanel", "Shop", Stories.Of(0), new Vector2(860, 1330), scoreFont);
+        FitText(title, 40, 76);
+        book.panel = cover.gameObject;
+        book.card = (RectTransform)page.parent;
+        book.title = title;
+        Image tap = CreateImage(page, "StoryTap", null, mid, Vector2.zero, new Vector2(768, 1110), Image.Type.Simple);
+        tap.color = Color.clear;
+        tap.raycastTarget = true;
+        var button = tap.gameObject.AddComponent<Button>();
+        button.transition = Selectable.Transition.None;
+        button.navigation = new Navigation { mode = Navigation.Mode.None };
+        UnityEditor.Events.UnityEventTools.AddPersistentListener(button.onClick, book.Tap);
+
+        var picSize = new Vector2(712, 600);
+        RectTransform window = CreateRect(tap.transform, "Window", mid, new Vector2(0, 232), picSize);
+        window.gameObject.AddComponent<RectMask2D>();
+        book.picture = CreateRaw(window, "Picture", Vector2.zero, 0);
+        book.picture.rectTransform.sizeDelta = picSize;
+        book.stage = CreateRect(window, "Stage", low, Vector2.zero, Vector2.zero);
+        var soft = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Environment/SoftShadow.png");
+        RectTransform Seat(string name)
+        {
+            RectTransform seat = CreateRect(book.stage, name, low, Vector2.zero, Vector2.zero);
+            RawImage shadow = CreateRaw(seat, "Shadow", new Vector2(StoryBook.Base * 0.02f, StoryBook.Base * 0.02f), 0);
+            shadow.texture = soft;
+            shadow.rectTransform.sizeDelta = new Vector2(StoryBook.Base * 0.88f, StoryBook.Base * 0.24f);
+            return seat;
+        }
+        book.seats = Enumerable.Range(0, 3).Select(i => Seat($"Seat{i}")).ToArray();
+        book.cats = book.seats.Select((s, i) => CreateCat(s, "Cat", i, mid, Vector2.zero, StoryBook.Base, pet: true)).ToArray();
+        book.propSeat = Seat("PropSeat");
+        book.prop = CreateRaw(book.propSeat, "Prop", new Vector2(0, StoryBook.Base * 0.5f), StoryBook.Base);
+        book.mouse = AssetDatabase.LoadAssetAtPath<Texture2D>(SweetSpritePath("Mouse"));
+        book.plate = AssetDatabase.LoadAssetAtPath<Texture2D>(StoryPath("Plate"));
+        book.shootingStar = CreateImage(book.stage, "ShootingStar", StoryPath("Shooting"), low, Vector2.zero, new Vector2(230, 24), Image.Type.Simple).rectTransform;
+        book.shootingStar.pivot = new Vector2(0.05f, 0.5f);
+        book.shootingStar.SetAsFirstSibling(); // 猫より後ろ
+        book.drops = Enumerable.Range(0, 42).Select(i =>
+        {
+            Image drop = CreateImage(book.stage, $"Drop{i}", null, low, Vector2.zero, new Vector2(3, 44), Image.Type.Simple);
+            float near = 0.7f + i % 7 * 0.08f;
+            drop.color = new Color(0.82f, 0.88f, 1f, 0.22f + 0.24f * (near - 0.7f) / 0.48f);
+            drop.rectTransform.localScale = new Vector3(near, near, 1f);
+            drop.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -6.5f);
+            return drop.rectTransform;
+        }).ToArray();
+        book.veil = CreateImage(window, "Veil", null, mid, Vector2.zero, picSize, Image.Type.Simple);
+        CreateImage(tap.transform, "Frame", StoryPath("Frame"), mid, new Vector2(0, 232), new Vector2(756, 644), Image.Type.Simple);
+
+        Image caption = CreatePuff(tap.transform, "Caption", "TileHoney", mid, new Vector2(0, -262), new Vector2(712, 292));
+        book.caption = Picture(caption);
+        book.tellerTile = LoadPanel("TileHoney");
+        book.catTile = LoadPanel("TileRose");
+        book.text = CreateText(caption.transform, "Text", "", 48, mid, new Vector2(0, -8), new Vector2(664, 236), HudBrown);
+        FitText(book.text, 32, 48);
+        Image plate = CreatePuff(caption.transform, "Name", tags[0], mid, new Vector2(-210, 146), new Vector2(250, 72));
+        book.nameRoot = plate.gameObject;
+        book.nameTag = Picture(plate);
+        book.nameTags = tags.Select(LoadPanel).ToArray();
+        book.nameText = CreateText(plate.transform, "Text", Stages.CatNames[0], 40, mid, new Vector2(0, 3), new Vector2(240, 62), HudCream);
+        book.dots = Enumerable.Range(0, Stories.All.Max(s => s.pages.Length)).Select(i =>
+            CreateImage(tap.transform, $"Dot{i}", "Assets/UI/Heart.png", mid, new Vector2(0, -478), Vector2.one * 30, Image.Type.Simple)).ToArray();
+        book.arrow = CreateImage(tap.transform, "Arrow", StoryPath("Arrow"), mid, new Vector2(316, -474), Vector2.one * 88, Image.Type.Simple).rectTransform;
+        cover.gameObject.SetActive(false);
     }
 
     // 仲良しのハートを横に並べる
@@ -1900,7 +2045,7 @@ public static class Phase1SceneSetup
 
     // 画面に出す日本語。ここに無い文字は表示できないので、文言を増やしたら足す
     private static string JapaneseText => FixedText + string.Concat(Items.Info.Select(i => i.name + i.text)).Replace("\n", "") + string.Concat(Stages.CatNames) + string.Concat(Stages.All.Select(s => s.wish + Stages.TipText(s.tip))).Replace("\n", "")
-        + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + Zukan.Title + Zukan.Unknown + Zukan.Found + Zukan.Complete + Zukan.New + (PartnerMode.AllWords + DailyMenu.AllWords + StampCard.AllWords + Shops.AllWords).Replace("\n", "") + string.Concat(LoadTiers().Select(t => t.displayName)) + Ascii;
+        + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + Zukan.Title + Zukan.Unknown + Zukan.Found + Zukan.Complete + Zukan.New + (PartnerMode.AllWords + DailyMenu.AllWords + StampCard.AllWords + Shops.AllWords + Stories.AllWords).Replace("\n", "") + string.Concat(LoadTiers().Select(t => t.displayName)) + Ascii;
     private static readonly string Ascii = string.Concat(Enumerable.Range(0x20, 0x5F).Select(c => (char)c)) + "×＋→";
     private const string EndlessGoal = "大きなケーキで\nパーティー！";
     private const string FixedText = "いちばん 大きな お菓子あと これだけ！しんきろく！回大きなケーキでパティおなか すいたにゃ…少ない数でクリアすると 星アップ！いいね！すごい！さいこう！てんさい！投以内投でクリア！パーフェクト！あと投へらすと つもう一度チャレンジ！あとつで プレゼント！プレゼントだにゃ！0123456789";
@@ -2019,7 +2164,8 @@ public static class Phase1SceneSetup
     // ボタンの名前ごとの、押したときの音
     private static UiSound.Kind ButtonSound(string name) => name switch
     {
-        "NextCard" or "RainbowButton" or "PawButton" or "Tab0" or "Tab1" or "Tab2" or "Shop0" or "Shop1" or "Shop2" or "Shop3" => UiSound.Kind.None, // 使えたかどうかで音が変わる
+        "NextCard" or "RainbowButton" or "PawButton" or "Tab0" or "Tab1" or "Tab2" or "Shop0" or "Shop1" or "Shop2" or "Shop3" => UiSound.Kind.None,
+        _ when name.StartsWith("Story") && char.IsDigit(name[^1]) => UiSound.Kind.None, // 使えたかどうかで音が変わる
         "TitleStartButton" or "StartButton" or "NextStageButton" or "TryButton" or "Endless" => UiSound.Kind.Go,
         _ when name.EndsWith("Close") => UiSound.Kind.Back,
         _ when (name.StartsWith("Stage") || name.StartsWith("Partner")) && char.IsDigit(name[^1]) => UiSound.Kind.Go, // ステージの升目と、相方の猫
@@ -2048,6 +2194,8 @@ public static class Phase1SceneSetup
         sound.squeakClip = LoadSound("Squeak");
         sound.purrClip = LoadSound("Purr");
         sound.stampClip = LoadSound("Stamp");
+        sound.storyClips = Enum.GetNames(typeof(SoundPlayer.StorySound)).Select(n => LoadSound(n)).ToArray();
+        sound.rainClip = LoadSound("Rain");
         new GameObject("UiSound").AddComponent<UiSound>().clips = new[] { "Tap", "Go", "Back", "Nope" }.Select(n => LoadSound($"Button_{n}")).ToArray();
         var music = new GameObject("Music").AddComponent<Music>();
         music.menuClip = LoadSound("Bgm", true);      // generate_bgm.py で生成

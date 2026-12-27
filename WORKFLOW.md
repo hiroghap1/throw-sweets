@@ -287,6 +287,10 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
   - 記念日（お正月・ねこの日・クリスマスなど）は、題と猫のことばだけを `Holidays` で取り替える
   - 投げる数と星は `BalanceSim -simDaily`（`-simOnly 1〜28`）で測って決める。確認は `-playtestOnly daily`。日付は `DailyMenu.Forced` で変えられる
 - [x] ログインスタンプ（`StampCard.cs`）: 遊びに来た日ごとに 1 つ押され、アイテムがもらえる。7 つでいっぱい（3 種類とも）になり、次の日から新しいカード。休んでも消えない。はじめて遊ぶ人には、あそびかたが終わってから出す
+- [x] 猫のお話（絵本）: 1 ぴきに 3 話ずつと、全部読むと開く最後のお話で、合わせて 10 話。おねだりで届けた数が 5・30・80 こ（仲良しのハート 1・3・5 こ）になると開き、その場で読める。あとから読むのは、おねだりの画面の「おはなし」。本文・出てくる猫・しぐさ・演出は `Stories.cs` に 1 ページずつ書いてあり、文を直すだけならここだけでよい。読む画面は `StoryBook.cs`、本だなは `StoryShelf.cs`
+  - 場面の絵も Blender で描く（部品はお店と同じ `shop_kit.py`）。`Blender -b -P ArtSource/scripts/render_stories.py -- <出力先> [場面] [大きさ%]` → `python3 ArtSource/scripts/generate_story_pictures.py <出力先>`（場面・本だなの写真・額ぶち・お皿・矢印・ながれ星を書き出す）。猫とお菓子は絵の上に別に置くので、場面には描かない
+  - 1 ページは 3 行まで、1 行は全角 15 字くらい。はみ出しは `-playtestOnly stories` が全ページ調べる（画像も `story<番号>_<ページ>.png` に残る）
+  - お話を増やすとき: `Stories.All` に足す（猫ごとに続けて並べ、最後のお話は末尾のまま）。本だなの写真は `generate_story_pictures.py` の `COVERS` に同じ順で 1 件足し、`BuildStories` の並びも合わせる。既読は並びの番号で記録するので、公開後は途中に差しこまない
 - [x] 星で開くお店（パティスリー）: いちご パティスリー（はじめから）→ うみべの カフェ（星 15）→ さくらの ちゃや（35）→ ほしぞらの おしろ（60）。背景・クロス・タイトルの日よけ・ただようもの（あわ / 花びら / 星）が変わり、遊びの中身は同じ。一覧は `Shops.cs`、選ぶ画面は `ShopPicker.cs`（タイトルの「おみせ」）。ステージのクリアで届いたら結果の画面で、前から星が足りている人にはタイトルで、かぎが外れるところを見せる
   - 店内の絵は Blender で 3D の模型を組んで描く。部品は `shop_kit.py`、お店は `render_shops.py`。`Blender -b -P ArtSource/scripts/render_shops.py -- <出力先> [店] [時間 0,1,2] [大きさ%]`（40% なら 1 枚 5 秒、100% で約 1 分）→ `python3 ArtSource/scripts/generate_shop_backdrops.py <出力先>`（テーブルと奥のケーキを重ね、選ぶ画面の写真も作る）。クロスは `generate_cloth.py`、日よけは `generate_panels.py AwningSea` など
   - 物の場所は、絵の中の座標（幅 548 の縮小版）と奥行きで決める（`P(x, y, 奥行き)`）。遊んでいる間は上の中央がカードで隠れるので、お店らしさは左右とクロスで出す

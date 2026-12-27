@@ -486,8 +486,12 @@ def point(loc, color, power, r=.06):
     bpy.context.scene.collection.objects.link(o)
 
 
-def shoot(path, percent=100, samples=192, exposure=0., focus=3.6, fstop=2.):
+def shoot(path, percent=100, samples=192, exposure=0., focus=3.6, fstop=2., crop=None):
+    """crop = 絵の上から、どこまで描くか（幅 548 の座標。お話の横長の絵に使う）"""
     s = bpy.context.scene
+    if crop:
+        s.render.use_border = s.render.use_crop_to_border = True
+        s.render.border_min_y = 1 - crop / H
     cam = bpy.data.cameras.new("cam")
     o = bpy.data.objects.new("cam", cam)
     s.collection.objects.link(o)

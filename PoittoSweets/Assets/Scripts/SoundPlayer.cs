@@ -26,6 +26,13 @@ public class SoundPlayer : MonoBehaviour
     public AudioClip stampClip;
     [Tooltip("のどを鳴らす音。つなぎ目なくくり返す")]
     public AudioClip purrClip;
+    [Tooltip("お話の音。StorySound の順")]
+    public AudioClip[] storyClips;
+    [Tooltip("お話の雨の夜。つなぎ目なくくり返す")]
+    public AudioClip rainClip;
+
+    public enum StorySound { Page, Suzu, Ding, Wind, Growl, Shooting }
+    private static readonly float[] StoryVolumes = { 0.7f, 0.8f, 0.8f, 0.8f, 0.9f, 0.8f };
 
     [Tooltip("同時にぶつかっても着地音が重なりすぎない間隔（秒）")]
     public float landInterval = 0.07f;
@@ -35,8 +42,8 @@ public class SoundPlayer : MonoBehaviour
 
     private AudioSource main;    // 音程を変えない音
     private AudioSource varied;  // 毎回少し音程を変える音
-    private AudioSource purr;    // なでている間だけ鳴らし続ける
-    private float purrUntil = -1f;
+    private AudioSource purr, rain; // なでている間・雨の場面の間だけ鳴らし続ける
+    private float purrUntil = -1f, rainUntil = -1f;
     private float lastLand = -1f;
 
     // お菓子の大きさ（ティア 1〜11）ごとの高さ。小さいほど高い。BGM（ハ長調）と重なっても濁らない ド・レ・ミ・ソ・ラ だけを使う
@@ -51,10 +58,8 @@ public class SoundPlayer : MonoBehaviour
         main = CreateSource();
         varied = CreateSource();
         for (int i = 0; i < bumps.Length; i++) bumps[i] = CreateSource();
-        purr = CreateSource();
-        purr.clip = purrClip;
-        purr.loop = true;
-        purr.volume = 0f;
+        purr = CreateLoop(purrClip);
+        rain = CreateLoop(rainClip);
         ApplySettings();
     }
 
@@ -65,13 +70,44 @@ public class SoundPlayer : MonoBehaviour
     }
     public static bool Purring => instance != null && instance.purr.isPlaying;
 
+    /// <summary>お話の雨の場面の間、呼び続ける</summary>
+    public static void Rain()
+    {
+        if (instance != null) instance.rainUntil = Time.time + 0.25f;
+    }
+    public static bool Raining => instance != null && instance.rain.isPlaying;
+
+    /// <summary>鳴らしたお話の音（自動テスト用）</summary>
+    public static int StoryCount;
+
+    public static void Story(StorySound sound)
+    {
+        if (instance == null) return;
+        StoryCount++;
+        instance.main.PlayOneShot(instance.storyClips[(int)sound], StoryVolumes[(int)sound]);
+    }
+
     private void Update()
     {
-        bool on = Time.time < purrUntil;
-        if (!on && !purr.isPlaying) return;
-        if (on && !purr.isPlaying) purr.Play();
-        purr.volume = Mathf.MoveTowards(purr.volume, on ? 0.85f : 0f, Time.deltaTime * (on ? 4f : 2f));
-        if (!on && purr.volume <= 0f) purr.Stop();
+        Loop(purr, Time.time < purrUntil, 0.85f, 4f);
+        Loop(rain, Time.time < rainUntil, 0.55f, 1.2f);
+    }
+
+    private static void Loop(AudioSource source, bool on, float volume, float rise)
+    {
+        if (!on && !source.isPlaying) return;
+        if (on && !source.isPlaying) source.Play();
+        source.volume = Mathf.MoveTowards(source.volume, on ? volume : 0f, Time.deltaTime * (on ? rise : 2f));
+        if (!on && source.volume <= 0f) source.Stop();
+    }
+
+    private AudioSource CreateLoop(AudioClip clip)
+    {
+        AudioSource s = CreateSource();
+        s.clip = clip;
+        s.loop = true;
+        s.volume = 0f;
+        return s;
     }
 
     /// <summary>「効果音」ボタンの入り切りを反映する</summary>
@@ -79,7 +115,7 @@ public class SoundPlayer : MonoBehaviour
     {
         if (instance == null) return;
         bool mute = !SoundSettings.EffectsOn;
-        instance.main.mute = instance.varied.mute = instance.purr.mute = mute;
+        instance.main.mute = instance.varied.mute = instance.purr.mute = instance.rain.mute = mute;
         foreach (AudioSource s in instance.bumps) s.mute = mute;
     }
 
@@ -169,11 +205,13 @@ public class SoundPlayer : MonoBehaviour
         instance.main.PlayOneShot(instance.eatClip, 0.7f);
     }
 
-    /// <summary>猫のひと声。毎回少し高さを変える</summary>
-    public static void Meow()
+    /// <summary>猫のひと声。毎回少し高さを変える。pitch = 猫ごとの声の高さ（お話）</summary>
+    public static void Meow() => Meow(0f);
+
+    public static void Meow(float pitch)
     {
         if (instance == null) return;
-        instance.varied.pitch = Random.Range(0.95f, 1.08f);
+        instance.varied.pitch = pitch > 0f ? pitch * Random.Range(0.98f, 1.02f) : Random.Range(0.95f, 1.08f);
         instance.varied.PlayOneShot(instance.meowClip, 0.6f);
     }
 

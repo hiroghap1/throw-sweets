@@ -19,19 +19,21 @@ public class PartnerPicker : MonoBehaviour
     public Row[] rows;
     public TextMeshProUGUI bestText;
     public Sprite heartOn, heartOff;
-    [Tooltip("タイトルのボタンの「NEW」。いちど開くまで出す")]
+    [Tooltip("タイトルのボタンの「NEW」。いちど開くまでと、まだ読んでいないお話があるときに出す")]
     public GameObject fresh;
 
     private void Awake()
     {
         panel.SetActive(false);
-        fresh.SetActive(Progress.Load("partner_seen") == 0);
+        ShowFresh();
     }
+
+    public void ShowFresh() => fresh.SetActive(Progress.Load("partner_seen") == 0 || Stories.News);
 
     public void Open()
     {
         Progress.Save("partner_seen", 1);
-        fresh.SetActive(false);
+        ShowFresh();
         for (int i = 0; i < rows.Length; i++)
         {
             int bond = PartnerMode.Bond(i), level = PartnerMode.Level(bond);
