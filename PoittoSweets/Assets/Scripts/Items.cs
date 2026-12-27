@@ -17,7 +17,7 @@ public static class Items
     {
         ("にじいろマカロン", "どの お菓子とも くっついて\n大きくなる まほうのマカロン！"),
         ("ねこパンチ", "手前の お菓子を 3つ\nぽいっと かたづけるにゃ！"),
-        ("いれかえ 2回ぶん", "NEXTを タップして\nいつでも つかえるにゃ！"),
+        ("いれかえ 2回ぶん", "「つぎ」を タップして\nいつでも つかえるにゃ！"),
     };
 
     private static readonly Kind[] Order = { Kind.Rainbow, Kind.Paw, Kind.Swap };

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using TMPro;
 using UnityEngine;
@@ -24,7 +25,7 @@ public class StageFlow : MonoBehaviour
     public static bool Freeplay => Current is Endless or Partner;
 
     /// <summary>ポーズと結果の画面から、ひとつ前の画面へ戻るボタンの文字</summary>
-    public static string MenuLabel => Current switch { Partner => PartnerMode.Again, Daily => DailyMenu.Again, _ => "STAGES" };
+    public static string MenuLabel => Current switch { Partner => PartnerMode.Again, Daily => DailyMenu.Again, _ => Words.ToStages };
 
     [Serializable]
     public class Slot
@@ -112,7 +113,7 @@ public class StageFlow : MonoBehaviour
     public TextMeshProUGUI resultInfo;
     public Image[] resultStars;
     public GameObject nextButton;
-    [Tooltip("「STAGES」。遊びによって「ねこを えらぶ」「タイトルへ」になる")]
+    [Tooltip("「ステージへ」。遊びによって「ねこを えらぶ」「タイトルへ」になる")]
     public TextMeshProUGUI resultMenuLabel;
     public RectTransform resultRays;
     public RectTransform resultCard;
@@ -128,6 +129,7 @@ public class StageFlow : MonoBehaviour
 
     [Header("星のメーターとアイテム")]
     public ItemBar items;
+    public Encore encore;
     public StarGauge selectGauge, resultGauge;
     public ShopPicker shops;
 
@@ -136,7 +138,7 @@ public class StageFlow : MonoBehaviour
     public int Used { get; private set; }
     /// <summary>合成した回数</summary>
     public int Merges { get; private set; }
-    public bool CanSpawn => Playing && ThrowsLeft > 0 && !introPanel.activeSelf && (Current != Partner || PartnerMode.Instance.CanThrow);
+    public bool CanSpawn => Playing && ThrowsLeft > 0 && !encore.Busy && !introPanel.activeSelf && (Current != Partner || PartnerMode.Instance.CanThrow);
 
     private int[] left;  // まだ作っていない数
     private int[] shown; // カードに出ている数（届いてから減らす）
@@ -169,13 +171,12 @@ public class StageFlow : MonoBehaviour
         if (Current == Select)
         {
             OpenSelect();
-            bestText.text = Progress.Best > 0 ? $"BEST {Progress.Best:N0}" : "";
+            bestText.text = Progress.Best > 0 ? $"{Words.Best} {Progress.Best:N0}" : "";
             StartCoroutine(items.Fill(selectGauge, 0));
         }
         if (!stage) return;
 
-        orderTitle.text = Current == Daily ? DailyMenu.Name(DailyMenu.Playing) : $"STAGE {Current}";
-        if (Current == Daily) orderTitle.fontSize = 34f; // かなは英字より背が高い
+        orderTitle.text = Current == Daily ? DailyMenu.Name(DailyMenu.Playing) : Words.Stage(Current);
         cat.Set(Stage.cat, CatView.Mood.Wait);
         foreach (var (tier, locks, x, z) in Stage.boxes)
             Instantiate(boxPrefab).Setup(MergeSystem.Instance.tiers[tier - 1], locks, x, z);
@@ -196,7 +197,7 @@ public class StageFlow : MonoBehaviour
 
     private void ShowIntro()
     {
-        introTitle.text = Current == Daily ? DailyMenu.Name(DailyMenu.Playing) : $"STAGE {Current}";
+        introTitle.text = Current == Daily ? DailyMenu.Name(DailyMenu.Playing) : Words.Stage(Current);
         if (Current == Daily) introNote.text = DailyMenu.Cleared(DailyMenu.Playing) ? DailyMenu.DoneNote : DailyMenu.GiftNote;
         for (int i = 0; i < introSlots.Length; i++)
         {
@@ -241,8 +242,8 @@ public class StageFlow : MonoBehaviour
     private void Update()
     {
         // 投げ終わったら、転がって合わさるのを待ってから締める
-        if (Stage == null || ThrowsLeft > 0 || GameManager.Instance.IsGameOver) return;
-        if (Time.time - lastAction > 3.5f) GameManager.Instance.End(false, "NO MORE THROWS");
+        if (Stage == null || ThrowsLeft > 0 || encore.Busy || GameManager.Instance.IsGameOver) return;
+        if (Time.time - lastAction > 3.5f && !encore.Offer(false)) GameManager.Instance.End(false, Words.OutOfThrows);
     }
 
     public void OnThrown()
@@ -279,7 +280,7 @@ public class StageFlow : MonoBehaviour
         cat.Show(CatView.Mood.Want, 1.6f);
         cat.Hop();
         StartCoroutine(Fly(made, position, i));
-        if (left.All(n => n == 0)) GameManager.Instance.End(true, "CLEAR!");
+        if (left.All(n => n == 0)) GameManager.Instance.End(true, Words.Clear);
         return true;
     }
 
@@ -352,7 +353,35 @@ public class StageFlow : MonoBehaviour
     }
 
     /// <summary>GameManager から、終わったときに 1 回だけ呼ばれる</summary>
-    public void ShowResult(bool cleared, string title, int score) => StartCoroutine(Result(cleared, title, score));
+    public void ShowResult(bool cleared, string title, int score)
+    {
+        encore.Cancel();
+        StartCoroutine(Result(cleared, title, score));
+    }
+
+    /// <summary>まだ届けていない注文</summary>
+    public IEnumerable<(int tier, int count)> Missing() => Stage.orders.Select((o, i) => (o.tier, count: left[i])).Where(o => o.count > 0);
+
+    /// <summary>投げる数を、1 つずつ数えながらふやす（「もうちょっと！」で続けるとき）</summary>
+    public IEnumerator AddThrows(int count)
+    {
+        var fx = UiFx.Instance;
+        RectTransform card = (RectTransform)throwsCard.transform;
+        for (int i = 0; i < count; i++)
+        {
+            ThrowsLeft++;
+            ShowThrows();
+            SoundPlayer.Star();
+            fx.Burst(fx.FromUi(throwsText.rectTransform), 6, 420f, 44f);
+            for (float t = 0f; t < 0.16f; t += Time.deltaTime)
+            {
+                card.localScale = Vector3.one * (1f + 0.14f * Mathf.Sin(t / 0.16f * Mathf.PI));
+                yield return null;
+            }
+            card.localScale = Vector3.one;
+        }
+        lastAction = Time.time;
+    }
 
     // エンドレスは一番大きく育ったお菓子、ステージは届けられなかった注文を見せる（次はこうしよう、と思えるように）
     private void FillResultBox()
@@ -371,7 +400,7 @@ public class StageFlow : MonoBehaviour
         resultBoxName.text = tomorrow ? DailyMenu.Bye : Stage != null ? "" : made.Parties > 0 ? $"パーティー {made.Parties}回！" : made.tiers[made.Biggest - 1].displayName;
         var items = tomorrow ? DailyMenu.Stage(next).orders
             : Stage == null ? new[] { (tier: made.Biggest, count: 0) }
-            : Stage.orders.Select((o, i) => (o.tier, count: left[i])).Where(o => o.count > 0).ToArray();
+            : Missing().ToArray();
         for (int i = 0; i < resultSlots.Length; i++)
         {
             Slot s = resultSlots[i];
@@ -444,7 +473,7 @@ public class StageFlow : MonoBehaviour
         if (party) yield return Party();
         resultPanel.SetActive(true);
         cat.gameObject.SetActive(false);
-        resultTitle.text = party ? "PARTY!" : title;
+        resultTitle.text = party ? Words.Party : title;
         for (int i = 0; i < resultCats.Length; i++)
         {
             resultCats[i].gameObject.SetActive(party || i == 1);
@@ -461,7 +490,7 @@ public class StageFlow : MonoBehaviour
         foreach (var s in resultStars) s.gameObject.SetActive(Stage != null);
         SetStars(resultStars, 0);
         resultInfo.text = Freeplay
-            ? record ? "しんきろく！" : $"BEST {best:N0}{(partner ? "こ" : "")}"
+            ? record ? "しんきろく！" : $"{Words.Best} {best:N0}{(partner ? "こ" : "")}"
             : cleared ? daily ? $"{Used}投でクリア！" : $"{Used}投でクリア！\n{Advice(stars)}" : "おなか すいたにゃ…";
         if (record) resultInfo.color = new Color(0.92f, 0.35f, 0.45f);
         resultScore.gameObject.SetActive(Freeplay);
@@ -755,7 +784,6 @@ public class StageFlow : MonoBehaviour
     public void ShowOrder(string title, SweetData sweet)
     {
         orderTitle.text = title;
-        orderTitle.fontSize = 34f; // かなは英字より背が高い
         shown = new[] { 1 };
         for (int i = 0; i < slots.Length; i++) slots[i].root.gameObject.SetActive(i == 0);
         slots[0].root.anchoredPosition = Vector2.zero;

@@ -77,7 +77,7 @@ public class Tutorial : MonoBehaviour
         Running = false;
     }
 
-    private static bool Over(StageFlow flow) => GameManager.Instance.IsGameOver;
+    private static bool Over(StageFlow flow) => GameManager.Instance.IsGameOver || flow.encore.Busy;
 
     private static IEnumerator Wait(float seconds, System.Func<bool> until)
     {
@@ -131,7 +131,7 @@ public class Tutorial : MonoBehaviour
     private void Update()
     {
         if (!bubble.gameObject.activeSelf) return;
-        if (Time.time > until || (until < float.MaxValue && GameManager.Instance.IsGameOver))
+        if (Time.time > until || (until < float.MaxValue && Over(StageFlow.Instance)))
         {
             until = float.MaxValue;
             bubble.gameObject.SetActive(false);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using TMPro;
 using UnityEngine;
@@ -38,7 +39,7 @@ public class ItemBar : MonoBehaviour
     private const int PawTargets = 3;
     private bool punching, waiting;
 
-    private bool CanUse => !punching && !PauseMenu.IsPaused && !GameManager.Instance.IsGameOver && spawner.Current != null;
+    private bool CanUse => !punching && !StageFlow.Instance.encore.Busy && !PauseMenu.IsPaused && !GameManager.Instance.IsGameOver && spawner.Current != null;
 
     private void Start()
     {
@@ -81,10 +82,7 @@ public class ItemBar : MonoBehaviour
             UiSound.Play(UiSound.Kind.Nope);
             return;
         }
-        // 発射ラインに近いものから。いま投げたばかりのものは数えない
-        var targets = SweetController.All
-            .Where(s => s.Launched && !s.isMerging && s.TimeSinceLaunch > 0.8f)
-            .OrderBy(s => s.transform.position.z - s.data.radius).Take(PawTargets).ToArray();
+        var targets = Near().Take(PawTargets).ToArray();
         if (targets.Length == 0 || !Items.Use(Items.Kind.Paw)) // かたづけるものが無ければ、減らさない
         {
             UiSound.Play(UiSound.Kind.Nope);
@@ -94,6 +92,14 @@ public class ItemBar : MonoBehaviour
         Refresh();
         StartCoroutine(Punch(targets));
     }
+
+    // 発射ラインに近いものから。いま投げたばかりのものは数えない
+    private static IEnumerable<SweetController> Near() => SweetController.All
+        .Where(s => s.Launched && !s.isMerging && s.TimeSinceLaunch > 0.8f).OrderBy(Front);
+    private static float Front(SweetController s) => s.transform.position.z - s.data.radius;
+
+    /// <summary>アイテムを使わずに、手前をかたづける。少なくとも 3 つ、line より手前にあるものは 6 つまで</summary>
+    public IEnumerator Tidy(float line) => Punch(Near().Where((s, i) => i < PawTargets || Front(s) < line).Take(PawTargets * 2).ToArray());
 
     private IEnumerator Punch(SweetController[] targets)
     {

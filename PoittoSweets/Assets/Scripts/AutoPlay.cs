@@ -55,7 +55,15 @@ public class AutoPlay : MonoBehaviour
                 continue;
             }
             var input = FindFirstObjectByType<InputHandler>();
-            if (input == null || input.spawner.Current == null) continue;
+            var encore = StageFlow.Instance.encore;
+            if (encore.panel.activeSelf) // 続けるのと、終わるのを混ぜる
+            {
+                yield return new WaitForSecondsRealtime(0.6f);
+                if (Random.value < 0.6f) encore.Accept();
+                else encore.Decline();
+                continue;
+            }
+            if (input == null || input.spawner.Current == null || encore.Busy) continue;
 
             float a0 = input.Aim, l0 = input.Lift, a1 = Random.Range(-1f, 1f), l1 = Random.value;
             for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime * 5f)
@@ -63,7 +71,7 @@ public class AutoPlay : MonoBehaviour
                 input.SetAim(Mathf.Lerp(a0, a1, t), Mathf.Lerp(l0, l1, t));
                 yield return null;
             }
-            if (input == null || input.spawner.Current == null) continue;
+            if (input == null || input.spawner.Current == null || encore.Busy) continue;
             if (thrown % 7 == 3) input.spawner.Swap();
             input.PlaceLauncher();
             input.spawner.Throw(input.ThrowVelocity(input.spawner.Current.data.radius));

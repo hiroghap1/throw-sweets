@@ -79,8 +79,9 @@ public class GameManager : MonoBehaviour
 
     private void CheckGameOver()
     {
-        if (MergeSystem.Instance.Leaving)
+        if (MergeSystem.Instance.Leaving || StageFlow.Instance.encore.Busy)
         {
+            if (StageFlow.Instance.encore.Busy) overTimer = 0f; // 続けるときは、はじめから数え直す
             ShowDanger(0f);
             return;
         }
@@ -99,7 +100,7 @@ public class GameManager : MonoBehaviour
         // ぶつかって一瞬だけ押し戻されても帳消しにせず、ゆっくり減らす。越えたまま遊び続けられないようにするため
         overTimer = Mathf.Max(0f, overTimer + (anyOverLine ? Time.deltaTime : -0.5f * Time.deltaTime));
         ShowDanger(anyOverLine ? Mathf.Clamp01(overTimer / overDuration) : 0f);
-        if (overTimer >= overDuration) End(false, "GAME OVER");
+        if (overTimer >= overDuration && !StageFlow.Instance.encore.Offer(true)) End(false, Words.Overflow);
     }
 
     /// <summary>遊びを終え、結果を出す。クリア・ライン越え・投げる数切れのどれでも、先に来た 1 回だけ</summary>

@@ -65,9 +65,9 @@ public class InputHandler : MonoBehaviour
         }
 
         bool hasSweet = spawner.Current != null;
-        SetGuideVisible(hasSweet);
+        SetGuideVisible(hasSweet && !StageFlow.Instance.encore.Busy);
 
-        if (PauseMenu.IsPaused) dragging = false;
+        if (PauseMenu.IsPaused || StageFlow.Instance.encore.Busy) dragging = false;
         else ReadPointer(hasSweet);
 
         if (spawner.Current != null)

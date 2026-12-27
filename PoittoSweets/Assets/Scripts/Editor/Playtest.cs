@@ -73,6 +73,14 @@ public static class Playtest
                 EditorApplication.Exit(0);
                 yield break;
             }
+            if (Arg("-playtestOnly") == "encore")
+            {
+                DontDestroyOnLoad(gameObject);
+                yield return CheckEncore(dir);
+                yield return CheckWords(dir);
+                EditorApplication.Exit(0);
+                yield break;
+            }
             if (Arg("-playtestOnly") == "stories")
             {
                 DontDestroyOnLoad(gameObject);
@@ -215,6 +223,7 @@ public static class Playtest
             yield return CheckDaily(dir);
             yield return CheckShops(dir);
             yield return CheckStories(dir);
+            yield return CheckEncore(dir);
             yield return CheckZukan(dir); // 記録を書きかえるので最後に
             EditorApplication.Exit(0);
         }
@@ -264,7 +273,7 @@ public static class Playtest
                 else yield return Pair(name == "record" ? 8 : name == "party" ? 10 : 6, 0f, 4f);
                 yield return Frames(name == "party" ? 330 : 60); // パーティーが終わるまで
                 int fanfare = SoundPlayer.ClearCount;
-                GameManager.Instance.End(false, stage > 0 ? "NO MORE THROWS" : "GAME OVER");
+                GameManager.Instance.End(false, stage > 0 ? Words.OutOfThrows : Words.Overflow);
                 yield return Frames(75);
                 yield return Shot(Path.Combine(dir, $"result_{name}0.png"), 1080, 1920);
                 yield return Frames(80);
@@ -273,6 +282,158 @@ public static class Playtest
                 var flow = StageFlow.Instance;
                 Debug.Log($"[Playtest] 結果の画面 {name}: 得点={flow.resultScore.text}（{GameManager.Instance.scoreText.text}） {flow.resultInfo.text} / {flow.resultBoxTitle.text} {flow.resultBoxName.text} {string.Join(" ", flow.resultSlots.Where(s => s.count.isActiveAndEnabled).Select(s => s.count.text))} ファンファーレ={SoundPlayer.ClearCount - fanfare}");
             }
+        }
+
+        // 日本語にしたボタンや見出しの、おさまり
+        private static IEnumerator CheckWords(string dir)
+        {
+            StageFlow.Instance.ToTitle();
+            yield return Frames(100);
+            yield return Shot(Path.Combine(dir, "word_title.png"), 1080, 1920);
+            StageFlow.Instance.ToSelect();
+            yield return Frames(60);
+            yield return Shot(Path.Combine(dir, "word_select.png"), 1080, 1920);
+            StageFlow.Instance.Play(10);
+            yield return Frames(60);
+            yield return Shot(Path.Combine(dir, "word_intro.png"), 1080, 1920);
+            yield return Click("StartButton");
+            yield return Frames(40);
+            yield return Shot(Path.Combine(dir, "word_play.png"), 1080, 1920);
+            yield return Click("PauseButton");
+            yield return Frames(10);
+            yield return Shot(Path.Combine(dir, "word_pause.png"), 1080, 1920);
+            yield return Click("PauseClose");
+            GameManager.Instance.End(true, Words.Clear);
+            for (int f = 0; f < 900 && !StageFlow.Instance.resultPanel.activeSelf; f++) yield return null;
+            yield return Frames(150);
+            yield return Shot(Path.Combine(dir, "word_clear.png"), 1080, 1920);
+        }
+
+        // 「もうちょっと！」: 投げる数がなくなる・手前にあふれる → 続ける / おわる。1 回の挑戦に 1 度、1 日 3 回まで
+        private static IEnumerator CheckEncore(string dir)
+        {
+            Encore.Announce = true;
+            DailyMenu.Forced = 1091;
+            Progress.Save("encore_day", -1);
+            Progress.Save("howto_done", 1);
+            StageFlow flow = null;
+            InputHandler input = null;
+            IEnumerator Begin(int stage, int throws)
+            {
+                int full = Stages.All[stage - 1].throws;
+                Stages.All[stage - 1].throws = throws;
+                StageFlow.Instance.Play(stage);
+                yield return Frames(40);
+                yield return Click("StartButton");
+                yield return Frames(30);
+                Stages.All[stage - 1].throws = full;
+                flow = StageFlow.Instance;
+                input = FindFirstObjectByType<InputHandler>();
+            }
+            IEnumerator ThrowAll()
+            {
+                for (int n = 0; flow.ThrowsLeft > 0 && n < 20; n++)
+                {
+                    for (int f = 0; f < 200 && input.spawner.Current == null; f++) yield return null;
+                    if (input.spawner.Current == null) yield break;
+                    input.SetAim(n % 3 - 1f, 0.7f);
+                    yield return null;
+                    input.spawner.Throw(input.ThrowVelocity(input.spawner.Current.data.radius));
+                }
+            }
+            IEnumerator Settle(float seconds)
+            {
+                for (float t = 0f; t < seconds && !flow.encore.panel.activeSelf && !flow.resultPanel.activeSelf; t += Time.deltaTime) yield return null;
+                yield return Frames(30);
+            }
+
+            // 投げる数がなくなる → 続ける → もう一度なくなると、こんどは終わる
+            yield return Begin(12, 2);
+            yield return ThrowAll();
+            yield return Settle(8f);
+            Debug.Log($"[Playtest] もうちょっと: 投げきった→聞かれる={flow.encore.panel.activeSelf} まだ終わっていない={!GameManager.Instance.IsGameOver} {flow.encore.title.text} / {flow.encore.ask.text} / {flow.encore.left.text}");
+            yield return Shot(Path.Combine(dir, "encore_throws.png"), 1080, 1920);
+            yield return Shot(Path.Combine(dir, "encore_iphone.png"), 1179, 2556);
+            yield return Shot(Path.Combine(dir, "encore_ipad.png"), 1536, 2048);
+            yield return Click("EncoreButton");
+            yield return Frames(20);
+            yield return Shot(Path.Combine(dir, "encore_add.png"), 1080, 1920);
+            for (int f = 0; f < 300 && flow.encore.Busy; f++) yield return null;
+            yield return Frames(5);
+            Debug.Log($"[Playtest] もうちょっと: 続けた 残り={flow.ThrowsLeft}（5） 手元にある={input.spawner.Current != null} 手元は1つ={SweetController.All.Count(s => !s.Launched) == 1} きょうの残り={Encore.Left}（2） 猫がいる={flow.cat.gameObject.activeSelf}");
+            yield return ThrowAll();
+            int used = flow.Used;
+            yield return Settle(8f);
+            Debug.Log($"[Playtest] もうちょっと: 2 度めは聞かれない={!flow.encore.panel.activeSelf} 終わった={GameManager.Instance.IsGameOver} 投げた数={used}（7） 題={flow.resultTitle.text}");
+            yield return Shot(Path.Combine(dir, "encore_result.png"), 1080, 1920);
+
+            // 手前にあふれる → 猫がかたづけて続く
+            yield return Begin(12, 3);
+            input.SetAim(0f, 0.6f);
+            yield return null;
+            input.spawner.Throw(input.ThrowVelocity(input.spawner.Current.data.radius));
+            yield return Frames(80);
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 at = new(i * 0.6f - 0.9f, InputHandler.SurfaceY(-1.9f) + 0.3f, -1.9f);
+                var stuck = Instantiate(MergeSystem.Instance.tiers[i].prefab, at, Quaternion.identity);
+                stuck.GetComponent<Rigidbody>().isKinematic = true;
+                stuck.GetComponent<SweetController>().OnLaunched();
+            }
+            int before = SweetController.All.Count;
+            yield return Settle(8f);
+            Debug.Log($"[Playtest] もうちょっと: あふれた→聞かれる={flow.encore.panel.activeSelf} 残り={flow.ThrowsLeft} {flow.encore.title.text} / {flow.encore.ask.text.Replace("\n", " ")}");
+            yield return Shot(Path.Combine(dir, "encore_over.png"), 1080, 1920);
+            yield return Click("EncoreButton");
+            yield return Frames(14);
+            yield return Shot(Path.Combine(dir, "encore_tidy.png"), 1080, 1920);
+            for (int f = 0; f < 600 && flow.encore.Busy; f++) yield return null;
+            yield return Frames(240);
+            Debug.Log($"[Playtest] もうちょっと: かたづいた お菓子 {before}→{SweetController.All.Count} 残り={flow.ThrowsLeft}（5） 手元は1つ={SweetController.All.Count(s => !s.Launched) == 1} まだ続いている={!GameManager.Instance.IsGameOver} きょうの残り={Encore.Left}（1）");
+
+            // おわる・戻る: 使った数は減らない
+            foreach (bool back in new[] { false, true })
+            {
+                yield return Begin(12, 1);
+                yield return ThrowAll();
+                yield return Settle(8f);
+                if (back) FindFirstObjectByType<PauseMenu>().Back();
+                else yield return Click("EncoreEndButton");
+                yield return Settle(4f);
+                Closed(back ? "もうちょっと → 結果（戻る）" : "もうちょっと → 結果（おわる）", !flow.encore.panel.activeSelf && flow.resultPanel.activeSelf && Encore.Left == 1);
+            }
+
+            // 使い切ると聞かれない。あしたになると、また使える
+            Progress.Save("encore_used", 3);
+            yield return Begin(12, 1);
+            yield return ThrowAll();
+            yield return Settle(8f);
+            Debug.Log($"[Playtest] もうちょっと: 使い切った日は聞かれない={!flow.encore.panel.activeSelf && flow.resultPanel.activeSelf} あしたの残り={Tomorrow()}（3）");
+            static int Tomorrow()
+            {
+                DailyMenu.Forced++;
+                int n = Encore.Left;
+                DailyMenu.Forced--;
+                return n;
+            }
+
+            // 聞いている間に注文がそろったら、クリアになる
+            Progress.Save("encore_used", 0);
+            yield return Begin(1, 1);
+            yield return ThrowAll();
+            yield return Settle(8f);
+            bool asked = flow.encore.panel.activeSelf;
+            foreach (var (tier, count) in flow.Missing().ToArray())
+                for (int i = 0; i < count; i++) flow.TryDeliver(MergeSystem.Instance.tiers[tier - 1], new Vector3(0f, 1f, 3f));
+            for (int f = 0; f < 900 && !flow.resultPanel.activeSelf; f++) yield return null;
+            Debug.Log($"[Playtest] もうちょっと: 聞いている間にそろった 聞かれていた={asked} 閉じた={!flow.encore.panel.activeSelf} クリア={GameManager.Instance.Cleared} きょうの残り={Encore.Left}（3）");
+
+            // エンドレスでは聞かれない
+            StageFlow.Instance.Play(StageFlow.Endless);
+            yield return Frames(40);
+            Debug.Log($"[Playtest] もうちょっと: エンドレスでは聞かれない={!StageFlow.Instance.encore.Offer(true)}");
+            Encore.Announce = false;
+            DailyMenu.Forced = -1;
         }
 
         // お話の画面の、ことばの所を押す
@@ -468,7 +629,7 @@ public static class Playtest
             StageFlow.Instance.Play(5);
             yield return Frames(40);
             yield return Click("StartButton");
-            GameManager.Instance.End(true, "CLEAR!");
+            GameManager.Instance.End(true, Words.Clear);
             shops = StageFlow.Instance.shops;
             for (int f = 0; f < 1500 && !shops.panel.activeSelf; f++) yield return null;
             bool hidden = shops.cards[1].locked.gameObject.activeSelf;
@@ -1231,7 +1392,7 @@ public static class Playtest
                 StageFlow.Instance.Play(cleared ? 10 : 4); // 10 は猫が 3 びき座る
                 yield return Frames(40);
                 yield return Click("StartButton");
-                GameManager.Instance.End(cleared, cleared ? "CLEAR!" : "NO MORE THROWS");
+                GameManager.Instance.End(cleared, cleared ? Words.Clear : Words.OutOfThrows);
                 for (int f = 0; f < 900 && !StageFlow.Instance.resultPanel.activeSelf; f++) yield return null;
                 yield return Frames(40);
                 yield return Shot(Path.Combine(dir, $"close_{(cleared ? "clear" : "fail")}.png"), 1179, 2556);
@@ -1618,7 +1779,7 @@ public static class Playtest
             canvas.GetComponent<UnityEngine.UI.GraphicRaycaster>().Raycast(data, hits);
             string top = hits.Count > 0 ? hits[0].gameObject.name : "なし";
             // 手元にお菓子があるときのボタンは、触っても投げる操作にならないこと（押すと消えるものがあるので、押す前に調べる）
-            bool canThrow = UnityEngine.Object.FindFirstObjectByType<SweetSpawner>().Current != null && !GameManager.Instance.IsGameOver && !PauseMenu.IsPaused;
+            bool canThrow = UnityEngine.Object.FindFirstObjectByType<SweetSpawner>().Current != null && !GameManager.Instance.IsGameOver && !PauseMenu.IsPaused && !StageFlow.Instance.encore.Busy;
             if (canThrow && !PauseMenu.IsOverButton(at)) Debug.LogError($"[Playtest] {name} に触ると投げてしまう");
             if (top != name)
             {

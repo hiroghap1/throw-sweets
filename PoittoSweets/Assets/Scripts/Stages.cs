@@ -48,7 +48,7 @@ public static class Stages
         Tip.Mouse => "ねずみの すきまを ねらって！",
         Tip.Jump => "高く なげると とびこえる！",
         Tip.Rainbow => "なんにでも くっつくにゃ！",
-        _ => "NEXTをタップすると 入れ替え！",
+        _ => "「つぎ」をタップすると 入れ替え！",
     };
 
     /// <summary>ステージ選択の 1 ページに並ぶ数</summary>
