@@ -42,6 +42,7 @@ public class PauseMenu : MonoBehaviour
     {
         if (GameManager.Instance != null && GameManager.Instance.IsGameOver) return;
         if (StageFlow.Instance.encore.panel.activeSelf) return;
+        menuLabel.text = Finishing ? PartnerMode.Stop : StageFlow.MenuLabel;
         SetPaused(true);
     }
 
@@ -99,10 +100,14 @@ public class PauseMenu : MonoBehaviour
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
+    /// <summary>おねだりで 1 こでも届けていれば、やめるときも結果の画面を出す（仲良しのハートとプレゼントを受け取れるように）</summary>
+    private static bool Finishing => StageFlow.Current == StageFlow.Partner && PartnerMode.Instance.Served > 0;
+
     public void ToStages()
     {
         SetPaused(false);
-        StageFlow.Instance.ToSelect();
+        if (Finishing) GameManager.Instance.End(false, PartnerMode.Over);
+        else StageFlow.Instance.ToSelect();
     }
 
     private void SetPaused(bool on)

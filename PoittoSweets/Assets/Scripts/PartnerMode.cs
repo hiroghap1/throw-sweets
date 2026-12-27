@@ -17,7 +17,7 @@ public class PartnerMode : MonoBehaviour
 
     // ことば。シーンの組み立てのときに日本語フォントへ自動で入る
     public const string Title = "ねこの おねだり", Short = "おねだり", Rule = "おねだりに つぎつぎ こたえよう！\n3回 まにあわないと おしまい",
-        Over = "おつかれさま！", Again = "ねこを えらぶ", MaxBond = "いちばんの なかよし！";
+        Over = "おつかれさま！", Again = "ねこを えらぶ", Stop = "おしまいに する", MaxBond = "いちばんの なかよし！";
     /// <summary>猫ごとの紹介。Stages.CatNames の順</summary>
     public static readonly string[] About =
     {
@@ -28,7 +28,7 @@ public class PartnerMode : MonoBehaviour
     private static readonly string[] Asks = { "これが\nほしいにゃ！", "つぎは\nこれにゃ！", "これ\nつくってにゃ！" },
         Thanks = { "おいしいにゃ！", "ありがとにゃ！", "しあわせにゃ〜" };
     private const string Favorite = "だいすきな\nお菓子にゃ！", Sad = "まちくたびれた\nにゃ…", Cheer = "ごきげん\nかいふくにゃ！", Magic = "にじいろマカロン\nあげるにゃ！";
-    public static string AllWords => string.Concat(About) + string.Concat(Asks) + string.Concat(Thanks) + Title + Short + Rule + Over + Again + MaxBond + Favorite + Sad + Cheer + Magic
+    public static string AllWords => string.Concat(About) + string.Concat(Asks) + string.Concat(Thanks) + Title + Short + Rule + Over + Again + Stop + MaxBond + Favorite + Sad + Cheer + Magic
         + BondTitle(0) + BondNote(0) + BestText(0) + "こ";
     public static string BondTitle(int cat) => $"{Stages.CatNames[cat]}と なかよし";
     public static string BondNote(int left) => $"あと {left}こで もっと なかよし！";
@@ -80,6 +80,12 @@ public class PartnerMode : MonoBehaviour
     /// <summary>ハートがこの数になるまでに、届ける数</summary>
     public static int Need(int hearts) => hearts == 0 ? 0 : BondSteps[hearts - 1];
     public static int Bond(int cat) => Progress.Load($"bond_{cat}");
+    /// <summary>そのうち、結果の画面でまだお祝いしていない分。途中でやめても、次に結果の画面が出たときにプレゼントを渡す</summary>
+    private static int Fresh
+    {
+        get => Progress.Load($"bond_new_{Cat}");
+        set => Progress.Save($"bond_new_{Cat}", value);
+    }
     /// <summary>届けた数から、仲良しの段（0〜）</summary>
     public static int Level(int bond) => bond < BondSteps[^1] ? BondSteps.Count(s => bond >= s) : BondSteps.Length + (bond - BondSteps[^1]) / BondAfter;
     /// <summary>次の段まで、あと何こ</summary>
@@ -90,10 +96,14 @@ public class PartnerMode : MonoBehaviour
     }
     public static string Note(int bond) => Level(bond) >= BondSteps.Length ? MaxBond : BondNote(ToNext(bond));
 
+    /// <summary>この回が始まる前の、最高記録</summary>
+    public int BestBefore { get; private set; }
+
     private void Awake() => Instance = this;
 
     private void Start()
     {
+        BestBefore = Best;
         if (StageFlow.Current != StageFlow.Partner) return;
         if (Cat == (int)Talent.Swaps) spawner.swaps = FreeSwaps;
         flow.cat.Set(Cat, CatView.Mood.Wait);
@@ -193,10 +203,19 @@ public class PartnerMode : MonoBehaviour
         if (Patience == 0 && Time.time - lastAction > 2.6f) StartCoroutine(Miss());
     }
 
+    /// <summary>1 こ届けた。途中でやめたりアプリを閉じたりしても減らないよう、その場で仲良しと最高記録に足す</summary>
+    public void Count()
+    {
+        Served++;
+        Progress.Save($"bond_{Cat}", Bond(Cat) + 1);
+        Fresh++;
+        if (Served > Best) Progress.Save("partner_best", Served);
+    }
+
     private IEnumerator Deliver(SweetData made, Vector3 position)
     {
         Asking = false;
-        Served++;
+        Count();
         Log.Add((Want, given, given - Patience, true));
         flow.cat.mood = CatView.Mood.Wait;
         flow.cat.Show(CatView.Mood.Want, 1.6f);
@@ -264,16 +283,9 @@ public class PartnerMode : MonoBehaviour
     // ---- 結果 ----
     private int bondBefore;
 
-    /// <summary>終わったときに 1 回。届けた数を、最高記録と仲良しに足す</summary>
-    public void Save()
-    {
-        bondBefore = Bond(Cat);
-        Progress.Save($"bond_{Cat}", bondBefore + Served);
-        if (Served > Best) Progress.Save("partner_best", Served);
-    }
-
     public void FillResult()
     {
+        bondBefore = Mathf.Max(0, Bond(Cat) - Fresh);
         flow.resultBoxTitle.text = BondTitle(Cat);
         ShowBond(bondBefore);
     }
@@ -287,8 +299,9 @@ public class PartnerMode : MonoBehaviour
     /// <summary>届けた数だけ仲良しがふえ、段が上がるたびにプレゼントが開く。お話が開いたら、続けて読む</summary>
     public IEnumerator GrowBond(ItemBar items)
     {
-        for (int bond = bondBefore + 1; bond <= bondBefore + Served; bond++)
+        for (int bond = bondBefore + 1, last = Bond(Cat); bond <= last; bond++)
         {
+            Fresh = last - bond;
             ShowBond(bond);
             if (Level(bond) == Level(bond - 1))
             {

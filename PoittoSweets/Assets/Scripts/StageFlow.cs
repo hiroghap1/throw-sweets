@@ -459,12 +459,11 @@ public class StageFlow : MonoBehaviour
         bool gift = daily && cleared && !DailyMenu.Cleared(DailyMenu.Playing); // 日替わりは、星のかわりに 1 日 1 つのプレゼント
         if (gift) DailyMenu.SetCleared(DailyMenu.Playing);
         bool partner = Current == Partner;
-        int best = partner ? PartnerMode.Best : Progress.Best;
+        int best = partner ? PartnerMode.Instance.BestBefore : Progress.Best;
         if (partner)
         {
             score = PartnerMode.Instance.Served;
             title = PartnerMode.Over;
-            PartnerMode.Instance.Save();
         }
         bool record = Freeplay && score > best;
         if (Current == Endless) Progress.SaveBest(score);

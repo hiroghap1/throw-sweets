@@ -153,7 +153,7 @@ public class Honey : MonoBehaviour
     private static Vector3 BeeSpot()
     {
         Vector3 p = visiting.transform.position;
-        return p + (p.x > 0.3f ? new Vector3(-0.85f, 0.62f, 0.75f) : new Vector3(p.x < -0.3f ? -Radius - 0.12f : Radius + 0.22f, 0.62f, 0.25f));
+        return p + (p.x > 0.3f ? new Vector3(-0.85f, 0.62f, 0.75f) : p.x < -0.3f ? new Vector3(-Radius - 0.12f, 0.62f, 0.25f) : new Vector3(1.35f, 0.62f, -0.45f)); // まん中のはちみつでは、奥のはちみつに重ならないよう手前
     }
 
     // ハチは、小さな 8 の字を描いて飛ぶ。お菓子が止まると、とび上がって喜びながら、そのはちみつへ移る

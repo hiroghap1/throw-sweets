@@ -509,7 +509,11 @@ public static class Playtest
             void Clear()
             {
                 for (int i = 0; i < Stories.All.Length; i++) Progress.Save($"story_{i}", 0);
-                for (int i = 0; i < 3; i++) Progress.Save($"bond_{i}", 0);
+                for (int i = 0; i < 3; i++)
+                {
+                    Progress.Save($"bond_{i}", 0);
+                    Progress.Save($"bond_new_{i}", 0);
+                }
             }
             Progress.Save("howto_done", 1);
             Progress.Save("partner_seen", 1);
@@ -542,7 +546,7 @@ public static class Playtest
             StageFlow.Instance.PlayPartner(1);
             yield return Frames(60);
             var partner = PartnerMode.Instance;
-            typeof(PartnerMode).GetProperty("Served").SetValue(partner, 6);
+            for (int i = 0; i < 6; i++) partner.Count();
             GameManager.Instance.End(false, PartnerMode.Over);
             var items = StageFlow.Instance.items;
             for (int f = 0; f < 2400 && !partner.book.panel.activeSelf; f++)
@@ -984,6 +988,13 @@ public static class Playtest
                 var hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
                 canvas.GetComponent<UnityEngine.UI.GraphicRaycaster>().Raycast(data, hits);
                 bool reach = hits.Count > 0 && hits[0].gameObject == body.gameObject;
+                foreach (var p in pets)
+                {
+                    RectTransform art = p.GetComponent<CatView>().art.rectTransform;
+                    var over = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+                    canvas.GetComponent<UnityEngine.UI.GraphicRaycaster>().Raycast(new UnityEngine.EventSystems.PointerEventData(events) { position = RectTransformUtility.WorldToScreenPoint(cam, art.TransformPoint(art.rect.center)) }, over);
+                    Debug.Log($"[Playtest] なでる {name}: {p.transform.parent.name}/{p.name} 上にあるもの={(over.Count == 0 ? "なし" : over[0].gameObject == art.gameObject ? "この猫" : over[0].gameObject.name)}");
+                }
                 data.pointerPressRaycast = data.pointerCurrentRaycast = hits.Count > 0 ? hits[0] : default;
                 int hearts = CatPet.HeartCount, joys = CatPet.JoyCount, shakes = Haptics.Count;
                 var target = pet.gameObject;
@@ -1048,6 +1059,7 @@ public static class Playtest
                 yield return Click("TitlePartnerButton");
                 yield return Frames(30);
                 Progress.Save($"bond_{cat}", cat == 0 ? 3 : 0);
+                Progress.Save($"bond_new_{cat}", 0);
                 yield return Click($"Partner{cat}");
                 yield return Frames(50);
                 var mode = PartnerMode.Instance;
@@ -1135,10 +1147,36 @@ public static class Playtest
             StageFlow.Instance.PlayPartner(1);
             yield return Frames(40);
             yield return Click("PauseButton");
+            yield return Frames(2);
             yield return Shot(Path.Combine(dir, "partner_pause.png"), 1080, 1920);
             yield return Click("StagesButton");
             yield return Frames(30);
             Debug.Log($"[Playtest] おねだり: ポーズ → 相方選び={StageFlow.Current == StageFlow.Title && FindFirstObjectByType<TitleView>().picker.panel.activeSelf}");
+
+            // 途中でアプリを閉じても、届けた分は残る。次に「おしまいに する」で結果を出すと、まとめてお祝いする
+            Progress.Save("bond_1", 3);
+            Progress.Save("bond_new_1", 0);
+            for (int round = 0; round < 2; round++)
+            {
+                StageFlow.Instance.PlayPartner(1);
+                yield return Frames(50);
+                var mode = PartnerMode.Instance;
+                yield return Pair(mode.Want - 1, 0f, 4.4f);
+                for (int f = 0; f < 600 && !(mode.Asking && mode.Served > 0); f++) yield return null;
+                Debug.Log($"[Playtest] おねだり: 届けたらすぐ仲良しがふえる={PartnerMode.Bond(1) == 4 + round} まだお祝いしていない数={Progress.Load("bond_new_1")}（{round + 1}）");
+            }
+            yield return Click("PauseButton");
+            yield return Frames(2);
+            yield return Shot(Path.Combine(dir, "partner_stop.png"), 1080, 1920);
+            yield return Click("StagesButton");
+            var end = StageFlow.Instance;
+            for (int f = 0; f < 400 && !end.resultPanel.activeSelf; f++) yield return null;
+            bool shown = end.resultPanel.activeSelf && !PauseMenu.IsPaused;
+            for (int f = 0; f < 900 && !end.items.giftOk.activeInHierarchy; f++) yield return null;
+            Debug.Log($"[Playtest] おねだり: おしまいに する → 結果={shown} プレゼント={end.items.giftOk.activeInHierarchy} お祝いしていない数={Progress.Load("bond_new_1")}（0）");
+            yield return Click("GiftOkButton");
+            yield return Frames(80);
+            yield return Shot(Path.Combine(dir, "partner_stop_result.png"), 1080, 1920);
         }
 
         // エンドレスの新しいルール: ホールケーキ（ティア 10）が奥のケーキに触れるとパーティー。端や、ステージでは起きない
