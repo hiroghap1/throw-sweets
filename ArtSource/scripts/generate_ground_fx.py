@@ -73,7 +73,7 @@ def make_effects(n=128):
 
 
 def drifters(fx):
-    """お店の中をただようもの: 桜の花びらと、海辺のあわ、森の葉っぱ"""
+    """お店の中をただようもの: 桜の花びらと、海辺のあわ、森の葉っぱ、雪の結晶"""
     n = 128
     y, x = (np.mgrid[0:n, 0:n].astype(np.float32) + .5) / n * 2 - 1
     d = np.minimum(np.hypot(x / .52, (y - .12) / .80), 9)                          # 花びら: 細長い丸に、先の切れこみ
@@ -88,6 +88,15 @@ def drifters(fx):
     vein = np.maximum(np.exp(-(x / .035) ** 2), np.exp(-(((np.abs(x) * .8 + y) * 3.2 % 1 - .5) / .09) ** 2) * .5)[..., None]
     leaf = leaf + (np.array([236, 250, 200], np.float32) - leaf) * vein * .75
     cv2.imwrite(str(fx / "Leaf.png"), rgba(leaf, a))
+    r, th = np.hypot(x, y), np.arctan2(y, x)                                      # 雪の結晶: 6 本の枝を 1 本に重ねて描く
+    th = np.abs((th + np.pi / 6) % (np.pi / 3) - np.pi / 6)
+    u, v = r * np.cos(th), r * np.sin(th)
+    def arm(ax, ay, bx, by, w):
+        t = np.clip(((u - ax) * (bx - ax) + (v - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1)
+        return np.hypot(u - ax - (bx - ax) * t, v - ay - (by - ay) * t) - w
+    f = np.minimum.reduce([arm(0, 0, .74, 0, .062), arm(.36, 0, .54, .20, .052), arm(.56, 0, .68, .13, .046), r - .15])
+    a = np.maximum(np.clip(.5 - f * n / 2, 0, 1), np.exp(-(np.maximum(f, 0) / .10) ** 2) * .40) * np.clip((1 - r) * 10, 0, 1)
+    cv2.imwrite(str(fx / "Snow.png"), rgba((255, 255, 255), a))
     r = np.hypot(x, y)
     rim = np.exp(-((r - .82) / .07) ** 2) * .85 + np.clip((.82 - r) * 30, 0, 1) * (.10 + .30 * np.clip(r / .82, 0, 1) ** 4)
     shine = np.exp(-(((x + .36) / .16) ** 2 + ((y + .40) / .11) ** 2)) + .5 * np.exp(-(((x - .42) / .10) ** 2 + ((y - .44) / .08) ** 2))

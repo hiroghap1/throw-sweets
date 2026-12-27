@@ -13,6 +13,9 @@ public class SweetController : MonoBehaviour
     /// <summary>はちみつの上で合わさってできた。つるつるなので、もうはちみつには止まらない</summary>
     [HideInInspector] public bool glazed;
 
+    /// <summary>くるくるお皿に乗っている。動きはお皿（SpinPlate）が決める</summary>
+    [HideInInspector] public bool riding;
+
     /// <summary>にじいろマカロン。どのお菓子とも合体する</summary>
     public bool Wild => data.tier == 0;
 
@@ -40,7 +43,7 @@ public class SweetController : MonoBehaviour
 
     private void Calm()
     {
-        if (!touched || rb.isKinematic) return;
+        if (!touched || riding || rb.isKinematic) return;
         Vector3 v = rb.linearVelocity;
         v.x = Mathf.Clamp(v.x * Mathf.Exp(-SideDamping * Time.fixedDeltaTime), -MaxSide, MaxSide);
         v.y = Mathf.Min(v.y, MaxRise);

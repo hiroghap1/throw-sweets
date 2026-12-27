@@ -1,8 +1,10 @@
-"""カウンターの仕掛けの絵。ぷるぷるのプリン（ぶつけると小さくなる）、ゼンマイのねずみ（左右に走る）、はちみつ（お菓子が止まる）と、そこにいるハチ。
+"""カウンターの仕掛けの絵。ぷるぷるのプリン（ぶつけると小さくなる）、ゼンマイのねずみ（左右に走る）、はちみつ（お菓子が止まる）と、そこにいるハチ、
+くるくる回るお皿と、そばにいるペンギン。
 
-実行: python3 ArtSource/scripts/generate_obstacle_sprites.py [Pudding] [Mouse] [Bee] [Honey]
-出力: PoittoSweets/Assets/Textures/Sweets/Pudding.png, Mouse.png, Bee.png   1024x1024、2x2 の表情（ふつう / 瞬き / びっくり / ギュッ）
+実行: python3 ArtSource/scripts/generate_obstacle_sprites.py [Pudding] [Mouse] [Bee] [Honey] [Penguin] [Plate]
+出力: PoittoSweets/Assets/Textures/Sweets/Pudding.png, Mouse.png, Bee.png, Penguin.png   1024x1024、2x2 の表情（ふつう / 瞬き / びっくり / ギュッ）
       PoittoSweets/Assets/Textures/Sweets/Honey.png   512x512。カウンターに寝かせて貼る水たまり（真上から見た絵）
+      PoittoSweets/Assets/Textures/Sweets/PlateTop.png, PlateStand.png, PlateGloss.png   512x512。回る絵 / 回らない台と影 / 回らないつや（真上から見た絵）
 形を数式で定義してレイマーチで陰影を付け（カップケーキ・箱・猫と同じ方法）、顔はお菓子と同じ描き方で重ねる。
 """
 import sys
@@ -135,6 +137,106 @@ def bee_color(part, p, N, view, key):
     return [fur, col([255, 246, 236]), col([58, 82, 124]), col([90, 150, 250]), col([58, 82, 124])], [(.18, 18), (.55, 26), (.2, 20), (.6, 40), (.2, 20)]
 
 
+# ---- ペンギン ----
+def penguin(p):
+    """0 = からだ, 1 = くちばし, 2 = 足, 3 = マフラー, 4 = ぼうし, 5 = ぽんぽんと、ぼうしのふち"""
+    x, y, z = p
+    m = np.stack([np.abs(x), y, z])
+    body = smin(ell(p, (0, .98, 0), (.76, .68, .68)), ell(p, (0, .50, 0), (.74, .48, .66)), .18)
+    c, s_ = np.cos(.75), np.sin(.75)                                            # つばさは、ぱたぱた開く
+    wx, wy = (m[0] - .86) * c - (y - .66) * s_, (m[0] - .86) * s_ + (y - .66) * c
+    body = smin(body, ell(np.stack([wx, wy, z]), (0, 0, 0), (.36, .17, .20)), .07)
+    beak = ell(p, (0, .93, .70), (.135, .080, .13))
+    foot = ell(m, (.30, .07, .34), (.22, .10, .24))
+    neck = np.hypot(np.hypot(x / 1.08, z) - .64, y - .56 + .05 * z) - .105
+    tail = smax(ell(p, (.34, .34, .62), (.13, .24, .09)), .14 - y, .04)
+    scarf = np.minimum(neck, tail)
+    cap = smax(ell(p, (0, 1.30, -.06), (.62, .50, .58)), 1.40 - y + .10 * z, .05)
+    brim = np.hypot(np.hypot(x / 1.05, z + .06) - .55, y - 1.40 - .10 * z) - .080
+    pom = np.sqrt(x ** 2 + (y - 1.88) ** 2 + (z + .06) ** 2) - .17
+    return np.stack([body, beak, foot, scarf, cap, np.minimum(brim, pom)])
+
+
+def penguin_color(part, p, N, view, key):
+    x, y, z = p
+    col = lambda q: np.float32(q)[:, None]
+    k = np.clip((y - .1) / 1.4, 0, 1)
+    coat = col([196, 140, 96]) * (1 - k) + col([222, 168, 120]) * k
+    ax = np.abs(x)
+    face = np.minimum(np.hypot((ax - .29) / .40, (y - 1.02) / .37), np.hypot(x / .50, (y - .80) / .30)) - 1   # ハート形の顔
+    belly = np.hypot(x / .55, (y - .30) / .42) - 1
+    white = np.clip(.5 - np.minimum(face, belly) * 14, 0, 1) * (z > 0)
+    coat = coat * (1 - white) + col([250, 250, 255]) * white
+    knit = .94 + .06 * np.sin(x * 46) * np.sin(y * 40)
+    return [coat, col([70, 178, 255]), col([84, 180, 255]), col([124, 112, 246]) * knit, col([124, 112, 246]) * knit, col([246, 246, 255])], [(.18, 18), (.6, 36), (.35, 24), (.08, 10), (.08, 10), (.05, 10)]
+
+
+# ---- くるくるお皿 ----
+def plate():
+    """真上から見たお皿を 3 枚に分ける。模様（回る）、台と影（回らない）、つや（回らない）"""
+    n = 1024
+    v, u = np.mgrid[0:n, 0:n].astype(np.float32)
+    x, y = (u - n / 2) / (n / 2), (n / 2 - v) / (n / 2)
+    d, th = np.hypot(x, y), np.arctan2(y, x)
+    px = 2 / n
+    cover = lambda q: np.clip(.5 - q / px / 1.6, 0, 1)[..., None]
+    lay = lambda base, c, a: base * (1 - a) + np.float32(c) * a
+    waves = 20
+    edge = .835 + .020 * np.abs(np.cos(waves / 2 * th))                                    # ふちはレース形
+    rgb = np.ones((n, n, 3), np.float32) * np.float32([252, 250, 255])
+    rgb = lay(rgb, [222, 206, 240], np.exp(-((d - edge) / .022) ** 2)[..., None] * .75)
+    dots = np.hypot(d - .775, (np.mod(th + np.pi / waves, 2 * np.pi / waves) - np.pi / waves) * .775) - .021
+    rgb = lay(rgb, [186, 160, 250], cover(dots))                                           # ふちに、ピンクのつぶ
+    rgb = lay(rgb, [150, 206, 250], cover(np.abs(d - .715) - .014))                        # 金色の輪
+    wedge = np.cos(6 * th)                                                                  # 12 枚のしま: ミント / クリーム
+    aa = np.clip(.5 + wedge * np.maximum(d, .02) / 6 / px / 1.6, 0, 1)[..., None]
+    stripe = np.float32([206, 236, 168]) * aa + np.float32([226, 246, 255]) * (1 - aa)
+    stripe = stripe * (.93 + .07 * np.clip(d / .7, 0, 1))[..., None]
+    rgb = np.where(cover(d - .70) > 0, lay(rgb, stripe, cover(d - .70)), rgb)
+
+    def heart(cx, cy, size, turn):
+        c, s_ = np.cos(turn), np.sin(turn)
+        hx, hy = ((x - cx) * c + (y - cy) * s_) / size, (-(x - cx) * s_ + (y - cy) * c) / size
+        hx, hy = np.abs(hx), hy + .52
+        m = .5 * np.maximum(hx + hy, 0)
+        q = np.where(hx + hy > 1, np.hypot(hx - .25, hy - .75) - .3536, np.minimum(np.hypot(hx, hy - 1), np.hypot(hx - m, hy - m)) * np.sign(hx - hy))
+        return q * size
+    for i in range(6):                                                                      # クリーム色のしまに、ハートを 1 つずつ
+        a = (i + .5) * np.pi / 3
+        rgb = lay(rgb, [150, 122, 250], cover(heart(.53 * np.cos(a), .53 * np.sin(a), .165, a - np.pi / 2) - .012))
+    rgb = lay(rgb, [150, 206, 250], cover(d - .165))
+    rgb = lay(rgb, [250, 250, 255], cover(d - .140))
+    for i in range(5):                                                                      # まん中に花
+        a = i * 2 * np.pi / 5
+        rgb = lay(rgb, [170, 140, 250], cover(np.hypot(x - .060 * np.cos(a), y - .060 * np.sin(a)) - .046))
+    rgb = lay(rgb, [120, 214, 255], cover(d - .032))
+    save(np.dstack([np.clip(rgb, 0, 255), cover(d - edge)[..., 0] * 255]), "PlateTop")
+
+    # 台: 同じ大きさの、こい色の円を下に重ねると、手前にだけ厚みが見える。まわりに、やわらかい影
+    side = cover(d - .845)[..., 0]
+    shade = np.clip((.985 - np.hypot(x, y + .03)) / .17, 0, 1) ** 1.6 * .40
+    k = np.clip((x + 1) / 2, 0, 1)[..., None]
+    body = np.float32([196, 150, 226]) * (1 - k) + np.float32([222, 186, 246]) * k
+    a = side + shade * (1 - side)
+    out = (body * side[..., None] + np.float32([84, 62, 120]) * (shade * (1 - side))[..., None]) / np.maximum(a, 1e-3)[..., None]
+    save(np.dstack([out, a * 255]), "PlateStand")
+
+    # つや: 右上からの光。奥のふちが明るく、手前はほんのり暗い
+    inside = cover(d - .84)[..., 0]
+    lit = (x * .5 + y * .86)
+    rim = np.exp(-((d - .80) / .028) ** 2)
+    gloss = .75 * rim * np.clip(lit * 1.3 - .25, 0, 1) + .55 * np.exp(-((d - .60) / .045) ** 4) * np.exp(-((th - 1.05) / .33) ** 4) + .45 * np.exp(-((d - .60) / .04) ** 4) * np.exp(-((th - 1.62) / .08) ** 4)
+    dark = (.26 * rim + .10) * np.clip(-lit * 1.2 - .1, 0, 1)
+    a = np.clip(gloss + dark, 0, 1)
+    tint = (np.float32([255, 255, 255]) * gloss[..., None] + np.float32([120, 84, 150]) * dark[..., None]) / np.maximum(gloss + dark, 1e-3)[..., None]
+    save(np.dstack([tint, a * inside * 255]), "PlateGloss")
+
+
+def save(img, name):
+    cv2.imwrite(str(OUT / f"{name}.png"), np.clip(cv2.resize(img.astype(np.float32), (512, 512), interpolation=cv2.INTER_AREA), 0, 255).astype(np.uint8))
+    print(f"[sprites] {name}")
+
+
 # ---- はちみつの水たまり ----
 def honey():
     """真上から見た水たまり。ふちが丸くもり上がった、とろりとした液体。画面では縦が半分ほどにつぶれて見える"""
@@ -225,7 +327,7 @@ def whiskers(img, at, scale):
 
 
 def make(name):
-    scene, color, scale, pales = {"Pudding": (pudding, pudding_color, 420, (2,)), "Mouse": (mouse, mouse_color, 360, (0, 7)), "Bee": (bee, bee_color, 325, (0, 1))}[name]
+    scene, color, scale, pales = {"Pudding": (pudding, pudding_color, 420, (2,)), "Mouse": (mouse, mouse_color, 360, (0, 7)), "Bee": (bee, bee_color, 325, (0, 1)), "Penguin": (penguin, penguin_color, 350, (0, 5))}[name]
     img, mask = render(scene, color, scale, pales)
 
     def at(x, y, z):
@@ -238,6 +340,10 @@ def make(name):
         front = lambda x, y: (*at(x, y, .68 * np.sqrt(max(0, 1 - (x / .78) ** 2 - ((y - .98) / .66) ** 2))),)
         spec = dict(eyes=[(*front(-.29, 1.06), 48, 57), (*front(.29, 1.06), 48, 57)], mouth=(*front(0, .84), 38, 24),
                     cheeks=[(*front(-.48, .86), 35, 23), (*front(.48, .86), 35, 23)], quad=2.0, width=1.86, cell=512, center=W / 2)
+    elif name == "Penguin":
+        front = lambda x, y: (*at(x, y, .68 * np.sqrt(max(0, 1 - (x / .76) ** 2 - ((y - .98) / .68) ** 2))),)
+        spec = dict(eyes=[(*front(-.29, 1.04), 46, 55), (*front(.29, 1.04), 46, 55)], mouth=(*front(0, .80), 30, 18),
+                    cheeks=[(*front(-.47, .86), 35, 23), (*front(.47, .86), 35, 23)], quad=2.0, width=1.38, cell=512, center=W / 2)
     else:
         front = lambda x, y: (*at(x, y, .80 * np.sqrt(max(0, 1 - (x / .92) ** 2 - ((y - .78) / .72) ** 2))),)
         spec = dict(eyes=[(*front(-.33, .94), 52, 62), (*front(.33, .94), 52, 62)], mouth=(*front(0, .60), 42, 26),
@@ -252,5 +358,5 @@ def make(name):
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ("Pudding", "Mouse", "Bee", "Honey"):
-        honey() if name == "Honey" else make(name)
+    for name in sys.argv[1:] or ("Pudding", "Mouse", "Bee", "Honey", "Penguin", "Plate"):
+        {"Honey": honey, "Plate": plate}.get(name, lambda: make(name))()

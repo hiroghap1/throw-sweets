@@ -24,11 +24,13 @@ public class MergeSystem : MonoBehaviour
         a.isMerging = b.isMerging = true;
         Honey honey = Honey.Under(a) ?? Honey.Under(b);
         bool boost = honey != null && from.tier <= Honey.MaxTier && !Ordered(from.tier + 1); // はちみつの上では 2 だん進む
+        SpinPlate plate = SpinPlate.Under(a) ?? SpinPlate.Under(b);
         SweetData next = tiers[boost ? from.tier + 1 : from.tier]; // tier は 1 始まりのため [tier] が次ティア
         Vector3 mid = (a.transform.position + b.transform.position) * 0.5f;
         Vector3 velocity = (a.GetComponent<Rigidbody>().linearVelocity + b.GetComponent<Rigidbody>().linearVelocity) * 0.5f;
         velocity.y = Mathf.Min(velocity.y, 0f);
         if (honey != null) velocity.z = Mathf.Max(velocity.z, Honey.SlipSpeed);
+        if (plate != null && next.tier > SpinPlate.MaxTier) velocity = Vector3.forward * SpinPlate.SlipSpeed; // 大きくなったら、お皿をおりる
         float startScale = from.radius / next.radius;
         Destroy(a.gameObject);
         Destroy(b.gameObject);
@@ -37,6 +39,7 @@ public class MergeSystem : MonoBehaviour
         if (MergeEffect.Instance != null) MergeEffect.Instance.Play(mid, next.radius, next.tier, Camera.main);
         SoundPlayer.Merge(next.tier);
         if (boost) honey.Celebrate(mid);
+        if (plate != null) plate.Celebrate(mid);
         Biggest = Mathf.Max(Biggest, next.tier);
         Zukan.OnMet(next, true);
         GiftBox.OnMerged(mid, next.radius);

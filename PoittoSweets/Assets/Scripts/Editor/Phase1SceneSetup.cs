@@ -286,7 +286,7 @@ public static class Phase1SceneSetup
                 ti.textureCompression = TextureImporterCompression.CompressedHQ;
             });
         // お客さんの猫（UI）と、カウンターの仕掛け
-        foreach (string path in CatNames.Select(CatPath).Concat(BoxTiers.Select(BoxPath)).Concat(new[] { SweetSpritePath("Pudding"), SweetSpritePath("Mouse"), SweetSpritePath("Bee"), SweetSpritePath("Honey") }))
+        foreach (string path in CatNames.Select(CatPath).Concat(BoxTiers.Select(BoxPath)).Concat(new[] { SweetSpritePath("Pudding"), SweetSpritePath("Mouse"), SweetSpritePath("Bee"), SweetSpritePath("Honey"), SweetSpritePath("Penguin"), SweetSpritePath("PlateTop"), SweetSpritePath("PlateStand"), SweetSpritePath("PlateGloss") }))
             ConfigureTexture(path, ti =>
             {
                 ti.textureType = TextureImporterType.Default;
@@ -494,6 +494,7 @@ public static class Phase1SceneSetup
         CreateToyPrefab<Pudding>(PuddingPrefabPath, "Pudding", 1.9f, 0.85f, physMat, spriteMat, shadowMat);
         CreateToyPrefab<ToyMouse>(MousePrefabPath, "Mouse", 2.0f, 0.9f, physMat, spriteMat, shadowMat);
         CreateHoneyPrefab(spriteMat);
+        CreatePlatePrefab(spriteMat);
     }
 
     // ティア 0 = にじいろマカロン。大きさと重さはピンクのマカロンと同じ。合成の順番には入らないので、別のフォルダに置く
@@ -572,6 +573,35 @@ public static class Phase1SceneSetup
         honey.beeFace = CreateBoard(bee.transform, "Face", Vector3.one * 2f, spriteMat).gameObject.AddComponent<SweetFace>();
         honey.beeFace.spriteVariants = new[] { AssetDatabase.LoadAssetAtPath<Texture2D>(SweetSpritePath("Bee")) };
         PrefabUtility.SaveAsPrefabAsset(temp, HoneyPrefabPath);
+        UnityEngine.Object.DestroyImmediate(temp);
+    }
+
+    private const string PlatePrefabPath = "Assets/Prefabs/SpinPlate.prefab";
+
+    // くるくるお皿と、そばにいるペンギン。台・回る絵・つやの 3 枚を重ねる。当たり判定は無い
+    private static void CreatePlatePrefab(Material spriteMat)
+    {
+        var temp = new GameObject("SpinPlate");
+        var plate = temp.AddComponent<SpinPlate>();
+        Transform Layer(string name, Transform parent, float height, int order)
+        {
+            Material mat = GetOrCreateMaterial($"Assets/Materials/{name}.mat", "Universal Render Pipeline/Unlit", Color.white);
+            mat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(SweetSpritePath(name));
+            MakeTransparentUnlit(mat, order); // クロスとリボンの線より上、お菓子の影より下
+            Transform board = CreateBoard(parent, name, Vector3.one * (SpinPlate.Radius * 2f / 0.85f), mat).transform; // 絵のお皿は、板の 85%
+            board.localPosition = Vector3.up * height;
+            return board;
+        }
+        plate.stand = Layer("PlateStand", temp.transform, 0.005f, -58);
+        plate.top = Layer("PlateTop", temp.transform, SpinPlate.Thickness, -57);
+        plate.gloss = Layer("PlateGloss", temp.transform, SpinPlate.Thickness, -56);
+        var penguin = new GameObject("Penguin");
+        penguin.transform.SetParent(temp.transform, false);
+        penguin.transform.localScale = Vector3.one * 0.72f;
+        plate.penguin = penguin.transform;
+        plate.penguinFace = CreateBoard(penguin.transform, "Face", Vector3.one * 2f, spriteMat).gameObject.AddComponent<SweetFace>();
+        plate.penguinFace.spriteVariants = new[] { AssetDatabase.LoadAssetAtPath<Texture2D>(SweetSpritePath("Penguin")) };
+        PrefabUtility.SaveAsPrefabAsset(temp, PlatePrefabPath);
         UnityEngine.Object.DestroyImmediate(temp);
     }
 
@@ -1132,6 +1162,7 @@ public static class Phase1SceneSetup
         flow.boxPrefab = AssetDatabase.LoadAssetAtPath<GiftBox>(BoxPrefabPath);
         flow.puddingPrefab = AssetDatabase.LoadAssetAtPath<Pudding>(PuddingPrefabPath);
         flow.honeyPrefab = AssetDatabase.LoadAssetAtPath<Honey>(HoneyPrefabPath);
+        flow.platePrefab = AssetDatabase.LoadAssetAtPath<SpinPlate>(PlatePrefabPath);
         flow.mousePrefab = AssetDatabase.LoadAssetAtPath<ToyMouse>(MousePrefabPath);
         var partner = gmGo.AddComponent<PartnerMode>();
         partner.flow = flow;
@@ -1924,7 +1955,7 @@ public static class Phase1SceneSetup
         FitText(flow.introHint, 26, 40);
         flow.introTip = CreateRaw(inner, "Tip", new Vector2(-262, -334), 118);
         Texture2D box = AssetDatabase.LoadAssetAtPath<Texture2D>(BoxPath(6)), mouse = AssetDatabase.LoadAssetAtPath<Texture2D>(SweetSpritePath("Mouse"));
-        flow.tipPictures = new[] { null, box, box, AssetDatabase.LoadAssetAtPath<Texture2D>(SweetSpritePath("Pudding")), mouse, mouse, null, AssetDatabase.LoadAssetAtPath<Texture2D>(SweetSpritePath("Bee")) };
+        flow.tipPictures = new[] { null, box, box, AssetDatabase.LoadAssetAtPath<Texture2D>(SweetSpritePath("Pudding")), mouse, mouse, null, AssetDatabase.LoadAssetAtPath<Texture2D>(SweetSpritePath("Bee")), AssetDatabase.LoadAssetAtPath<Texture2D>(SweetSpritePath("Penguin")) };
         veil.gameObject.SetActive(false);
     }
 
@@ -2143,14 +2174,14 @@ public static class Phase1SceneSetup
         {
             Image tab = CreatePuff(inner, $"Tab{p}", "ButtonGray", mid, new Vector2((p - (pages - 1) * 0.5f) * pitch, 562), new Vector2(wide, 88));
             RectTransform locked = CreateRect(tab.transform, "Locked", mid, Vector2.zero, new Vector2(wide, 88));
-            CreateImage(locked, "Lock", PanelPath("Lock"), mid, new Vector2(-wide * 0.36f, 3), Vector2.one * 40, Image.Type.Simple);
-            CreateImage(locked, "Star", PanelPath("StarOn"), mid, new Vector2(-wide * 0.15f, 4), Vector2.one * 36, Image.Type.Simple);
+            Image padlock = CreateImage(locked, "Lock", PanelPath("Lock"), mid, new Vector2(-wide * 0.36f, 3), Vector2.one * 38, Image.Type.Simple);
+            Image star = CreateImage(locked, "Star", PanelPath("StarOn"), mid, new Vector2(-wide * 0.15f, 4), Vector2.one * 32, Image.Type.Simple);
             AddButton(tab, flow.SelectPage, p);
             return new StageFlow.Tab
             {
-                root = tab.rectTransform, art = Picture(tab), locked = locked.gameObject,
+                root = tab.rectTransform, art = Picture(tab), locked = locked.gameObject, padlock = padlock.rectTransform, star = star.gameObject,
                 label = CreateText(tab.transform, "Label", $"{p * Stages.PerPage + 1}-{(p + 1) * Stages.PerPage}", 42, mid, new Vector2(0, 4), new Vector2(wide - 6, 76), HudCream, labelFont),
-                need = CreateText(locked, "Need", "あと10", 27, mid, new Vector2(wide * 0.20f, 3), new Vector2(100, 60), HudCream),
+                need = CreateText(locked, "Need", "あと10", 25, mid, new Vector2(wide * 0.21f, 3), new Vector2(84, 60), HudCream),
             };
         }).ToArray();
         flow.tabOn = LoadPanel("ButtonPink");
@@ -2223,7 +2254,7 @@ public static class Phase1SceneSetup
     // ボタンの名前ごとの、押したときの音
     private static UiSound.Kind ButtonSound(string name) => name switch
     {
-        "NextCard" or "RainbowButton" or "PawButton" or "Tab0" or "Tab1" or "Tab2" or "Tab3" or "Shop0" or "Shop1" or "Shop2" or "Shop3" or "Shop4" => UiSound.Kind.None,
+        "NextCard" or "RainbowButton" or "PawButton" or "Tab0" or "Tab1" or "Tab2" or "Tab3" or "Tab4" or "Shop0" or "Shop1" or "Shop2" or "Shop3" or "Shop4" or "Shop5" => UiSound.Kind.None,
         _ when name.StartsWith("Story") && char.IsDigit(name[^1]) => UiSound.Kind.None, // 使えたかどうかで音が変わる
         "TitleStartButton" or "StartButton" or "NextStageButton" or "TryButton" or "Endless" or "EncoreButton" => UiSound.Kind.Go,
         _ when name.EndsWith("Close") => UiSound.Kind.Back,
@@ -2252,6 +2283,7 @@ public static class Phase1SceneSetup
         sound.jellyGoneClip = LoadSound("JellyGone");
         sound.squeakClip = LoadSound("Squeak");
         sound.honeyClip = LoadSound("Honey");
+        sound.spinClip = LoadSound("Spin");
         sound.purrClip = LoadSound("Purr");
         sound.stampClip = LoadSound("Stamp");
         sound.storyClips = Enum.GetNames(typeof(SoundPlayer.StorySound)).Select(n => LoadSound(n)).ToArray();
@@ -2292,6 +2324,7 @@ public static class Phase1SceneSetup
         var steady = new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.08f, 1f), new Keyframe(0.9f, 1f), new Keyframe(1f, 0f));
         fx.petals = CreateParticles(go.transform, "Petals", "Petal", steady, 0f, -65); // 奥のケーキより手前、お菓子より後ろ
         fx.leaves = CreateParticles(go.transform, "Leaves", "Leaf", steady, 0f, -65);
+        fx.snows = CreateParticles(go.transform, "Snows", "Snow", steady, 0f, -65);
         fx.bubbles = CreateParticles(go.transform, "Bubbles", "Bubble", steady, 0f, -65);
         fx.stars = CreateParticles(go.transform, "Stars", "Star", new AnimationCurve(new Keyframe(0f, 0.3f), new Keyframe(0.25f, 1f), new Keyframe(1f, 0f)), 0.22f, 22);
     }
@@ -2315,7 +2348,7 @@ public static class Phase1SceneSetup
         sizeOver.enabled = true;
         sizeOver.size = new ParticleSystem.MinMaxCurve(1f, size);
         var drag = ps.limitVelocityOverLifetime;
-        drag.enabled = name is not ("Flash" or "Rays" or "Petals" or "Leaves" or "Bubbles");
+        drag.enabled = name is not ("Flash" or "Rays" or "Petals" or "Leaves" or "Snows" or "Bubbles");
         drag.drag = 1.6f;
         var color = ps.colorOverLifetime;
         color.enabled = true;

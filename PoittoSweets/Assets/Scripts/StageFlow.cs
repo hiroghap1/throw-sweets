@@ -53,7 +53,8 @@ public class StageFlow : MonoBehaviour
         public Image art;
         public TextMeshProUGUI label;
         [Tooltip("まだ開いていないときの、錠前と「あと何個」")]
-        public GameObject locked;
+        public GameObject locked, star;
+        public RectTransform padlock;
         public TextMeshProUGUI need;
     }
 
@@ -76,6 +77,7 @@ public class StageFlow : MonoBehaviour
     public Pudding puddingPrefab;
     public ToyMouse mousePrefab;
     public Honey honeyPrefab;
+    public SpinPlate platePrefab;
 
     [Tooltip("いまクリアすればもらえる星")]
     public Image[] liveStars;
@@ -183,6 +185,7 @@ public class StageFlow : MonoBehaviour
             Instantiate(boxPrefab).Setup(MergeSystem.Instance.tiers[tier - 1], locks, x, z);
         foreach (var (size, x, z) in Stage.puddings) Instantiate(puddingPrefab).Setup(size, x, z);
         for (int i = 0; i < Stage.honey.Length; i++) Instantiate(honeyPrefab).Setup(Stage.honey[i].x, Stage.honey[i].z, i);
+        for (int i = 0; i < Stage.plates.Length; i++) Instantiate(platePrefab).Setup(Stage.plates[i].x, Stage.plates[i].z, i);
         for (int i = 0; i < Stage.mice.Length; i++) Instantiate(mousePrefab).Setup(Stage.mice[i].speed, Stage.mice[i].z, i);
         for (int i = 0; i < slots.Length; i++)
         {
@@ -383,6 +386,17 @@ public class StageFlow : MonoBehaviour
             card.localScale = Vector3.one;
         }
         lastAction = Time.time;
+    }
+
+    /// <summary>くるくるお皿の、のこり +1。使った数も 1 つ減るので、星もとりやすくなる</summary>
+    public void GiveThrow()
+    {
+        if (Stage == null || GameManager.Instance.IsGameOver) return;
+        ThrowsLeft++;
+        Used = Mathf.Max(0, Used - 1);
+        ShowThrows();
+        StartCoroutine(PopIn((RectTransform)throwsCard.transform));
+        items.spawner.OnThrowGiven();
     }
 
     // エンドレスは一番大きく育ったお菓子、ステージは届けられなかった注文を見せる（次はこうしよう、と思えるように）
@@ -698,7 +712,11 @@ public class StageFlow : MonoBehaviour
             tabs[i].art.sprite = !open ? tabLocked : i == page ? tabOn : tabOff;
             tabs[i].label.gameObject.SetActive(open);
             tabs[i].locked.SetActive(!open);
+            bool soon = !open && Stages.IsOpen(i - 1); // 次に開くページだけ、あといくつかを出す
+            tabs[i].star.SetActive(soon);
+            tabs[i].need.gameObject.SetActive(soon);
             tabs[i].need.text = $"あと{Stages.PageStars[i] - Progress.TotalStars}";
+            tabs[i].padlock.anchoredPosition = new Vector2(soon ? -0.36f * tabs[i].root.sizeDelta.x : 0f, tabs[i].padlock.anchoredPosition.y);
         }
         for (int i = 0; i < tiles.Length; i++)
         {
@@ -805,10 +823,11 @@ public class StageFlow : MonoBehaviour
         ShowThrowsLeft(ThrowsLeft);
         // 次の 1 投でクリアしたときにもらえる星。条件を過ぎたら 1 つずつ消える
         int stars = Stage.Stars(Used + 1);
-        if (stars >= liveCount) return;
+        if (stars == liveCount) return;
+        int changed = Mathf.Min(stars, liveCount);
         liveCount = stars;
         SetStars(liveStars, stars);
-        StartCoroutine(PopIn(liveStars[stars].rectTransform));
+        StartCoroutine(PopIn(liveStars[changed].rectTransform));
     }
 
     private void SetStars(Image[] images, int count)

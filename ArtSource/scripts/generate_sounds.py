@@ -18,6 +18,7 @@
   JellyGone.wav    プリンが消える     : 「ぷるんっ、きらり」
   Squeak.wav       ねずみにぶつかる   : 「チュチュッ」
   Honey.wav        はちみつに止まる   : 「ぺとっ」
+  Spin.wav         お皿に乗る         : オルゴールが「ころろん」
   Page.wav         お話のページ       : 紙を「ぱらっ」
   Suzu.wav         首のすず           : 「ちりん、ちりん」
   Ding.wav         オーブン           : 「チーン」
@@ -324,6 +325,13 @@ def honey():
     return room(mix([(0, (x + .26 * lip / np.abs(lip).max()) * np.minimum(t / .003, 1)), (.15, bell(note(91), .5, .10))]), .08)
 
 
+def spin():
+    """くるくるお皿に乗る。オルゴールが、くるっと一回り"""
+    turn = [(i * .062, marimba(note(n), .5, .50 - .04 * i) + 0) for i, n in enumerate((84, 88, 91, 96))]
+    glint = [(i * .062 + .01, bell(note(n + 12), .45, .16)) for i, n in enumerate((84, 88, 91, 96))]
+    return room(mix(turn + glint), .16)
+
+
 def page():
     """紙をめくる「ぱらっ」"""
     t = t_(.24)
@@ -419,3 +427,4 @@ if __name__ == "__main__":
     save("Shooting", shooting(), .34)
     save("Rain", rain(), .30, loop=True)
     save("Honey", honey(), .50)   # 乱数の順番が変わらないよう、新しい音は最後に足す（前の音がそのまま残る）
+    save("Spin", spin(), .46)

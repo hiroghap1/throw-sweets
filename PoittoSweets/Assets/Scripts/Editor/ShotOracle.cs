@@ -22,7 +22,7 @@ public static class ShotOracle
         public GameObject go;
         public Rigidbody rb;
         public SweetData data;
-        public bool touched, thrown, glazed;
+        public bool touched, thrown, glazed, riding;
         public float scale, from, age;
         public Vector3 pos;
     }
@@ -41,6 +41,7 @@ public static class ShotOracle
     private static readonly Dictionary<int, Stack<Ball>> pool = new();
     private static readonly List<Block> blocks = new();
     private static readonly List<(Vector3 at, Ball held)> pools = new(); // はちみつと、止めているお菓子
+    private static readonly List<(SpinPlate plate, List<Ball> riders)> turns = new(); // くるくるお皿と、乗っているお菓子
     private static SweetData[] tiers;
 
     private static float Worth(int tier) => Mathf.Pow(2f, tier - 1) * tier;
@@ -124,7 +125,7 @@ public static class ShotOracle
         b.go.SetActive(true);
         b.rb.maxDepenetrationVelocity = 1f;
         b.rb.linearVelocity = velocity;
-        (b.scale, b.from, b.age, b.touched, b.thrown, b.glazed, b.pos) = (from, from, 0f, false, false, false, pos);
+        (b.scale, b.from, b.age, b.touched, b.thrown, b.glazed, b.riding, b.pos) = (from, from, 0f, false, false, false, false, pos);
         return b;
     }
 
@@ -163,6 +164,14 @@ public static class ShotOracle
             if (s.Launched && !s.isMerging) owner[s] = balls[launched++];
         foreach (var h in Honey.All) pools.Add((h.transform.position, h.Held != null && owner.TryGetValue(h.Held, out var on) ? on : null));
 
+        turns.Clear();
+        foreach (var plate in SpinPlate.All)
+        {
+            var on = plate.Riders.Where(s => s != null && owner.ContainsKey(s)).Select(s => owner[s]).ToList();
+            foreach (var b in on) b.riding = true;
+            turns.Add((plate, on));
+        }
+
         input.SetAim(aim, lift);
         Vector3 at = input.transform.position + Vector3.up * data.radius;
         at.x = input.Aim * (input.launchHalfWidth - data.radius);
@@ -184,7 +193,7 @@ public static class ShotOracle
                     b.scale = grown;
                     b.go.transform.localScale = Vector3.one * (b.data.radius * 2f * grown);
                 }
-                if (!b.touched) continue;
+                if (!b.touched || b.riding) continue;
                 Vector3 v = b.rb.linearVelocity;
                 b.rb.linearVelocity = new Vector3(Mathf.Clamp(v.x * Mathf.Exp(-2.5f * Step), -2f, 2f), Mathf.Min(v.y, 0.6f), Mathf.Max(v.z, -0.8f));
             }
@@ -197,6 +206,15 @@ public static class ShotOracle
                 held ??= balls.FirstOrDefault(b => !b.glazed && Honey.Catches(center, b.pos, b.data.radius * b.scale, b.data.tier));
                 if (held != null) held.rb.linearVelocity = Honey.Pull(center, held.pos, held.rb.linearVelocity, Step);
                 pools[i] = (center, held);
+            }
+            foreach (var (plate, riders) in turns)
+            {
+                Vector3 center = plate.transform.position;
+                riders.RemoveAll(b => { bool off = !balls.Contains(b) || !SpinPlate.Keeps(center, b.pos, b.data.tier); if (off) b.riding = false; return off; });
+                foreach (var b in balls)
+                    if (riders.Count < SpinPlate.Seats && !b.riding && SpinPlate.Takes(center, b.pos, b.data.radius * b.scale, b.data.tier)) { b.riding = true; riders.Add(b); }
+                foreach (var b in riders)
+                    b.rb.linearVelocity = SpinPlate.Turn(center, plate.Way, b.pos, b.data.radius * b.scale, b.rb.linearVelocity, riders.LastOrDefault(o => o != b && o.data.tier == b.data.tier)?.pos, Step);
             }
             physics.Simulate(Step);
             foreach (var b in balls) b.pos = b.rb.position;
@@ -233,6 +251,11 @@ public static class ShotOracle
                     Vector3 mid = (a.pos + b.pos) * 0.5f, v = (a.rb.linearVelocity + b.rb.linearVelocity) * 0.5f;
                     v.y = Mathf.Min(v.y, 0f);
                     if (honey) v.z = Mathf.Max(v.z, Honey.SlipSpeed);
+                    if (a.riding || b.riding)
+                    {
+                        value += 14f; // のこりが 1 つ増える
+                        if (next.tier > SpinPlate.MaxTier) v = Vector3.forward * SpinPlate.SlipSpeed;
+                    }
                     Drop(a); Drop(b);
                     balls.RemoveAt(j); balls.RemoveAt(i);
                     if (orders.TryGetValue(next.tier, out int n) && n > 0)

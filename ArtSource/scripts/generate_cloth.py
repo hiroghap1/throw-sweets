@@ -32,6 +32,8 @@ CLOTHS = {
     "CastleNight": ((196, 184, 232), (150, 126, 208), (246, 240, 255), (255, 232, 176), "royal"),
     "Forest": ((243, 249, 226), (166, 208, 136), (255, 253, 244), (255, 252, 236), "honeycomb"),   # はちみつの黄色が見えるよう、地は緑
     "ForestNight": ((196, 216, 214), (112, 154, 158), (244, 248, 246), (246, 250, 240), "honeycomb"),
+    "Snow": ((204, 232, 246), (128, 186, 220), (255, 255, 255), (255, 250, 248), "snow"),
+    "SnowNight": ((166, 184, 228), (104, 126, 196), (242, 246, 255), (244, 246, 255), "snow"),
 }
 
 
@@ -150,6 +152,26 @@ def draw(name, length, start):
         petal = np.clip((.34 + .13 * np.abs(np.cos(th * 4)) - r0) * a * PX / 2 + .5, 0, 1) * (pick == 0)
         rgb = mix(rgb, (255, 255, 252), petal)
         rgb = mix(rgb, (255, 200, 70), np.clip((.16 - r0) * a * PX / 2 + .5, 0, 1) * (pick == 0))
+    elif kind == "snow":                                                          # 雪の結晶と、赤い実
+        def flake(dx, dy, r):
+            dy = dy / 1.3                                                         # 斜めから見るとつぶれるので、少し縦長に
+            d, a = np.hypot(dx, dy), np.arctan2(dy, dx)
+            a = np.abs((a + np.pi / 6) % (np.pi / 3) - np.pi / 6)                  # 6 本の枝を 1 本に重ねる
+            u, v = d * np.cos(a), d * np.sin(a)
+            seg = lambda ax, ay, bx, by, w: np.hypot(u - ax - (bx - ax) * np.clip(((u - ax) * (bx - ax) + (v - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1),
+                                                     v - ay - (by - ay) * np.clip(((u - ax) * (bx - ax) + (v - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1)) - w
+            w = r * .075
+            return np.minimum.reduce([seg(0, 0, r, 0, w), seg(r * .48, 0, r * .72, r * .26, w * .9), seg(r * .74, 0, r * .90, r * .17, w * .8), d - r * .17])
+        dx, dy = grid(x, s - .20, TILE / 6)
+        big = flake(dx, dy, .150)
+        rgb = mix(rgb, dark, np.exp(-(np.maximum(big, 0) / .020) ** 2) * .20)      # うすい影で、白を浮かせる
+        rgb = mix(rgb, (255, 255, 255), smooth(big) * (.58 if "Night" in name else .78))   # お菓子より目立たないように
+        ex, ey = grid(x + TILE / 6, s - .20, TILE / 6)
+        ey = ey / 1.3
+        berry = np.minimum.reduce([np.hypot(ex - px, ey - py) - .021 for px, py in ((-.024, .012), (.024, .012), (0, -.028))])
+        rgb = mix(rgb, (240, 112, 124), smooth(berry) * .92)
+        for px, py, sw, sh in ((-.062, -.020, .034, .015), (.062, -.020, .034, .015)):   # ひいらぎの葉
+            rgb = mix(rgb, (112, 186, 154), smooth((np.hypot((ex - px) / sw, (ey - py) / sh) - 1) * sh) * .9)
     else:
         y = s + TILE / 12                                                          # 奥の端で、星が半分に切れないように
         dx, dy = grid(x, y, TILE / 6)

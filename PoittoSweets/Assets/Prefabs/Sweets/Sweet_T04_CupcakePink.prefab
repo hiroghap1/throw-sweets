@@ -99,6 +99,7 @@ MonoBehaviour:
   data: {fileID: 11400000, guid: af35f2cac47064751b7b9cab09035039, type: 2}
   isMerging: 0
   glazed: 0
+  riding: 0
 --- !u!1 &3456863031853993453
 GameObject:
   m_ObjectHideFlags: 0

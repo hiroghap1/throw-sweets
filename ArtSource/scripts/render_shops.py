@@ -935,8 +935,331 @@ def forest(t):
     area((1.9, 1.0, 2.8), (.8, 4.5, .8), 2.0, ("F4FFE4", "FFE0B8", "C4D4FF")[t], (34, 30, 34)[t])
 
 
-SHOPS = {"Sea": sea, "Sakura": sakura, "Castle": castle, "Forest": forest}
-EXPOSURE = {("Sea", DAY): -.22, ("Castle", DAY): -.28, ("Forest", DAY): -.10}                            # 白っぽくなりすぎる昼を少し落とす
+# ---- ゆきの おかしやさん -----------------------------------------------------
+
+RED, ICE = "F0606C", "BFE2F4"
+
+
+def candy_pole(x, y, z0, z1, r, turns):
+    """赤と白の、しましまキャンディの柱"""
+    cylinder((x, y, z0), r, z1 - z0, mat("FFFFFF", .25, .6), .004)
+    n = int(turns * 16)
+    tube([(x + math.cos(i / 16 * math.tau) * r * .90, y + math.sin(i / 16 * math.tau) * r * .90, z0 + (z1 - z0) * i / n) for i in range(n + 1)], r * .36, mat(RED, .25, .6))
+
+
+def cane(base, h, r, turn=0.):
+    """ステッキ形のキャンディ"""
+    x, y, z = base
+    k = h * .20
+    pts = [Vector((x, y, z + h * .8 * i / 10)) for i in range(11)] + [Vector((x + (k - math.cos(a) * k) * math.cos(turn), y + (k - math.cos(a) * k) * math.sin(turn), z + h * .8 + math.sin(a) * k)) for a in (math.pi * i / 10 for i in range(1, 11))]
+    tube(pts, r, mat("FFFFFF", .25, .6))
+    for i in range(1, len(pts) - 1, 2):
+        d = (pts[i + 1] - pts[i - 1]).normalized()
+        o = add(mesh(lambda bm: bmesh.ops.create_cone(bm, cap_ends=True, segments=20, radius1=r * 1.06, radius2=r * 1.06, depth=h * .045)), mat(RED, .25, .6), pts[i], (d + Vector((.35, 0, 0))).to_track_quat("Z", "Y").to_euler())
+
+
+def snow_pine(base, h, r, t, seed, snow=True, tiers=4):
+    """雪をかぶった、もみの木"""
+    x, y, z = base
+    green = mat((("7CC2A4", "68B294"), ("8FAE94", "7E9E88"), ("3E6C8C", "355F80"))[t][seed % 2], .9)
+    white = mat(("FFFFFF", "FFE6E4", "A9B8E8")[t], .9, glow=(.12, .06, 0)[t])
+    cylinder((x, y, z), r * .16, h * .2, mat("A97850", .9))
+    for i in range(tiers):
+        k = 1 - i / tiers * .72
+        z0, th = z + h * (.13 + i * .87 / tiers * .92), h * .87 / tiers * 1.45
+        lathe([(0, 0), (r * k * .92, -.02 * h), (r * k, .02 * h), (r * k * .55, th * .5), (0, th)], green, (x, y, z0), ripple=.07, waves=9, steps=72, twist=.4)
+        if snow:
+            lathe([(r * k * .86, th * .13), (r * k * .80, th * .24), (r * k * .52, th * .56), (0, th * 1.05)], white, (x, y, z0), ripple=.13, waves=7, steps=84)
+
+
+def snowman(base, s, t):
+    x, y, z = base
+    w = mat(("FFFFFF", "FFECE8", "B4C2EE")[t], .9, glow=(.10, .05, 0)[t])
+    ball((x, y, z + .34 * s), .38 * s, w, (1, 1, .92), detail=4)
+    ball((x, y, z + .86 * s), .27 * s, w, detail=4)
+    for dx in (-.09, .09):
+        ball((x + dx * s, y - .245 * s, z + .92 * s), .034 * s, mat("4A342E", .4), detail=2)
+    lathe([(0, 0), (.040, 0), (.018, .10), (0, .17)], mat("FF9A3C", .6), (x, y - .25 * s, z + .84 * s), scale=s, rot=(math.pi / 2, 0, 0), steps=16)
+    tube([(x + math.cos(i / 20 * math.tau) * .245 * s, y + math.sin(i / 20 * math.tau) * .245 * s, z + .665 * s) for i in range(20)], .055 * s, mat(RED, .85), closed=True)
+    ball((x + .15 * s, y - .28 * s, z + .52 * s), .07 * s, mat(RED, .85), (.8, .5, 1.9))
+    cylinder((x, y, z + 1.06 * s), .25 * s, .035 * s, mat("5B7FC4", .7), .01 * s)
+    cylinder((x, y, z + 1.08 * s), .165 * s, .20 * s, mat("5B7FC4", .7), .02 * s)
+    for k in (-1, 1):
+        tube([(x + k * .34 * s, y, z + .46 * s), (x + k * .56 * s, y - .02, z + .70 * s)], .018 * s, mat("8A5F42", .9), smooth=False)
+
+
+def sweet_house(base, s, t):
+    """窓の外の、お菓子の家。クッキーのかべに、お砂糖の雪"""
+    x, y, z = base
+    cookie, ice = mat(("DD9C62", "D88E60", "9A7898")[t], .8, bump=.2, scale=9), mat(("FFFFFF", "FFEDEA", "BECBF2")[t], .7, glow=(.12, .06, .02)[t])
+    w, d, h = 1.5 * s, 1.3 * s, 1.05 * s
+    box((x, y, z + h / 2), (w, d, h), cookie, .04 * s)
+    polygon([(-w / 2, 0), (w / 2, 0), (0, .95 * s)], cookie, d * .96, (x, y + d * .48, z + h - .01))
+    for k in (-1, 1):                                                            # 屋根（厚い雪）
+        a = math.atan2(.95 * s, w / 2)
+        L = math.hypot(.95 * s, w / 2) + .30 * s
+        c = Vector((x + k * (w / 4 + .06 * s), y, z + h + .42 * s))
+        box(c, (L, d + .34 * s, .17 * s), ice, .08 * s, (0, k * a, 0))
+    for i in range(9):                                                           # ふちから垂れたお砂糖と、キャンディ
+        u = i / 8 * 2 - 1
+        px, pz = x + u * (w / 2 + .14 * s), z + h + .93 * s - abs(u) * 1.10 * s
+        ball((px, y - d / 2 - .14 * s, pz), .085 * s, ice, (1, .8, 1.35), detail=2)
+        if i % 2:
+            ball((px * 1. , y - d / 2 - .20 * s, pz + .02 * s), .060 * s, mat((RED, "FFD25A", "7CC8EC", "9AD88C")[i // 2 % 4], .25, .7), detail=2)
+    pane = mat("FFE29A", glow=(1.2, 5, 11)[t])
+    for dx in (-.44, .44):
+        box((x + dx * s, y - d / 2 - .01, z + .58 * s), (.32 * s, .05, .34 * s), ice, .02)
+        box((x + dx * s, y - d / 2 - .03, z + .58 * s), (.25 * s, .05, .27 * s), pane, .01)
+        for q in ((.25, .02), (.02, .27)):
+            box((x + dx * s, y - d / 2 - .06, z + .58 * s), (q[0] * s, .02, q[1] * s), ice, 0)
+    ball((x, y - d / 2, z + h + .30 * s), .13 * s, pane, (1, .3, 1))
+    box((x, y - d / 2 - .02, z + .33 * s), (.36 * s, .06, .66 * s), mat("8C5438", .6, .3), .04 * s)
+    ball((x + .11 * s, y - d / 2 - .07, z + .32 * s), .03 * s, mat("FFD25A", .3, .5), detail=2)
+    tube([(x + math.cos(i / 20 * math.tau) * .13 * s, y - d / 2 - .07, z + .50 * s + math.sin(i / 20 * math.tau) * .0) for i in range(2)], .01, ice)
+    for k in (-1, 1):
+        cane((x + k * .92 * s, y - d / 2 - .1 * s, z), 1.0 * s, .055 * s, 0 if k < 0 else math.pi)
+    box((x + .46 * s, y + .1 * s, z + h + .92 * s), (.24 * s, .24 * s, .62 * s), mat(RED, .8), .02)
+    box((x + .46 * s, y + .1 * s, z + h + 1.26 * s), (.32 * s, .32 * s, .12 * s), ice, .05 * s)
+
+
+def snowflake(p, r, m, w=.010):
+    """雪の結晶（xz 平面）"""
+    p = Vector(p)
+    for k in range(6):
+        a = k / 6 * math.tau + math.pi / 6
+        u, v = Vector((math.cos(a), 0, math.sin(a))), Vector((-math.sin(a), 0, math.cos(a)))
+        tube([p, p + u * r], w, m, smooth=False)
+        for q, l in ((.52, .30), (.78, .20)):
+            for sgn in (-1, 1):
+                tube([p + u * r * q, p + u * r * (q + l * .7) + v * r * l * sgn], w * .85, m, smooth=False)
+
+
+def snow_globe(loc, s, color=RED):
+    x, y, z = loc
+    lathe([(0, 0), (.34, 0), (.36, .03), (.30, .20), (.26, .22), (0, .22)], mat(color, .4, .5), loc, scale=s)
+    ball((x, y, z + .30 * s), .25 * s, mat("FFFFFF", .8, glow=.2), (1, 1, .45), detail=3)
+    lathe([(0, 0), (.13, 0), (.07, .14), (.10, .14), (.04, .27), (.06, .27), (0, .42)], mat("62B48C", .7), (x, y, z + .36 * s), scale=s, steps=24)
+    ball((x, y, z + .50 * s), .32 * s, mat("EAF8FF", glass=True), detail=4)
+
+
+def cocoa(loc, s, color="FFFFFF"):
+    """ココア。マシュマロをうかべる"""
+    x, y, z = loc
+    m = mat(color, .3, .5)
+    lathe([(0, 0), (.22, 0), (.27, .05), (.29, .40), (.26, .40), (.25, .34), (0, .34)], m, loc, scale=s)
+    cylinder((x, y, z + .335 * s), .25 * s, .03 * s, mat("7A4A34", .3, .4), .004)
+    tube([(x + (.27 + math.sin(a) * .15) * s, y, z + (.22 + math.cos(a) * .12) * s) for a in (math.pi * i / 8 for i in range(9))], .030 * s, m)
+    for i, (dx, dy) in enumerate(((-.09, -.06), (.08, -.09), (.0, .08), (.11, .06))):
+        cylinder((x + dx * s, y + dy * s, z + .35 * s), .062 * s, .075 * s, mat(("FFFFFF", "FFD5DE")[i % 2], .8), .02 * s)
+    ball((x - .10 * s, y - .28 * s, z + .20 * s), .055 * s, mat(RED, .5), (1, .3, 1), detail=2)
+    ball((x - .03 * s, y - .28 * s, z + .20 * s), .055 * s, mat(RED, .5), (1, .3, 1), detail=2)
+
+
+def present(loc, s, color, ribbon="FFFFFF"):
+    x, y, z = loc
+    box((x, y, z + .5 * s), (s, s, s), mat(color, .6), .03 * s)
+    r = mat(ribbon, .4, .3)
+    box((x, y, z + .5 * s), (s * .2, s * 1.03, s * 1.03), r, .01 * s)
+    box((x, y, z + .5 * s), (s * 1.03, s * .2, s * 1.03), r, .01 * s)
+    for k in (-1, 1):
+        ball((x + k * .2 * s, y, z + 1.12 * s), .19 * s, r, (1.2, .6, .7), (0, k * .5, 0))
+
+
+def snow(t):
+    white, wood = "FBFDFF", "D9A270"
+    world(*(("7CC4F2", "F2FAFF", 1.), ("8E84D0", "FFC9C0", .85), ("141C52", "3F5AA8", .60))[t])
+    ground = mat(("F6FBFF", "FFE2DC", "8C9EDC")[t], .95, mix=("E4F2FC", "F6CFD2", "7C90D2")[t], scale=.5)
+    box((0, 64, -.55), (300, 116, .1), ground, 0)
+    for x, d, r in ((60, 92, 17), (196, 100, 14), (336, 92, 14), (500, 88, 18)):   # 雪の丘
+        q = P(x, 140, d)
+        ball((q.x, d, -3), r, mat(("E9F5FD", "FBD3D2", "7084CC")[t], .95), (1.7, 1, .52), detail=4)
+    for i, x in enumerate((168, 184, 214, 232, 318, 340, 362, 402, 420, 470, 492, 516, 538)):   # 遠くの森
+        d = 46 + i * 7 % 18
+        q = P(x, 0, d)
+        snow_pine((q.x, d, -.3), 4.6 + i * 5 % 3, 1.7, t, i, tiers=3)
+    if t == EVENING:
+        ball(P(312, 92, 170), 6, mat("FFD9A0", glow=5), detail=4)
+    if t == NIGHT:
+        stars(120, 150, y1=110)
+        for i, (c, h) in enumerate((("6FF0C4", 30), ("86C8FF", 24), ("C79BFF", 20))):   # オーロラ
+            vs, fs, n = [], [], 60
+            for j in range(n + 1):
+                x, y0 = 120 + j * 8, 62 - i * 17 + math.sin(j * .16 + i * 1.3) * 13
+                a, b = P(x, y0, 140 + i), P(x + 6, y0 - h - math.sin(j * .4) * 5, 140 + i)
+                vs += [a, a.lerp(b, .35), b]
+                if j:
+                    k = j * 3
+                    fs += [(k - 3, k - 2, k + 1, k), (k - 2, k - 1, k + 2, k + 1)]
+            me = bpy.data.meshes.new("aurora")
+            me.from_pydata([tuple(v) for v in vs], [], fs)
+            add(me, mat(c, glow=1.3, alpha=.34))
+        ball(P(476, 36, 140), 4.4, mat("FFF6DC", glow=6), detail=4)
+    q = P(338, 0, 17)                                                            # 奥のケーキに隠れない、右の窓に
+    sweet_house((q.x, 17, -.5), 1.22, t)
+    for i in range(9):                                                           # 家までの小道
+        q = P(332 + math.sin(i * .9) * 5, 0, 9 + i * .8)
+        ball((q.x, 9 + i * .8, -.53), .42, mat(("D3E6F6", "EDBFC8", "6A7EC8")[t], .95), (1.5, 1.1, .10), detail=2)
+    for x, d, h, r, k in ((190, 20, 3.4, 1.3, 1), (256, 22, 4.4, 1.6, 2), (162, 13, 2.6, 1.05, 3), (404, 17, 3.2, 1.2, 4), (512, 13, 2.8, 1.1, 5), (440, 21, 4.2, 1.5, 6)):
+        q = P(x, 0, d)
+        snow_pine((q.x, d, -.55), h, r, t, k)
+    q = P(218, 0, 10.5)
+    snowman((q.x, 10.5, -.5), 1.1, t)
+    g = random.Random(8)
+    flake = mat("FFFFFF", .9, glow=(.55, .4, .8)[t])
+    for _ in range(120):                                                         # ふる雪
+        d = g.uniform(7.2, 26)
+        ball(P(g.uniform(150, 548), g.uniform(-6, 178), d), g.uniform(.016, .040) * d / 9, flake, detail=1)
+
+    # 店: 床、白い窓わく、しましまの柱
+    planks(1.7, 6.3, 0, ("E8C9A6", "DDB88E", "F0D8BA"))
+    frame, sill = mat(white, .35, .4), mat("FFFFFF", .8, glow=(.05, .03, 0)[t])
+    box((0, 6.2, 2.62), (6.4, .16, .14), frame, .02)
+    box((0, 6.2, .90), (6.4, .20, .10), frame, .02)
+    box((0, 6.24, .43), (6.4, .10, .86), mat("DCEFF9", .7), .01)
+    for x in (248, 310, 436, 492):                                               # 細いさん
+        box((P(x, 0, 6.2).x, 6.2, 1.75), (.045, .08, 1.72), frame, .012)
+    box((0, 6.2, 2.02), (6.4, .07, .04), frame, .01)
+    box((0, 6.2, 1.46), (6.4, .07, .04), frame, .01)
+    for i in range(30):                                                          # 窓の下に積もった雪
+        x = P(172 + i * 13, 0, 6.0).x
+        ball((x, 6.12, .955), .115 + (i * 37 % 10) * .004, sill, (1.3, .7, .42), detail=2)
+    for x in (186, 372):
+        p = P(x, 0, 6.0)
+        candy_pole(p.x, 6.0, 0, 2.7, .075, 13)
+    # 左のかべ: 水色の板と、白い腰板
+    a, b = P(-10, 0, 5.7).x, P(160, 0, 5.7).x
+    box(((a + b) / 2, 5.75, 1.65), (b - a, .06, 3.3), mat("BFDFF0", .75), .01)
+    for i in range(14):
+        box((a + (b - a) * (i + .5) / 14, 5.715, 1.65), ((b - a) / 14 - .012, .02, 3.3), mat(("CBE6F5", "C2E0F1")[i % 2], .75), .006)
+    p = P(163, 0, 5.62)
+    candy_pole(p.x, 5.62, 0, 3.2, .055, 18)
+
+    # 奥の台
+    c0, c1 = P(150, 0, 5.2).x, P(372, 0, 5.2).x
+    box(((c0 + c1) / 2, 5.2, .43), (c1 - c0, .50, .86), mat("9FCDE6", .5), .015)
+    n = 5
+    for i in range(n):
+        x = c0 + (c1 - c0) * (i + .5) / n
+        box((x, 4.94, .43), ((c1 - c0) / n * .84, .03, .70), mat("C9E6F5", .5), .012)
+        snowflake((x, 4.915, .44), .12, mat("FFFFFF", .4, .3), .009)
+    box(((c0 + c1) / 2, 5.18, .885), (c1 - c0 + .06, .60, .055), mat("FFFFFF", .25, .5), .018)
+    top = .913
+    plate = mat("FFFFFF", .2, .6)
+    p = P(206, 0, 5.1)
+    z = stand((p.x, 5.1, top), .20, .16, mat(RED, .3, .5))
+    cake((p.x, 5.1, z), .32, "FFFFFF", "CFEAF8", RED, .42)
+    p = P(338, 0, 5.1)                                                           # 雪だるまのマカロンの塔
+    z = stand((p.x, 5.1, top), .17, .10, plate)
+    for ring, (r, k) in enumerate(((.115, 7), (.075, 5), (.0, 1))):
+        for i in range(k):
+            v = i / k * math.tau + ring
+            macaron((p.x + math.cos(v) * r, 5.1 + math.sin(v) * r, z + ring * .075), .115, ("FFFFFF", "BFE2F4", "F88C96")[(i + ring) % 3])
+    snow_globe((P(238, 0, 5.05).x, 5.05, top), .26)
+    present((P(306, 0, 5.0).x, 5.0, top), .11, "BFE2F4", RED)
+
+    # ショーケース
+    def fill(row, q, i):
+        if row == 1:
+            cupcake(q, .115, *(("FFFFFF", "F88C96", RED), ("CFEAF8", "FFFFFF", "FFFFFF"), ("F9B4BC", "DDF0FA", RED))[i % 3])
+        elif i % 3 == 0:
+            tart(q, .15, RED)
+        elif i % 3 == 1:
+            cake(q, .145, "FFFFFF", ("CFEAF8", "F88C96")[i // 3 % 2], RED, .5)
+        else:
+            macaron(q, .14, ("BFE2F4", "FFFFFF")[i // 3 % 2], "F88C96")
+    display_case(P(-20, 0, 4.4).x, P(160, 0, 4.4).x, 4.4, .55, "8FC4E2", white, "BFE0F1", fill, (1.6, 4, 8)[t])
+    for i in range(16):                                                          # ケースの上に積もった雪
+        x = P(-16 + i * 12, 0, 4.2).x
+        ball((x, 4.15, 1.195), .055 + (i * 53 % 10) * .003, sill, (1.3, .8, .5), detail=2)
+    snow_globe((P(66, 0, 4.42).x, 4.42, 1.2), .40, "7CB4DC")
+    present((P(104, 0, 4.42).x, 4.42, 1.2), .17, RED)
+    present((P(126, 0, 4.40).x, 4.40, 1.2), .12, "FFE08C", RED)
+    p = P(146, 0, 4.42)
+    for k in range(3):
+        cane((p.x + (k - 1) * .045, 4.42 + k * .01, 1.2), .17 + k * .02, .011, (math.pi, .6, 0)[k])
+
+    # 左のかべ: 棚と、かんばん
+    for y in (118, 74):
+        p = P(95, y, 5.42)
+        box(p, (.66, .22, .04), mat(white, .4, .3), .012)
+        for i in range(7):
+            ball(p + Vector((-.30 + i * .10, -.09, .012)), .034, sill, (1.5, .7, .6), detail=2)
+        for j in range(4):
+            q = p + Vector((-.235 + j * .157, -.01, .02))
+            if (j + y // 40) % 3 == 0:
+                snow_globe(q, .19, (RED, "7CB4DC")[j % 2])
+            elif (j + y // 40) % 3 == 1:
+                present(q, .11, ("9AD0C0", "F88C96", "BFE2F4", "FFE08C")[j], ("FFFFFF", "FFFFFF", RED, RED)[j])
+            else:
+                cocoa(q, .22, (RED, "FFFFFF")[j % 2])
+    p = P(144, 88, 5.0)
+    polygon([(math.cos(k / 40 * math.tau) * .33, math.sin(k / 40 * math.tau) * .27) for k in range(40)], mat(RED, .5, .3), .03, p, bevel=.008)
+    polygon([(math.cos(k / 40 * math.tau) * .295, math.sin(k / 40 * math.tau) * .235) for k in range(40)], mat("FFFFFF", .5, .3), .04, p, bevel=.008)
+    text("ゆきの", p + Vector((0, -.05, .062)), .115, mat("3F7FB4", .8), .001, FONT + FONTFILE)
+    text("おかしや", p + Vector((0, -.05, -.070)), .115, mat(RED, .8), .001, FONT + FONTFILE)
+    for i in range(9):
+        v = math.pi * (.12 + .76 * i / 8)
+        ball(p + Vector((math.cos(v) * .32, -.03, math.sin(v) * .265)), .055, sill, (1.2, .6, .7), detail=2)
+    for x in (-.15, .15):
+        tube([p + Vector((x, -.015, .22)), p + Vector((x, -.015, 1.2))], .008, mat("FFFFFF", .8), smooth=False)
+
+    # もみの枝のかざり、赤い実、あかり
+    def garland(a, b, sag, n):
+        pt = lambda k: a.lerp(b, k) - Vector((0, 0, sag * 4 * k * (1 - k)))
+        g = random.Random(n)
+        for i in range(n * 9):
+            q = pt((i + .5) / n / 9)
+            leaf(q, q + Vector((g.uniform(-.09, .09), g.uniform(-.06, 0), g.uniform(-.10, .06))), .018, mat(("5FAE8C", "74BE9C", "519E7E")[i % 3], .7), .1)
+        for i in range(n * 2):
+            q = pt((i + .5) / n / 2) + Vector((0, -.06, -.03))
+            if i % 2:
+                ball(q, .030, mat("FFE7A8", glow=(2.5, 12, 26)[t]), detail=2)
+            else:
+                ball(q, .036, mat((RED, "FFFFFF")[i // 2 % 2], .25, .7), detail=3)
+    garland(P(186, 44, 5.0), P(372, 44, 5.0), .16, 8)
+    garland(P(372, 44, 5.0), P(560, 32, 4.5), .15, 8)
+    for x, y, d in ((252, 96, 4.8), (412, 100, 4.6)):                            # 星のランプ
+        p = P(x, y, d)
+        tube([p + Vector((0, 0, .10)), p + Vector((0, 0, 2))], .008, mat("FFFFFF", .8), smooth=False)
+        polygon(star_shape(.165, .55), mat("FFE08C", .3, .3, glow=(.9, 5, 10)[t]), .07, p + Vector((0, .035, 0)), bevel=.012)
+        point(p - Vector((0, .22, .10)), "FFD69A", (1, 9, 16)[t])
+    for x, y, d, r in ((214, 82, 4.8, .10), (330, 84, 4.6, .11), (520, 74, 4.3, .10), (290, 70, 4.9, .07)):   # つるした雪の結晶
+        p = P(x, y, d)
+        tube([p, p + Vector((0, 0, 1.6))], .003, mat("FFFFFF", .8), smooth=False)
+        snowflake(p, r, mat("FFFFFF", .3, .5, glow=(.15, .1, .1)[t]), .010)
+
+    # 右: 白いカーテン、かざったもみの木、ココアのテーブル
+    curtain(P(386, 0, 5.4).x, P(424, 0, 5.4).x, .02, 3.2, 5.4, mat("F88C96", .85, sheen=.4), 4, .045, (1.05, -1))
+    p = P(478, 0, 4.5)
+    pot((p.x, 4.5, 0), .20, .34, mat(RED, .4, .4))
+    snow_pine((p.x, 4.5, .20), 1.42, .46, DAY, 2, snow=False, tiers=4)
+    g = random.Random(12)
+    for i in range(34):
+        k = g.uniform(.06, .86)
+        v, r = g.uniform(math.pi * 1.02, math.pi * 1.98), (.46 * (1 - k * .80)) * 1.0
+        q = Vector((p.x + math.cos(v) * r, 4.5 + math.sin(v) * r, .20 + .20 + k * 1.14))
+        if i % 3 == 2:
+            ball(q, .026, mat("FFE7A8", glow=(2.5, 12, 24)[t]), detail=2)
+        else:
+            ball(q, .044, mat((RED, "FFFFFF", "FFD25A", "7CC8EC")[i % 4], .25, .7), detail=3)
+    polygon(star_shape(.12, .52), mat("FFD25A", .3, .4, glow=(.6, 2.5, 5)[t]), .04, (p.x, 4.48, 1.72), bevel=.008)
+    present((P(436, 0, 4.1).x, 4.1, 0), .26, "9AD0C0")
+    present((P(470, 0, 4.0).x, 4.0, 0), .22, "FFE08C", RED)
+    p = P(534, 0, 3.6)
+    round_table((p.x, 3.7, 0), .30, .74, white, "8FC4E2")
+    cocoa((p.x - .13, 3.62, .74), .36, RED)
+    z = stand((p.x + .12, 3.72, .74), .15, .05, plate)
+    cake((p.x + .12, 3.72, z), .22, "FFFFFF", "CFEAF8", RED, .5)
+    stool((P(446, 0, 3.3).x, 3.3, 0), .17, .50, "F88C96", wood)
+    stool((P(88, 0, 3.3).x, 3.3, 0), .18, .56, "BFE2F4", wood)
+
+    sun(((-.35, .55, -.75), (.50, -.80, -.42), (.4, .5, -.8))[t], ("FFFAF0", "FFB37E", "A4B8FF")[t], (2.7, 2.8, .75)[t], 5)
+    area((-1.5, .6, 3.4), (0, 4.5, .9), 2.6, ("FFF6EC", "FFE0CC", "FFE0BC")[t], (62, 60, 62)[t])
+    area((1.9, 1.0, 2.8), (.8, 4.5, .8), 2.0, ("EEF8FF", "FFDCC8", "C4D4FF")[t], (32, 30, 34)[t])
+
+
+SHOPS = {"Sea": sea, "Sakura": sakura, "Castle": castle, "Forest": forest, "Snow": snow}
+EXPOSURE = {("Sea", DAY): -.22, ("Castle", DAY): -.28, ("Forest", DAY): -.10, ("Snow", DAY): -.25}                            # 白っぽくなりすぎる昼を少し落とす
 FONTFILE = next(f for f in os.listdir(FONT) if f.lower().endswith((".ttf", ".otf")))
 
 if __name__ == "__main__":

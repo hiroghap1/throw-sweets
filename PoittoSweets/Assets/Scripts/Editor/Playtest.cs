@@ -136,6 +136,7 @@ public static class Playtest
                 DontDestroyOnLoad(gameObject);
                 yield return CheckPages(dir);
                 yield return CheckHoney(dir);
+                yield return CheckPlate(dir);
                 yield return CheckToys(dir);
                 EditorApplication.Exit(0);
                 yield break;
@@ -145,6 +146,14 @@ public static class Playtest
                 DontDestroyOnLoad(gameObject);
                 yield return CheckPages(dir);
                 yield return CheckHoney(dir);
+                EditorApplication.Exit(0);
+                yield break;
+            }
+            if (Arg("-playtestOnly") == "plate")
+            {
+                DontDestroyOnLoad(gameObject);
+                yield return CheckPages(dir);
+                yield return CheckPlate(dir);
                 EditorApplication.Exit(0);
                 yield break;
             }
@@ -221,6 +230,7 @@ public static class Playtest
             yield return CheckStages(dir);
             yield return CheckPages(dir);
             yield return CheckHoney(dir);
+            yield return CheckPlate(dir);
             yield return CheckToys(dir);
             yield return CheckFinale(dir);
             yield return CheckTouch(dir);
@@ -683,7 +693,7 @@ public static class Playtest
             Debug.Log($"[Playtest] おみせ: 同じお店を押しても閉じない={stay} タイトルから移った={Shops.Current == 0 && !shops.panel.activeSelf} 絵={Look()} 日よけ={FindFirstObjectByType<TitleView>().awningArt.sprite.name}");
 
             // 前から遊んでいる人: 星が足りていれば、タイトルでまとめてお知らせ。途中で閉じても、もう出ない
-            Stars(88);
+            Stars(112);
             Progress.Save("shop_seen", 0);
             StageFlow.Instance.ToTitle();
             yield return Frames(20);
@@ -739,12 +749,13 @@ public static class Playtest
                     yield return Shot(Path.Combine(dir, $"shop{shop}{t}_play.png"), 1080, 1920);
                     if (t == 0) yield return Shot(Path.Combine(dir, $"shop{shop}{t}_ipad.png"), 1536, 2048);
                     Debug.Log($"[Playtest] おみせ {Shops.All[shop].name} 時間={ShopTime.Instance.Now} 絵={Look()}");
-                    if (Shops.All[shop].air != Shops.Air.Leaf) continue;
-                    StageFlow.Instance.Play(34); // はちみつが、森のクロスの上でも見えるか
+                    if (Shops.All[shop].air is not (Shops.Air.Leaf or Shops.Air.Snow)) continue;
+                    bool snow = Shops.All[shop].air == Shops.Air.Snow;
+                    StageFlow.Instance.Play(snow ? 44 : 34); // はちみつが森のクロスの上で、お皿が雪のクロスの上で、見えるか
                     yield return Frames(40);
                     yield return Click("StartButton");
                     yield return Frames(200);
-                    yield return Shot(Path.Combine(dir, $"honey_forest{t}.png"), 1080, 1920);
+                    yield return Shot(Path.Combine(dir, $"{(snow ? "plate_snow" : "honey_forest")}{t}.png"), 1080, 1920);
                 }
             }
             // エンドレスでは、同じお店のまま時間が進む
@@ -1545,6 +1556,108 @@ public static class Playtest
             yield return Frames(80);
             Vector3 now = Honey.All.First(h => h.bee.gameObject.activeSelf).bee.position;
             Debug.Log($"[Playtest] ハチの数={bees} 止まったはちみつへ移った={target.Held != null && Mathf.Abs(now.z - target.transform.position.z) < 0.9f && Mathf.Abs(home.z - target.transform.position.z) > 1.2f} (奥行き {home.z:0.0} → {now.z:0.0})");
+        }
+
+        // くるくるお皿: 乗る → 回る → 同じものが近づいて合わさる → のこり +1 → 育つとおりる
+        private static IEnumerator CheckPlate(string dir)
+        {
+            yield return Enter(41, null, dir);
+            var hand = FindFirstObjectByType<InputHandler>();
+            var flow = StageFlow.Instance;
+            var plate = SpinPlate.All[0];
+            Vector3 center = plate.transform.position;
+            float Away(SweetController s) => new Vector2(s.transform.position.x - center.x, s.transform.position.z - center.z).magnitude;
+            SweetController Put(int tier, float x, float z)
+            {
+                SweetData d = MergeSystem.Instance.tiers[tier - 1];
+                var s = Instantiate(d.prefab, new Vector3(center.x + x, InputHandler.SurfaceY(center.z + z) + d.radius, center.z + z), Quaternion.identity).GetComponent<SweetController>();
+                s.OnLaunched();
+                return s;
+            }
+            SweetController Thrown(int tier, float lift = 0.5f)
+            {
+                hand.SetAim(0f, lift);
+                SweetData d = MergeSystem.Instance.tiers[tier - 1];
+                var s = Instantiate(d.prefab, hand.transform.position + Vector3.up * d.radius, Quaternion.identity).GetComponent<SweetController>();
+                s.GetComponent<Rigidbody>().linearVelocity = hand.ThrowVelocity(d.radius);
+                s.OnLaunched(true);
+                return s;
+            }
+            IEnumerator Clear()
+            {
+                foreach (var s in SweetController.All.Where(s => s.Launched).ToArray()) Destroy(s.gameObject);
+                yield return Frames(3);
+            }
+
+            hand.SetAim(0f, 0f);
+            yield return Frames(2);
+            yield return Shot(Path.Combine(dir, "plate_guide.png"), 1080, 1920);
+            var one = Thrown(2);
+            for (int f = 0; f < 120 && plate.Riders.Count == 0; f++) yield return null;
+            yield return Frames(50);
+            float turned = 0f, far = 0f, near = 9f;
+            Vector3 last = one.transform.position - center;
+            for (int f = 0; f < 300; f++)
+            {
+                yield return null;
+                Vector3 now = one.transform.position - center;
+                turned += Vector3.SignedAngle(last, now, Vector3.down);
+                last = now;
+                far = Mathf.Max(far, Away(one));
+                near = Mathf.Min(near, Away(one));
+                if (f is 0 or 70 or 140 or 210) yield return Shot(Path.Combine(dir, $"plate_turn{f / 70}.png"), 1080, 1920);
+            }
+            Debug.Log($"[Playtest] お皿に乗った={plate.Riders.Contains(one)} 5 秒で回った角度={turned:0} まん中から {near:0.00}〜{far:0.00}");
+
+            // ちがうお菓子は、いっしょに回る。3 こまで
+            Put(1, 0.6f, 0.4f);
+            Put(3, -0.6f, 0.5f);
+            yield return Frames(100);
+            int full = plate.Riders.Count;
+            yield return Shot(Path.Combine(dir, "plate_three.png"), 1080, 1920);
+            var fourth = Thrown(4);
+            yield return Frames(200);
+            yield return Shot(Path.Combine(dir, "plate_full.png"), 1080, 1920);
+            Debug.Log($"[Playtest] 3 こ乗った={full == 3} 4 こめは乗らない={!plate.Riders.Contains(fourth) && plate.Riders.Count == 3} 4 こめの場所=({fourth.transform.position.x:0.0}, {fourth.transform.position.z:0.0})");
+            yield return Clear();
+
+            // 反対がわの同じお菓子と、近づいて合わさる。のこりが 1 つ増える
+            int left = flow.ThrowsLeft, used = flow.Used, bonus = SpinPlate.BonusCount;
+            Put(3, 0f, 0.75f);
+            Put(3, 0f, -0.75f);
+            int took = 0;
+            for (; took < 240 && SpinPlate.BonusCount == bonus; took++) yield return null;
+            for (int k = 0; k < 4; k++)
+            {
+                yield return Frames(7);
+                yield return Shot(Path.Combine(dir, $"plate_bonus{k}.png"), 1080, 1920);
+            }
+            yield return Frames(60);
+            Debug.Log($"[Playtest] 同じものが近づいて合わさった={SpinPlate.BonusCount == bonus + 1}（{took / 60f:0.0} 秒） のこり {left} → {flow.ThrowsLeft} できたものも回っている={plate.Riders.Count == 1 && plate.Riders[0].data.tier == 4}");
+            yield return Clear();
+
+            // 育つと、おりて奥へすべる
+            Put(SpinPlate.MaxTier, 0.7f, 0f);
+            Put(SpinPlate.MaxTier, -0.7f, 0f);
+            yield return Frames(200);
+            var big = SweetController.All.Where(s => s.Launched).ToArray();
+            yield return Shot(Path.Combine(dir, "plate_off.png"), 1080, 1920);
+            Debug.Log($"[Playtest] 大きくなると、おりて奥へすべる={big.Length == 1 && big[0].data.tier == SpinPlate.MaxTier + 1 && plate.Riders.Count == 0 && big[0].transform.position.z > center.z + 0.8f} z={big[0].transform.position.z:0.0}");
+            yield return Clear();
+
+            // 最後の 1 投で合わさると、続けられる
+            while (hand.spawner.Current == null) yield return null;
+            while (flow.ThrowsLeft > 1) flow.OnThrown();
+            Put(hand.spawner.Current.data.tier, 0f, 0.3f);
+            yield return Frames(30);
+            hand.SetAim(0f, 0.5f);
+            yield return Frames(2);
+            hand.spawner.Throw(hand.ThrowVelocity(hand.spawner.Current.data.radius));
+            int none = flow.ThrowsLeft;
+            for (int f = 0; f < 300 && flow.ThrowsLeft == 0; f++) yield return null;
+            yield return Frames(90);
+            Debug.Log($"[Playtest] 最後の 1 投で合わさった: のこり {none} → {flow.ThrowsLeft} 手元に次が出た={hand.spawner.Current != null} 終わっていない={!GameManager.Instance.IsGameOver}");
+            yield return Shot(Path.Combine(dir, "plate_last.png"), 1080, 1920);
         }
 
         // タイトル → あそびかた → （はじめての人は）ステージ 1 のお手本 → 投げる → 合わせる

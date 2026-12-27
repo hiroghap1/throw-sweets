@@ -24,6 +24,7 @@ public class SoundPlayer : MonoBehaviour
     public AudioClip jellyGoneClip;
     public AudioClip squeakClip;
     public AudioClip honeyClip;
+    public AudioClip spinClip;
     public AudioClip stampClip;
     [Tooltip("のどを鳴らす音。つなぎ目なくくり返す")]
     public AudioClip purrClip;
@@ -256,6 +257,15 @@ public class SoundPlayer : MonoBehaviour
         Haptics.Impact(0.35f);
         instance.varied.pitch = Random.Range(0.96f, 1.05f);
         instance.varied.PlayOneShot(instance.honeyClip, 0.75f);
+    }
+
+    /// <summary>くるくるお皿に乗った</summary>
+    public static void Spin()
+    {
+        if (instance == null) return;
+        Haptics.Impact(0.3f);
+        instance.varied.pitch = Random.Range(0.97f, 1.05f);
+        instance.varied.PlayOneShot(instance.spinClip, 0.7f);
     }
 
     /// <summary>肉球のスタンプを押した</summary>

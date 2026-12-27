@@ -7,7 +7,7 @@ using UnityEngine;
 /// </summary>
 public static class Shops
 {
-    public enum Air { Sparkle, Bubble, Petal, Star, Leaf }
+    public enum Air { Sparkle, Bubble, Petal, Star, Leaf, Snow }
 
     public class Shop
     {
@@ -27,6 +27,7 @@ public static class Shops
         new() { id = "Sakura", name = "さくらの ちゃや", stars = 35, air = Air.Petal, note = "おだんごも あるにゃ！" },
         new() { id = "Castle", name = "ほしぞらの おしろ", stars = 60, air = Air.Star, note = "おひめさまの きぶんだにゃ！" },
         new() { id = "Forest", name = "もりの はちみつカフェ", stars = 85, air = Air.Leaf, note = "はちみつの いいにおい！" },
+        new() { id = "Snow", name = "ゆきの おかしやさん", stars = 110, air = Air.Snow, note = "ココアで あったまるにゃ！" },
     };
 
     public const string Title = "おみせ", Pick = "どの おみせに いくにゃ？", Opened = "\nひらいたにゃ！", Here = "いま ここ", Go = "いく", Left = "あと", More = "あと ほし{0}こで ひらくにゃ！";

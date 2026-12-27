@@ -139,6 +139,14 @@ public class SweetSpawner : MonoBehaviour
         fx.Stream(hand, card);
     }
 
+    /// <summary>のこりが増えた。最後の 1 投で隠していた NEXT を出し、手元が空なら次を出す</summary>
+    public void OnThrowGiven()
+    {
+        if (Current != null) GameManager.Instance.ShowNext(HasNext ? NextData : null, nextVariant);
+        else if (StageFlow.Instance.ThrowsLeft == 1) StartCoroutine(Respawn());
+        ShowSwaps();
+    }
+
     /// <summary>手元のお菓子を、アイテムに取り替える</summary>
     public void Replace(SweetData data)
     {
