@@ -52,8 +52,23 @@ public class SweetSpawner : MonoBehaviour
 
     private void PickNext()
     {
-        NextData = StageFlow.Stage != null ? PickFromBag(StageFlow.Stage.bag) : PickWeighted();
+        NextData = StageFlow.Stage != null ? PickFromBag(StageFlow.Stage.bag) : StageFlow.Current == StageFlow.Partner ? PickFromBag(PartnerMode.Instance.Bag) : PickWeighted();
         nextVariant = Random.Range(0, 1000); // SweetFace 側で色数の余りを取る
+    }
+
+    /// <summary>おねだりが変わった。次からは、新しい組み合わせで出す（NEXT に見せたものは、そのまま）</summary>
+    public void NewBag() => bag.Clear();
+
+    /// <summary>NEXT を、猫からのおくりものに取り替える</summary>
+    public void GiveNext(SweetData data, CatView from)
+    {
+        NextData = data;
+        nextVariant = 0;
+        GameManager.Instance.ShowNext(data, 0);
+        SoundPlayer.Star();
+        var fx = UiFx.Instance;
+        fx.Stream(fx.FromUi((RectTransform)from.transform), fx.FromUi(nextCard));
+        fx.Burst(fx.FromUi(nextCard), 14, 460f, 46f);
     }
 
     private SweetData PickFromBag(int[] full)
@@ -88,7 +103,7 @@ public class SweetSpawner : MonoBehaviour
 
     private void SpawnHeld()
     {
-        if (GameManager.Instance == null || GameManager.Instance.IsGameOver) return;
+        if (Current != null || GameManager.Instance == null || GameManager.Instance.IsGameOver) return;
         var flow = StageFlow.Instance;
         if (flow != null && !flow.CanSpawn) return;
 

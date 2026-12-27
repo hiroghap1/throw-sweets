@@ -27,11 +27,21 @@ public class Tutorial : MonoBehaviour
     /// <summary>お手本か、ことばを出している間</summary>
     public bool Running { get; private set; }
 
-    private float said;
+    private float said, until = float.MaxValue;
+    /// <summary>吹き出しを出している間</summary>
+    public bool Talking => bubble.gameObject.activeSelf;
+
+    /// <summary>猫のひとこと（お手本のとき以外）</summary>
+    public void Speak(string line, float seconds)
+    {
+        bubble.gameObject.SetActive(false);
+        Say(line);
+        until = Time.time + seconds;
+    }
 
     private void Start()
     {
-        bubble.gameObject.SetActive(false);
+        if (StageFlow.Current != StageFlow.Partner) bubble.gameObject.SetActive(false); // パートナーモードでは、もう話し始めている
         palm.gameObject.SetActive(false);
         if (StageFlow.Current != 1 || !(Requested || FirstTime)) return;
         Running = true;
@@ -121,6 +131,12 @@ public class Tutorial : MonoBehaviour
     private void Update()
     {
         if (!bubble.gameObject.activeSelf) return;
+        if (Time.time > until || (until < float.MaxValue && GameManager.Instance.IsGameOver))
+        {
+            until = float.MaxValue;
+            bubble.gameObject.SetActive(false);
+            return;
+        }
         float t = Time.time - said;
         bubble.localScale = Vector3.one * (Mathf.LerpUnclamped(0.7f, 1f, UiFx.Overshoot(t / 0.3f)) + Mathf.Sin(t * 3f) * 0.008f);
     }

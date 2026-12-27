@@ -20,6 +20,8 @@ public class ShopTime : MonoBehaviour
 
     /// <summary>エンドレスで、何投ごとに時間が進むか</summary>
     public const int ThrowsPerTime = 60;
+    /// <summary>パートナーモードで、何こ届けるごとに時間が進むか</summary>
+    public const int ServedPerTime = 5;
     private const float FadeSeconds = 5f;
 
     /// <summary>いまの時間（0 = 昼、1 = 夕方、2 = 夜）</summary>
@@ -40,12 +42,13 @@ public class ShopTime : MonoBehaviour
 
     private void Update()
     {
-        if (StageFlow.Current == StageFlow.Endless && !fading && Wanted() != Now) StartCoroutine(Fade(Wanted()));
+        if (StageFlow.Freeplay && !fading && Wanted() != Now) StartCoroutine(Fade(Wanted()));
     }
 
     private int Wanted()
     {
         if (StageFlow.Stage != null) return Stages.Page(StageFlow.Current) % looks.Length;
+        if (StageFlow.Current == StageFlow.Partner) return PartnerMode.Instance.Served / ServedPerTime % looks.Length;
         if (StageFlow.Current == StageFlow.Endless) return StageFlow.Instance.Used / ThrowsPerTime % looks.Length;
         return Forced >= 0 ? Forced : Application.isBatchMode ? 0 : ByClock(DateTime.Now.Hour);
     }

@@ -12,14 +12,16 @@ using UnityEngine.UI;
 [DefaultExecutionOrder(-50)]
 public class StageFlow : MonoBehaviour
 {
-    public const int Title = -2, Select = -1, Endless = 0;
+    public const int Title = -2, Select = -1, Endless = 0, Partner = 1000;
 
-    /// <summary>1〜 = ステージ番号、0 = エンドレス、-1 = 選択画面、-2 = タイトル</summary>
+    /// <summary>1〜 = ステージ番号、0 = エンドレス、-1 = 選択画面、-2 = タイトル、1000 = パートナーモード</summary>
     public static int Current = Title;
     /// <summary>お菓子を投げて遊ぶ画面（タイトルと選択画面ではない）</summary>
     public static bool Playing => Current >= Endless;
     public static StageFlow Instance { get; private set; }
-    public static Stages.Stage Stage => Current > 0 ? Stages.All[Current - 1] : null;
+    public static Stages.Stage Stage => Current is > 0 and < Partner ? Stages.All[Current - 1] : null;
+    /// <summary>終わりの決まっていない遊び（エンドレスとパートナーモード）</summary>
+    public static bool Freeplay => Current is Endless or Partner;
 
     [Serializable]
     public class Slot
@@ -105,6 +107,8 @@ public class StageFlow : MonoBehaviour
     public TextMeshProUGUI resultInfo;
     public Image[] resultStars;
     public GameObject nextButton;
+    [Tooltip("「STAGES」。パートナーモードでは「ねこを えらぶ」になる")]
+    public TextMeshProUGUI resultMenuLabel;
     public RectTransform resultRays;
     public RectTransform resultCard;
     [Tooltip("左・中央・右。ふだんは中央だけ、最後のステージは 3 びき")]
@@ -126,7 +130,7 @@ public class StageFlow : MonoBehaviour
     public int Used { get; private set; }
     /// <summary>合成した回数</summary>
     public int Merges { get; private set; }
-    public bool CanSpawn => Playing && ThrowsLeft > 0 && !introPanel.activeSelf;
+    public bool CanSpawn => Playing && ThrowsLeft > 0 && !introPanel.activeSelf && (Current != Partner || PartnerMode.Instance.CanThrow);
 
     private int[] left;  // まだ作っていない数
     private int[] shown; // カードに出ている数（届いてから減らす）
@@ -145,16 +149,16 @@ public class StageFlow : MonoBehaviour
 
     private void Start()
     {
-        bool stage = Stage != null;
+        bool stage = Stage != null, partner = Current == Partner; // パートナーモードの中身は PartnerMode が入れる
         foreach (var go in playOnly) go.SetActive(Playing);
         foreach (var c in finaleCats) c.gameObject.SetActive(false);
         GameManager.Instance.scoreText.gameObject.SetActive(Current == Endless);
-        orderCard.SetActive(stage);
-        throwsCard.SetActive(stage);
+        orderCard.SetActive(stage || partner);
+        throwsCard.SetActive(stage || partner);
         resultPanel.SetActive(false);
         selectPanel.SetActive(Current == Select);
         introPanel.SetActive(stage && showIntro);
-        cat.gameObject.SetActive(stage && !showIntro); // 説明と結果の画面には大きな猫がいるので、同じ猫を 2 ひき見せない
+        cat.gameObject.SetActive(partner || (stage && !showIntro)); // 説明と結果の画面には大きな猫がいるので、同じ猫を 2 ひき見せない
         showIntro = false;
         if (Current == Select)
         {
@@ -235,6 +239,7 @@ public class StageFlow : MonoBehaviour
     {
         Used++;
         lastAction = Time.time;
+        if (Current == Partner) PartnerMode.Instance.OnThrown();
         if (Stage == null) return;
         ThrowsLeft--;
         ShowThrows();
@@ -244,9 +249,10 @@ public class StageFlow : MonoBehaviour
     public void OnMerged(SweetData made, int combo)
     {
         Merges++;
-        if (Stage == null || GameManager.Instance.IsGameOver) return;
+        if (Current == Endless || GameManager.Instance.IsGameOver) return;
+        bool near = Stage != null ? Stage.orders.Any(o => o.tier == made.tier + 1) : PartnerMode.Instance.Want == made.tier + 1;
         if (combo >= 2) cat.Show(CatView.Mood.Happy, 1.0f);
-        else if (Stage.orders.Any(o => o.tier == made.tier + 1)) cat.Show(CatView.Mood.Want, 1.8f);
+        else if (near) cat.Show(CatView.Mood.Want, 1.8f);
         else return;
         cat.Hop();
     }
@@ -255,6 +261,7 @@ public class StageFlow : MonoBehaviour
     public bool TryDeliver(SweetData made, Vector3 position)
     {
         lastAction = Time.time;
+        if (Current == Partner) return PartnerMode.Instance.TryDeliver(made, position);
         if (Stage == null || GameManager.Instance.IsGameOver) return false;
         int i = Array.FindIndex(Stage.orders, o => o.tier == made.tier);
         if (i < 0 || left[i] == 0) return false;
@@ -266,8 +273,8 @@ public class StageFlow : MonoBehaviour
         return true;
     }
 
-    // できた場所でふくらみ、少し見せてから、猫の口へ飛んでいく
-    private IEnumerator Fly(SweetData made, Vector3 position, int slot)
+    /// <summary>できた場所でふくらみ、少し見せてから、猫の口へ飛んでいく</summary>
+    public IEnumerator Fly(SweetData made, Vector3 position, int slot)
     {
         var icon = new GameObject("Delivery").AddComponent<RawImage>();
         icon.raycastTarget = false;
@@ -341,6 +348,13 @@ public class StageFlow : MonoBehaviour
     private void FillResultBox()
     {
         var made = MergeSystem.Instance;
+        foreach (var heart in PartnerMode.Instance.resultHearts) heart.gameObject.SetActive(Current == Partner);
+        if (Current == Partner)
+        {
+            foreach (var s in resultSlots) s.root.gameObject.SetActive(false);
+            PartnerMode.Instance.FillResult();
+            return;
+        }
         resultBoxTitle.text = Stage == null ? "いちばん 大きな お菓子" : "あと これだけ！";
         resultBoxName.text = Stage != null ? "" : made.Parties > 0 ? $"パーティー {made.Parties}回！" : made.tiers[made.Biggest - 1].displayName;
         var items = Stage == null ? new[] { (tier: made.Biggest, count: 0) }
@@ -361,13 +375,14 @@ public class StageFlow : MonoBehaviour
     private IEnumerator CountScore(int score, bool record)
     {
         const float sec = 0.8f;
+        string unit = Current == Partner ? "こ" : "";
         for (float t = 0f; t < sec; t += Time.deltaTime)
         {
             float k = 1f - t / sec;
-            resultScore.text = $"{score * (1f - k * k * k):N0}";
+            resultScore.text = $"{score * (1f - k * k * k):N0}{unit}";
             yield return null;
         }
-        resultScore.text = $"{score:N0}";
+        resultScore.text = $"{score:N0}{unit}";
         if (record)
         {
             resultRays.gameObject.SetActive(true);
@@ -393,8 +408,15 @@ public class StageFlow : MonoBehaviour
             Items.AddStars(stars);
             Progress.SaveStars(Current, stars);
         }
-        int best = Progress.Best;
-        bool record = Current == Endless && score > best;
+        bool partner = Current == Partner;
+        int best = partner ? PartnerMode.Best : Progress.Best;
+        if (partner)
+        {
+            score = PartnerMode.Instance.Served;
+            title = PartnerMode.Over;
+            PartnerMode.Instance.Save();
+        }
+        bool record = Freeplay && score > best;
         if (Current == Endless) Progress.SaveBest(score);
 
         if (Stage != null && !cleared) cat.Set(Stage.cat, CatView.Mood.Sad);
@@ -407,10 +429,11 @@ public class StageFlow : MonoBehaviour
         for (int i = 0; i < resultCats.Length; i++)
         {
             resultCats[i].gameObject.SetActive(party || i == 1);
-            resultCats[i].Set(party ? i : Stage != null ? Stage.cat : 0, cleared || record ? CatView.Mood.Happy : Current == Endless ? CatView.Mood.Wait : CatView.Mood.Sad);
+            resultCats[i].Set(party ? i : Stage != null ? Stage.cat : partner ? PartnerMode.Cat : 0, cleared || record ? CatView.Mood.Happy : Freeplay ? CatView.Mood.Wait : CatView.Mood.Sad);
             if (cleared || record) resultCats[i].Hop();
         }
         SoundPlayer.Meow();
+        resultMenuLabel.text = partner ? PartnerMode.Again : "STAGES";
         nextButton.SetActive(cleared && Current < Stages.All.Length && Stages.IsOpen(Stages.Page(Current + 1)));
         resultInfo.rectTransform.anchoredPosition = new Vector2(0f, nextButton.activeSelf ? 242f : cleared ? 180f : Stage != null ? 246f : 296f);
         resultGauge.gameObject.SetActive(cleared);
@@ -418,17 +441,18 @@ public class StageFlow : MonoBehaviour
         if (cleared) resultGauge.Show(Items.Gauge - stars);
         foreach (var s in resultStars) s.gameObject.SetActive(Stage != null);
         SetStars(resultStars, 0);
-        resultInfo.text = Current == Endless
-            ? record ? "しんきろく！" : $"BEST {best:N0}"
+        resultInfo.text = Freeplay
+            ? record ? "しんきろく！" : $"BEST {best:N0}{(partner ? "こ" : "")}"
             : cleared ? $"{Used}投でクリア！\n{Advice(stars)}" : "おなか すいたにゃ…";
         if (record) resultInfo.color = new Color(0.92f, 0.35f, 0.45f);
-        resultScore.gameObject.SetActive(Current == Endless);
-        resultScore.text = "0";
+        resultScore.gameObject.SetActive(Freeplay);
+        resultScore.text = partner ? "0こ" : "0";
         resultBox.SetActive(!cleared);
         if (!cleared) FillResultBox();
         resultRays.gameObject.SetActive(cleared);
         StartCoroutine(PopIn(resultCard));
-        if (Current == Endless) yield return CountScore(score, record);
+        if (Freeplay) yield return CountScore(score, record);
+        if (partner) yield return PartnerMode.Instance.GrowBond(items);
         if (!cleared) yield break;
         StartCoroutine(SpinRays());
         StartCoroutine(UiFx.Instance.Confetti(2.6f));
@@ -493,7 +517,7 @@ public class StageFlow : MonoBehaviour
         StartCoroutine(FinaleCats(cake, at));
         SoundPlayer.OpenBox();
         fx.Burst(cake, 24, 760f, 66f);
-        fx.Shout($"パーティー！\n+{score:N0}", at + Vector2.up * 245f, 2.6f);
+        fx.Shout(Current == Partner ? "パーティー！" : $"パーティー！\n+{score:N0}", at + Vector2.up * 245f, 2.6f);
     }
 
     // 奥のケーキから弧を描いてカウンターに飛び降り、何度か跳ねてから、ぽんっと消える
@@ -659,12 +683,25 @@ public class StageFlow : MonoBehaviour
     }
 
     public void Retry() => Go(Current);
-    public void ToSelect() => Go(Select);
+    /// <summary>ステージ選択へ。パートナーモードからは、相方を選ぶ画面へ</summary>
+    public void ToSelect()
+    {
+        if (Current == Partner) TitleView.ChoosePartner = true;
+        Go(Current == Partner ? Title : Select);
+    }
+
+    /// <summary>相方の猫を選んで始める</summary>
+    public void PlayPartner(int coat)
+    {
+        PartnerMode.Cat = coat;
+        Go(Partner);
+    }
+
     public void ToTitle() => Go(Title);
 
     private static void Go(int stage)
     {
-        if (stage > 0) page = Stages.Page(stage);
+        if (stage is > 0 and < Partner) page = Stages.Page(stage);
         Current = stage;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
@@ -677,11 +714,29 @@ public class StageFlow : MonoBehaviour
         slots[i].check.SetActive(shown[i] == 0);
     }
 
+    /// <summary>注文カードを、このお菓子 1 つにする（パートナーモード）</summary>
+    public void ShowOrder(string title, SweetData sweet)
+    {
+        orderTitle.text = title;
+        orderTitle.fontSize = 34f; // かなは英字より背が高い
+        shown = new[] { 1 };
+        for (int i = 0; i < slots.Length; i++) slots[i].root.gameObject.SetActive(i == 0);
+        slots[0].root.anchoredPosition = Vector2.zero;
+        SetIcon(slots[0].icon, sweet);
+        ShowSlot(0);
+        StartCoroutine(PopIn(slots[0].root));
+    }
+
+    public void ShowThrowsLeft(int count)
+    {
+        throwsText.text = count.ToString();
+        if (cat.mood == CatView.Mood.Wait && count <= 3) cat.mood = CatView.Mood.Sad; // もう少ししか投げられない
+        throwsText.color = count <= 3 ? new Color(0.90f, 0.27f, 0.30f) : new Color(0.29f, 0.16f, 0.09f);
+    }
+
     private void ShowThrows()
     {
-        throwsText.text = ThrowsLeft.ToString();
-        if (cat.mood == CatView.Mood.Wait && ThrowsLeft <= 3) cat.mood = CatView.Mood.Sad; // もう少ししか投げられない
-        throwsText.color = ThrowsLeft <= 3 ? new Color(0.90f, 0.27f, 0.30f) : new Color(0.29f, 0.16f, 0.09f);
+        ShowThrowsLeft(ThrowsLeft);
         // 次の 1 投でクリアしたときにもらえる星。条件を過ぎたら 1 つずつ消える
         int stars = Stage.Stars(Used + 1);
         if (stars >= liveCount) return;

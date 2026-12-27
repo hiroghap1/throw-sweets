@@ -23,6 +23,8 @@ public class SoundPlayer : MonoBehaviour
     public AudioClip jellyClip;
     public AudioClip jellyGoneClip;
     public AudioClip squeakClip;
+    [Tooltip("のどを鳴らす音。つなぎ目なくくり返す")]
+    public AudioClip purrClip;
 
     [Tooltip("同時にぶつかっても着地音が重なりすぎない間隔（秒）")]
     public float landInterval = 0.07f;
@@ -32,6 +34,8 @@ public class SoundPlayer : MonoBehaviour
 
     private AudioSource main;    // 音程を変えない音
     private AudioSource varied;  // 毎回少し音程を変える音
+    private AudioSource purr;    // なでている間だけ鳴らし続ける
+    private float purrUntil = -1f;
     private float lastLand = -1f;
 
     // お菓子の大きさ（ティア 1〜11）ごとの高さ。小さいほど高い。BGM（ハ長調）と重なっても濁らない ド・レ・ミ・ソ・ラ だけを使う
@@ -46,7 +50,27 @@ public class SoundPlayer : MonoBehaviour
         main = CreateSource();
         varied = CreateSource();
         for (int i = 0; i < bumps.Length; i++) bumps[i] = CreateSource();
+        purr = CreateSource();
+        purr.clip = purrClip;
+        purr.loop = true;
+        purr.volume = 0f;
         ApplySettings();
+    }
+
+    /// <summary>猫がのどを鳴らしている間、呼び続ける</summary>
+    public static void Purr()
+    {
+        if (instance != null) instance.purrUntil = Time.time + 0.25f;
+    }
+    public static bool Purring => instance != null && instance.purr.isPlaying;
+
+    private void Update()
+    {
+        bool on = Time.time < purrUntil;
+        if (!on && !purr.isPlaying) return;
+        if (on && !purr.isPlaying) purr.Play();
+        purr.volume = Mathf.MoveTowards(purr.volume, on ? 0.85f : 0f, Time.deltaTime * (on ? 4f : 2f));
+        if (!on && purr.volume <= 0f) purr.Stop();
     }
 
     /// <summary>「効果音」ボタンの入り切りを反映する</summary>
@@ -54,7 +78,7 @@ public class SoundPlayer : MonoBehaviour
     {
         if (instance == null) return;
         bool mute = !SoundSettings.EffectsOn;
-        instance.main.mute = instance.varied.mute = mute;
+        instance.main.mute = instance.varied.mute = instance.purr.mute = mute;
         foreach (AudioSource s in instance.bumps) s.mute = mute;
     }
 

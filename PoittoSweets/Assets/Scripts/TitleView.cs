@@ -35,6 +35,12 @@ public class TitleView : MonoBehaviour
     [Tooltip("起動画面と同じ色のおおい")]
     public Image cover;
 
+    [Tooltip("ステージのボタンと、パートナーモードのボタン。はじめて遊ぶ人には、ステージだけを見せる")]
+    public RectTransform startButton, partnerButton;
+    public PartnerPicker picker;
+    /// <summary>タイトルに戻ったら、相方を選ぶ画面を開く</summary>
+    public static bool ChoosePartner;
+
     public GameObject howToPanel;
     public RectTransform howToCard;
     [Tooltip("「やってみる」。遊んでいる途中に開いたときは出さない")]
@@ -53,6 +59,13 @@ public class TitleView : MonoBehaviour
         panel.gameObject.SetActive(title);
         if (!title) return;
         GameManager.Instance.launchLine.enabled = false;
+        if (Tutorial.FirstTime)
+        {
+            partnerButton.gameObject.SetActive(false);
+            startButton.anchoredPosition = new Vector2(0f, startButton.anchoredPosition.y);
+        }
+        if (ChoosePartner) picker.Open();
+        ChoosePartner = false;
         sweet.gameObject.SetActive(false);
         Place();
         StartCoroutine(Show());
@@ -89,7 +102,7 @@ public class TitleView : MonoBehaviour
         while (true)
         {
             yield return new WaitForSeconds(Random.Range(0.35f, 0.8f));
-            if (howToPanel.activeSelf) continue;
+            if (howToPanel.activeSelf || picker.panel.activeSelf) continue;
             Vector2 half = logo.rect.size * 0.5f;
             UiFx.Instance.Trail(UiFx.Instance.FromUi(logo) + new Vector2(Random.Range(-half.x, half.x), Random.Range(-half.y, half.y)), 150f);
         }

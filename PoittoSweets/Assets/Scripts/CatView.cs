@@ -14,6 +14,11 @@ public class CatView : MonoBehaviour
     [Tooltip("ふだんの表情")]
     public Mood mood = Mood.Wait;
 
+    /// <summary>なでる指のほうへ、頭をかたむける（-1 = 左 〜 1 = 右）</summary>
+    public float Lean { get; set; }
+    /// <summary>なでられて、気持ちよさにとろける（0〜1）</summary>
+    public float Rub { get; set; }
+
     private Mood flash, posed;
     private float flashUntil = -1f, hopStart = -9f, popStart = -9f, blinkAt, phase;
     private Vector2 home;
@@ -85,7 +90,9 @@ public class CatView : MonoBehaviour
             up = k * 0.17f;
             wide += (0.35f - k) * 0.10f; // 着地でつぶれ、空中でのびる
         }
+        wide += Rub * (0.035f + Mathf.Sin(Time.time * 9f) * 0.014f);
         var rt = art.rectTransform;
+        rt.localRotation = Quaternion.Euler(0f, 0f, -7f * Lean);
         rt.anchoredPosition = home + Vector2.up * (up * rt.rect.height);
         rt.localScale = new Vector3(1f - breath + wide, 1f + breath - wide, 1f);
     }

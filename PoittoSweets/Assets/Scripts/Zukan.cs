@@ -9,6 +9,7 @@ using UnityEngine.UI;
 /// おかしずかん。お菓子を育つ順に並べ、まだ出会っていないものは影で見せる。
 /// 出会った記録は端末に残る（0 = まだ、1 = 出会ったが、ずかんでは見ていない、2 = 見た）。
 /// </summary>
+[DefaultExecutionOrder(-10)] // SafeAreaTop が元の位置を覚えるより先
 public class Zukan : MonoBehaviour
 {
     // ことば。シーンの組み立てのときに日本語フォントへ自動で入る
@@ -52,6 +53,7 @@ public class Zukan : MonoBehaviour
     {
         instance = this;
         panel.SetActive(false);
+        if (StageFlow.Current == StageFlow.Partner) toast.anchoredPosition += Vector2.down * 95f; // 猫の吹き出しの下
         toast.gameObject.SetActive(false);
         // ずかんができる前から遊んでいる人: クリアしたステージに出てきたお菓子は、もう出会っている（見なれたお菓子なので NEW は付けない）
         for (int s = 1; s <= Stages.All.Length; s++)
@@ -90,7 +92,7 @@ public class Zukan : MonoBehaviour
     private IEnumerator Tell(SweetData data)
     {
         yield return new WaitForSeconds(0.7f); // 合体の星が散るのを待つ
-        while (UiFx.Instance.praise.gameObject.activeSelf) yield return null; // 「すごい！」と重ならないように
+        while (UiFx.Instance.praise.gameObject.activeSelf || tutorial.Talking) yield return null; // 「すごい！」や猫のひとことと重ならないように
         if (GameManager.Instance.IsGameOver) yield break;
         StageFlow.SetIcon(toastIcon, data);
         toastName.text = data.displayName;

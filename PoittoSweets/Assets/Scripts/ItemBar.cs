@@ -196,6 +196,13 @@ public class ItemBar : MonoBehaviour
         }
     }
 
+    /// <summary>星をためずに、プレゼントを 1 つ開ける（猫と仲良くなったとき）</summary>
+    public IEnumerator Present()
+    {
+        Items.AddStars(Items.StarsPerGift);
+        yield return OpenGift();
+    }
+
     private IEnumerator OpenGift()
     {
         Items.Kind kind = Items.OpenGift();
@@ -210,7 +217,7 @@ public class ItemBar : MonoBehaviour
         giftPicture.gameObject.SetActive(false);
         giftBox.gameObject.SetActive(true);
         giftPanel.SetActive(true);
-        giftCat.Set(StageFlow.Stage != null ? StageFlow.Stage.cat : 0, CatView.Mood.Want);
+        giftCat.Set(StageFlow.Stage != null ? StageFlow.Stage.cat : StageFlow.Current == StageFlow.Partner ? PartnerMode.Cat : 0, CatView.Mood.Want);
         giftCat.Hop();
 
         // 箱がガタガタ揺れて、開く

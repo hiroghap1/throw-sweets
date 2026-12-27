@@ -290,6 +290,24 @@ def star(name, colors, edge, gloss):
     c.save(name)
 
 
+def heart(name, colors, edge, gloss):
+    """ごきげんと、仲良しのハート"""
+    c = Canvas(192, 192, 1., 0)
+
+    def shape(size):
+        t = np.linspace(0, 2 * np.pi, 400)                                        # ハートの曲線。下のとがりは blur で丸くなる
+        x, y = 16 * np.sin(t) ** 3, -(13 * np.cos(t) - 5 * np.cos(2 * t) - 2 * np.cos(3 * t) - np.cos(4 * t))
+        pts = np.stack([x / 16 * size, (y - 2.6) / 16 * size * 1.04], 1) * c.k + c.x.shape[0] / 2
+        m = np.zeros(c.x.shape, np.uint8)
+        cv2.fillPoly(m, [np.int32(pts * 16)], 255, cv2.LINE_AA, 4)
+        return np.clip((c.blur(m.astype(np.float32) / 255, 5.5) - .5) * 9 + .5, 0, 1)
+    c.over(edge, shape(91))
+    c.puff(shape(77), colors, 32, gloss)
+    if gloss > .5:
+        c.shine(np.hypot((c.x + 36) / 1.4, c.y + 36) - 7, .85, 1.5)
+    c.save(name)
+
+
 def check():
     c = Canvas(128, 128, 1., 0)
     c.puff(c.cut(np.hypot(c.x, c.y) - 62), CREAM, 14, .5)
@@ -365,6 +383,8 @@ OTHERS = {
     "VibrationOff": lambda: round_button("VibrationOff", vibration_mark, GRAY),
     "StarOn": lambda: star("StarOn", GOLD, BROWN, .9),
     "StarOff": lambda: star("StarOff", MILK, (196, 168, 148), .3),
+    "HeartOn": lambda: heart("HeartOn", ((255, 150, 168), (240, 78, 108)), (150, 46, 66), .9),
+    "HeartOff": lambda: heart("HeartOff", MILK, (196, 168, 148), .3),
     "Check": check,
     "Lock": lock,
     "Palm": palm,

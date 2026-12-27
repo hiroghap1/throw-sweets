@@ -91,6 +91,20 @@ public class UiFx : MonoBehaviour
         }
     }
 
+    /// <summary>なでた所から、ふわっとのぼるハート</summary>
+    public void Love(Vector2 at, int count, float size)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            float side = count == 1 ? Random.Range(-0.5f, 0.5f) : Mathf.Lerp(-1f, 1f, i / (count - 1f)) + Random.Range(-0.15f, 0.15f);
+            var b = Spawn(heart, at + new Vector2(side * 46f, Random.Range(0f, 26f)), new Vector2(side * 190f, Random.Range(300f, 420f)), size * Random.Range(0.85f, 1.25f), Random.Range(0.8f, 1.15f));
+            if (b == null) return;
+            b.spin = Random.Range(-40f, 40f);
+            b.image.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(-22f, 22f));
+            b.image.color = Color.Lerp(new Color(1f, 0.42f, 0.55f), new Color(1f, 0.68f, 0.76f), Random.value);
+        }
+    }
+
     /// <summary>飛んでいくお菓子の後ろに残る光</summary>
     public void Trail(Vector2 at, float size)
     {

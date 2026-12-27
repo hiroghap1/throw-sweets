@@ -1061,7 +1061,12 @@ public static class Phase1SceneSetup
         flow.boxPrefab = AssetDatabase.LoadAssetAtPath<GiftBox>(BoxPrefabPath);
         flow.puddingPrefab = AssetDatabase.LoadAssetAtPath<Pudding>(PuddingPrefabPath);
         flow.mousePrefab = AssetDatabase.LoadAssetAtPath<ToyMouse>(MousePrefabPath);
-        BuildResultPanel(hud, flow, scoreFont, labelFont);
+        var partner = gmGo.AddComponent<PartnerMode>();
+        partner.flow = flow;
+        partner.spawner = spawner;
+        partner.heartOn = LoadPanel("HeartOn");
+        partner.heartOff = LoadPanel("HeartOff");
+        BuildResultPanel(hud, flow, partner, scoreFont, labelFont);
         BuildSelectPanel(hud, flow, tiers, scoreFont, labelFont);
         BuildIntroPanel(hud, flow, scoreFont, labelFont);
         Zukan zukan = hud.AddComponent<Zukan>();
@@ -1070,8 +1075,11 @@ public static class Phase1SceneSetup
         ItemBar items = BuildItems(hud, flow, spawner, scoreFont, labelFont);
         BuildPauseMenu(hud, pauseImage, title, zukan, scoreFont, labelFont);
         BuildHowTo(hud, title, tiers, scoreFont, labelFont);
+        BuildPartnerPicker(hud, title, scoreFont);
         BuildZukan(hud, zukan, scoreFont, labelFont);
         Tutorial tutorial = BuildTutorial(hud, flow);
+        partner.talk = tutorial;
+        partner.rainbow = items.rainbow;
         BuildZukanToast(hud, zukan, tutorial, labelFont);
         BuildUiFx(hud, flow, scoreFont);
         foreach (Image x in hud.GetComponentsInChildren<Image>(true).Where(i => i.name.EndsWith("Close"))) x.transform.SetAsLastSibling(); // カードに座る猫より手前
@@ -1081,7 +1089,7 @@ public static class Phase1SceneSetup
         hud.AddComponent<SafeAreaTop>().targets = new[]
         {
             gm.scoreText.rectTransform, gm.comboText.rectTransform, pauseImage.rectTransform, card.rectTransform,
-            (RectTransform)flow.orderCard.transform, (RectTransform)flow.throwsCard.transform, (RectTransform)flow.cat.transform, tutorial.bubble,
+            (RectTransform)flow.orderCard.transform, (RectTransform)flow.throwsCard.transform, (RectTransform)flow.cat.transform, tutorial.bubble, zukan.toast,
         }.Concat(items.buttons.Select(b => (RectTransform)b.root.transform)).ToArray();
     }
 
@@ -1100,7 +1108,9 @@ public static class Phase1SceneSetup
         AddButton(pauseImage, menu.Pause);
         AddButton(CreateMenuButton(inner, "ResumeButton", "RESUME", 346, "Pink", labelFont), menu.Resume);
         AddButton(CreateMenuButton(inner, "RetryButton", "RETRY", 182, "Green", labelFont), menu.Retry);
-        AddButton(CreateMenuButton(inner, "StagesButton", "STAGES", 18, "Caramel", labelFont), menu.ToStages);
+        Image stages = CreateMenuButton(inner, "StagesButton", "STAGES", 18, "Caramel", labelFont);
+        AddButton(stages, menu.ToStages);
+        menu.menuLabel = ButtonLabel(stages);
         var mid = new Vector2(0.5f, 0.5f);
         Image how = CreateSmallButton(inner, "PauseHowToButton", TitleView.HowToTitle, "Pink", new Vector2(-121, -146), new Vector2(232, 124), 40, labelFont);
         AddButton(how, title.OpenHowTo);
@@ -1133,14 +1143,21 @@ public static class Phase1SceneSetup
             RawImage shadow = CreateRaw(title.cast, $"Shadow{i}", at + new Vector2(size * 0.03f, size * 0.03f), 0);
             shadow.texture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Environment/SoftShadow.png");
             shadow.rectTransform.sizeDelta = new Vector2(size * 0.88f, size * 0.26f);
-            CatView cat = CreateCat(title.cast, $"TitleCat{i}", coat, mid, at, size);
+            CatView cat = CreateCat(title.cast, $"TitleCat{i}", coat, mid, at, size, pet: true);
             return cat;
         }).ToArray();
 
         title.buttons = CreateRect(title.panel, "Buttons", new Vector2(0.5f, 0f), Vector2.zero, new Vector2(600, 256));
-        Image start = CreatePuff(title.buttons, "TitleStartButton", "ButtonPink", mid, new Vector2(0, 50), new Vector2(520, 156));
-        CreateText(start.transform, "Label", "START", 76, mid, new Vector2(0, 5), new Vector2(480, 110), HudCream);
+        Image start = CreatePuff(title.buttons, "TitleStartButton", "ButtonPink", mid, new Vector2(-216, 50), new Vector2(410, 156));
+        CreateText(start.transform, "Label", "START", 76, mid, new Vector2(0, 5), new Vector2(380, 110), HudCream);
         AddButton(start, title.Begin);
+        title.startButton = start.rectTransform;
+        Image partner = CreatePuff(title.buttons, "TitlePartnerButton", "ButtonGreen", mid, new Vector2(216, 50), new Vector2(410, 156));
+        CreateText(partner.transform, "Label", PartnerMode.Short, 62, mid, new Vector2(0, 5), new Vector2(380, 110), HudCream).textWrappingMode = TextWrappingModes.NoWrap;
+        title.partnerButton = partner.rectTransform;
+        title.picker = hud.AddComponent<PartnerPicker>();
+        title.picker.fresh = CreateNew(partner.transform, new Vector2(166, 66));
+        AddButton(partner, title.picker.Open);
         Image how = CreateSmallButton(title.buttons, "TitleHowToButton", TitleView.HowToTitle, "Caramel", new Vector2(-139, -84), new Vector2(262, 88), 40, null);
         AddButton(how, title.OpenHowTo);
         Image book = CreateSmallButton(title.buttons, "TitleZukanButton", Zukan.Short, "Green", new Vector2(139, -84), new Vector2(262, 88), 40, null);
@@ -1218,6 +1235,52 @@ public static class Phase1SceneSetup
         }
         title.tryButton = tryIt.gameObject;
         veil.gameObject.SetActive(false);
+    }
+
+    // 相方の猫を選ぶ。1 ぴきずつ、ことば・得意わざ・仲良しのハート
+    private static void BuildPartnerPicker(GameObject hud, TitleView title, Material scoreFont)
+    {
+        var mid = new Vector2(0.5f, 0.5f);
+        PartnerPicker picker = title.picker;
+        var (veil, inner, _) = CreatePanel(hud, "PartnerPanel", "HowTo", PartnerMode.Title, new Vector2(860, 1500), scoreFont);
+        picker.panel = veil.gameObject;
+        picker.card = (RectTransform)inner.parent;
+        picker.heartOn = LoadPanel("HeartOn");
+        picker.heartOff = LoadPanel("HeartOff");
+        FitText(CreateText(inner, "Rule", PartnerMode.Rule, 42, mid, new Vector2(0, 550), new Vector2(690, 120), HudBrown), 28, 42);
+        string[] tags = { "ButtonPink", "ButtonGreen", "ButtonCaramel" };
+        picker.rows = Enumerable.Range(0, Stages.CatNames.Length).Select(i =>
+        {
+            Image row = CreatePuff(inner, $"Partner{i}", "TileRose", mid, new Vector2(0, 318 - i * 338), new Vector2(706, 318));
+            CatView cat = CreateCat(row.transform, "Cat", i, mid, new Vector2(-218, -140), 318, pet: true);
+            Image tag = CreatePuff(row.transform, "Name", tags[i], mid, new Vector2(126, 104), new Vector2(270, 72));
+            CreateText(tag.transform, "Text", Stages.CatNames[i], 42, mid, new Vector2(0, 3), new Vector2(260, 64), HudCream);
+            FitText(CreateText(row.transform, "About", PartnerMode.About[i], 34, mid, new Vector2(132, 14), new Vector2(412, 104), HudBrown), 24, 34);
+            var line = new PartnerPicker.Row
+            {
+                cat = cat,
+                hearts = CreateHearts(row.transform, new Vector2(126, -74), 58, 56),
+                note = CreateText(row.transform, "Note", "", 28, mid, new Vector2(126, -126), new Vector2(424, 44), HudBrown),
+            };
+            FitText(line.note, 20, 28);
+            AddButton(row, picker.Pick, i);
+            return line;
+        }).ToArray();
+        picker.bestText = CreateText(inner, "Best", "", 40, mid, new Vector2(0, -574), new Vector2(690, 60), HudBrown);
+        FitText(picker.bestText, 28, 40);
+        veil.gameObject.SetActive(false);
+    }
+
+    // 仲良しのハートを横に並べる
+    private static Image[] CreateHearts(Transform parent, Vector2 center, float step, float size) => Enumerable.Range(0, PartnerMode.BondHearts)
+        .Select(i => CreateImage(parent, $"Heart{i}", PanelPath("HeartOff"), new Vector2(0.5f, 0.5f), center + Vector2.right * ((i - (PartnerMode.BondHearts - 1) * 0.5f) * step), Vector2.one * size, Image.Type.Simple)).ToArray();
+
+    // 途中で文字が変わるボタン。長いことばは縮めて入れる
+    private static TextMeshProUGUI ButtonLabel(Image button)
+    {
+        var label = button.transform.Find("Label").GetComponent<TextMeshProUGUI>();
+        FitText(label, 36, 62);
+        return label;
     }
 
     // おかしずかん: 育つ順に 11 種類と、にじいろマカロン。中身は開くたびに Zukan が書き込む
@@ -1388,7 +1451,8 @@ public static class Phase1SceneSetup
     }
 
     // お客さんの猫。pos は足元の位置、size は絵のマスの大きさ（猫はその 8 割ほど）
-    private static CatView CreateCat(Transform parent, string name, int coat, Vector2 anchor, Vector2 pos, float size)
+    // pet = なでられる（大きな猫がいる画面だけ。遊んでいる間の猫は、投げる指のじゃまになるので付けない）
+    private static CatView CreateCat(Transform parent, string name, int coat, Vector2 anchor, Vector2 pos, float size, bool pet = false)
     {
         var root = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
         root.SetParent(parent, false);
@@ -1406,6 +1470,12 @@ public static class Phase1SceneSetup
         cat.coat = coat;
         art.texture = cat.coats[coat];
         art.uvRect = new Rect(0f, 0.5f, 1f / 3f, 0.5f);
+        if (pet)
+        {
+            art.raycastTarget = true;
+            art.raycastPadding = new Vector4(size * 0.10f, size * 0.04f, size * 0.10f, size * 0.06f); // 絵のまわりの余白
+            root.gameObject.AddComponent<CatPet>();
+        }
         return cat;
     }
 
@@ -1441,7 +1511,7 @@ public static class Phase1SceneSetup
             .Select(i => CreateImage(throwsInner, $"Star{i}", PanelPath("StarOn"), mid, new Vector2((i - 1) * 47, -38), Vector2.one * 50, Image.Type.Simple)).ToArray();
     }
 
-    private static void BuildResultPanel(GameObject hud, StageFlow flow, Material scoreFont, Material labelFont)
+    private static void BuildResultPanel(GameObject hud, StageFlow flow, PartnerMode partner, Material scoreFont, Material labelFont)
     {
         var (veil, inner, title) = CreatePanel(hud, "ResultPanel", "Result", "CLEAR!", new Vector2(760, 1300), scoreFont);
         flow.resultPanel = veil.gameObject;
@@ -1458,7 +1528,7 @@ public static class Phase1SceneSetup
         flow.resultStars = Enumerable.Range(0, 3)
             .Select(i => CreateImage(inner, $"Star{i}", PanelPath("StarOff"), mid, new Vector2((i - 1) * 195, i == 1 ? 430 : 405), Vector2.one * 185, Image.Type.Simple)).ToArray();
         flow.resultCats = Enumerable.Range(0, 3)
-            .Select(i => CreateCat(flow.resultCard, $"Cat{i}", i, new Vector2(0.5f, 1f), new Vector2((i - 1) * 235, i == 1 ? -8 : -12), i == 1 ? 350 : 290)).ToArray();
+            .Select(i => CreateCat(flow.resultCard, $"Cat{i}", i, new Vector2(0.5f, 1f), new Vector2((i - 1) * 235, i == 1 ? -8 : -12), i == 1 ? 350 : 290, pet: true)).ToArray();
         flow.resultInfo = CreateText(inner, "Info", "12投でクリア！", 50, mid, new Vector2(0, 160), new Vector2(640, 150), HudBrown, labelFont);
         flow.resultScore = CreateText(inner, "Score", "12,345", 124, mid, new Vector2(0, 410), new Vector2(640, 150), HudCream, scoreFont);
         flow.resultScore.enableAutoSizing = true;
@@ -1475,11 +1545,15 @@ public static class Phase1SceneSetup
             root.sizeDelta = new Vector2(280, 190);
             return new StageFlow.Slot { root = root, icon = CreateRaw(root, "Icon", Vector2.zero, 186), count = CreateText(root, "Count", "×1", 76, mid, new Vector2(88, 0), new Vector2(140, 100), HudBrown, labelFont) };
         }).ToArray();
-        flow.resultBoxName = CreateText(box.transform, "Name", "グランドいちごケーキ", 42, mid, new Vector2(0, -124), new Vector2(560, 60), HudBrown);
+        flow.resultBoxName = CreateText(box.transform, "Name", "グランドいちごケーキ", 42, mid, new Vector2(0, -124), new Vector2(556, 60), HudBrown);
+        FitText(flow.resultBoxName, 28, 42);
         flow.nextButton = CreateMenuButton(inner, "NextStageButton", "NEXT", -78, "Pink", labelFont).gameObject;
         AddButton(flow.nextButton.GetComponent<Image>(), flow.NextStage);
         AddButton(CreateMenuButton(inner, "ResultRetryButton", "RETRY", -234, "Green", labelFont), flow.Retry);
-        AddButton(CreateMenuButton(inner, "ResultStagesButton", "STAGES", -390, "Caramel", labelFont), flow.ToSelect);
+        Image stages = CreateMenuButton(inner, "ResultStagesButton", "STAGES", -390, "Caramel", labelFont);
+        AddButton(stages, flow.ToSelect);
+        flow.resultMenuLabel = ButtonLabel(stages);
+        partner.resultHearts = CreateHearts(box.transform, new Vector2(0, 12), 104, 98);
         veil.gameObject.SetActive(false);
     }
 
@@ -1492,7 +1566,7 @@ public static class Phase1SceneSetup
         flow.introTitle = title;
         var mid = new Vector2(0.5f, 0.5f);
         // 猫と、その吹き出し
-        flow.introCat = CreateCat(inner, "Cat", 0, mid, new Vector2(-196, 296), 310);
+        flow.introCat = CreateCat(inner, "Cat", 0, mid, new Vector2(-196, 296), 310, pet: true);
         CreateImage(inner, "WishTail", PanelPath("WishTail"), mid, new Vector2(-76, 398), new Vector2(76, 66), Image.Type.Simple);
         Image wish = CreatePuff(inner, "Wish", "TileRose", mid, new Vector2(128, 420), new Vector2(352, 216));
         flow.introWish = CreateText(wish.transform, "Text", "シュークリームが\n食べたいにゃ！", 46, mid, new Vector2(0, -11), new Vector2(330, 180), HudBrown);
@@ -1612,7 +1686,7 @@ public static class Phase1SceneSetup
         veil.color = new Color(0.29f, 0.16f, 0.09f, 0.86f); // 後ろの結果画面と猫が重なって見えないように、濃くする
         bar.giftCard = (RectTransform)inner.parent;
         bar.giftCard.anchoredPosition = new Vector2(0, -60);
-        bar.giftCat = CreateCat(bar.giftCard, "Cat", 0, new Vector2(0.5f, 1f), new Vector2(0, -8), 340);
+        bar.giftCat = CreateCat(bar.giftCard, "Cat", 0, new Vector2(0.5f, 1f), new Vector2(0, -8), 340, pet: true);
         Image rays = CreateImage(inner, "Rays", "Assets/UI/Rays.png", mid, new Vector2(0, 205), Vector2.one * 470, Image.Type.Simple);
         rays.color = new Color(1f, 0.84f, 0.45f, 0.75f);
         bar.giftRays = rays.rectTransform;
@@ -1674,7 +1748,7 @@ public static class Phase1SceneSetup
 
     // 画面に出す日本語。ここに無い文字は表示できないので、文言を増やしたら足す
     private static string JapaneseText => FixedText + string.Concat(Items.Info.Select(i => i.name + i.text)).Replace("\n", "") + string.Concat(Stages.CatNames) + string.Concat(Stages.All.Select(s => s.wish + Stages.TipText(s.tip))).Replace("\n", "")
-        + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + Zukan.Title + Zukan.Unknown + Zukan.Found + Zukan.Complete + Zukan.New + string.Concat(LoadTiers().Select(t => t.displayName)) + Ascii;
+        + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + Zukan.Title + Zukan.Unknown + Zukan.Found + Zukan.Complete + Zukan.New + PartnerMode.AllWords.Replace("\n", "") + string.Concat(LoadTiers().Select(t => t.displayName)) + Ascii;
     private static readonly string Ascii = string.Concat(Enumerable.Range(0x20, 0x5F).Select(c => (char)c)) + "×＋→";
     private const string EndlessGoal = "大きなケーキで\nパーティー！";
     private const string FixedText = "いちばん 大きな お菓子あと これだけ！しんきろく！回大きなケーキでパティおなか すいたにゃ…少ない数でクリアすると 星アップ！いいね！すごい！さいこう！てんさい！投以内投でクリア！パーフェクト！あと投へらすと つもう一度チャレンジ！あとつで プレゼント！プレゼントだにゃ！0123456789";
@@ -1704,7 +1778,7 @@ public static class Phase1SceneSetup
     {
         var (veil, inner, _) = CreatePanel(hud, "SelectPanel", "Select", "STAGE", new Vector2(900, 1500), scoreFont);
         flow.selectPanel = veil.gameObject;
-        for (int c = 0; c < 3; c++) CreateCat(inner.parent, $"Cat{c}", c, new Vector2(0.5f, 1f), new Vector2((c - 1) * 280, -8), 230);
+        for (int c = 0; c < 3; c++) CreateCat(inner.parent, $"Cat{c}", c, new Vector2(0.5f, 1f), new Vector2((c - 1) * 280, -8), 230, pet: true);
         CreateSoundToggle(inner.parent, "SelectMusic", SoundToggle.Kind.Music, new Vector2(0f, 1f), new Vector2(40, -48), 116);
         CreateSoundToggle(inner.parent, "SelectSound", SoundToggle.Kind.Effects, new Vector2(0f, 1f), new Vector2(158, -48), 116);
         Vector2 top = new(0.5f, 1f), mid = new(0.5f, 0.5f), bottom = new(0.5f, 0f);
@@ -1796,7 +1870,7 @@ public static class Phase1SceneSetup
         "NextCard" or "RainbowButton" or "PawButton" or "Tab0" or "Tab1" or "Tab2" => UiSound.Kind.None, // 使えたかどうかで音が変わる
         "TitleStartButton" or "StartButton" or "NextStageButton" or "TryButton" or "Endless" => UiSound.Kind.Go,
         _ when name.EndsWith("Close") => UiSound.Kind.Back,
-        _ when name.StartsWith("Stage") && char.IsDigit(name[^1]) => UiSound.Kind.Go, // ステージの升目
+        _ when (name.StartsWith("Stage") || name.StartsWith("Partner")) && char.IsDigit(name[^1]) => UiSound.Kind.Go, // ステージの升目と、相方の猫
         _ => UiSound.Kind.Tap,
     };
 
@@ -1820,6 +1894,7 @@ public static class Phase1SceneSetup
         sound.jellyClip = LoadSound("Jelly");
         sound.jellyGoneClip = LoadSound("JellyGone");
         sound.squeakClip = LoadSound("Squeak");
+        sound.purrClip = LoadSound("Purr");
         new GameObject("UiSound").AddComponent<UiSound>().clips = new[] { "Tap", "Go", "Back", "Nope" }.Select(n => LoadSound($"Button_{n}")).ToArray();
         var music = new GameObject("Music").AddComponent<Music>();
         music.menuClip = LoadSound("Bgm", true);      // generate_bgm.py で生成

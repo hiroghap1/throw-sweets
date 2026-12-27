@@ -223,6 +223,28 @@ def meow():
     return room(x * env, .12)
 
 
+def purr():
+    """のどを鳴らす「ごろごろ」。スマホのスピーカーでも聞こえるよう、低い振動そのものではなく、その刻みで揺れる音にする。
+    吸う息と吐く息で高さと強さが変わり、終わりが始まりにつながる"""
+    sec, beats = 1.6, (20, 22)                                                    # 息ごとの、のどの震えの数（整数なので、つなぎ目がずれない）
+    n = int(sec * SR)
+    half = n // 2
+    noise = rng.standard_normal(n)
+    spec = np.fft.rfft(noise)
+    f = np.fft.rfftfreq(n, 1 / SR)
+    soft = np.fft.irfft(spec * np.exp(-((f - 430) / 260) ** 2), n)                # 輪になった雑音。くり返しても途切れない
+    air = np.fft.irfft(spec * np.exp(-((f - 1500) / 700) ** 2), n)
+    out = np.zeros(n)
+    for i, count in enumerate(beats):
+        k = np.arange(half) / half
+        pulse = np.exp(-((k * count) % 1) * 4.2) * np.minimum(((k * count) % 1) / .06, 1)
+        breath = np.sin(np.pi * k) ** .45
+        tone = np.sin(2 * np.pi * round((196 if i else 220) * half / SR) * k) + .5 * np.sin(2 * np.pi * round((392 if i else 440) * half / SR) * k)
+        s = slice(i * half, (i + 1) * half)
+        out[s] = (soft[s] / soft.std() * .60 + tone * .42 + air[s] / air.std() * .24) * (pulse + .10) * breath * (1. if i else .8)
+    return out
+
+
 def punch():
     """肉球が当たる「ぽむっ」。はずむように少し音程が戻る"""
     t = t_(.22)
@@ -295,3 +317,4 @@ if __name__ == "__main__":
     save("Jelly", jelly(), .56)
     save("JellyGone", jelly_gone(), .55)
     save("Squeak", squeak(), .34)
+    save("Purr", purr(), .55)

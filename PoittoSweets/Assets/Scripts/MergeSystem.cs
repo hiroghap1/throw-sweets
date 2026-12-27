@@ -44,16 +44,26 @@ public class MergeSystem : MonoBehaviour
         Appear(next, mid, velocity, startScale);
     }
 
-    /// <summary>エンドレスで、一番大きいケーキができたときのボーナス点</summary>
-    public const int FinaleScore = 5000;
+    /// <summary>パーティーのボーナス点。一番大きいケーキができたとき / その 1 つ手前のケーキが、奥のケーキに届いたとき</summary>
+    public const int FinaleScore = 5000, TouchScore = 3000;
     /// <summary>パーティーになった回数（自動テストと計測用）</summary>
     public static int Finales;
     /// <summary>一番大きいケーキが奥へ飛んでいく途中。すぐに場所が空くので、この間はゲームオーバーにしない</summary>
     public bool Leaving => leaving > 0;
     private int leaving;
 
+    /// <summary>一番大きいケーキの 1 つ手前（ホールケーキ）は、奥のケーキに触れればパーティーになる</summary>
+    public bool Festive(SweetData data) => StageFlow.Freeplay && data.tier == tiers.Length - 1;
+
+    public void Feed(SweetController cake)
+    {
+        if (!Festive(cake.data) || !cake.Launched || cake.isMerging || GameManager.Instance.IsGameOver) return;
+        cake.isMerging = true;
+        StartCoroutine(Leap(cake, TouchScore));
+    }
+
     // エンドレス: 一番大きいケーキは、少し見せてから奥のケーキのところへ飛んでいき、パーティーになる。場所が大きく空く
-    private IEnumerator Leap(SweetController cake)
+    private IEnumerator Leap(SweetController cake, int score)
     {
         leaving++;
         yield return Fly(cake);
@@ -62,10 +72,11 @@ public class MergeSystem : MonoBehaviour
         Destroy(cake.gameObject);
         Finales++;
         Parties++;
-        GameManager.Instance.AddScore(FinaleScore);
+        GameManager.Instance.AddScore(score);
+        if (StageFlow.Current == StageFlow.Partner) PartnerMode.Instance.OnParty();
         Haptics.Impact(1f);
         BackCake.Instance.Wobble(1f);
-        StageFlow.Instance.CelebrateFinale(FinaleScore);
+        StageFlow.Instance.CelebrateFinale(score);
     }
 
     private static IEnumerator Fly(SweetController cake)
@@ -109,7 +120,7 @@ public class MergeSystem : MonoBehaviour
         GameObject go = Instantiate(next.prefab, pos, Quaternion.identity);
         var made = go.GetComponent<SweetController>();
         made.OnLaunched();
-        bool leaves = next.tier == tiers.Length && StageFlow.Current == StageFlow.Endless;
+        bool leaves = next.tier == tiers.Length && StageFlow.Freeplay;
         made.isMerging = leaves; // 飛んでいくまでの間、ほかのものとは合体しない
         var face = go.GetComponentInChildren<SweetFace>();
         if (face != null)
@@ -136,6 +147,6 @@ public class MergeSystem : MonoBehaviour
             scale = grown;
             go.transform.localScale = fullScale * scale;
         }
-        if (leaves) StartCoroutine(Leap(made));
+        if (leaves) StartCoroutine(Leap(made, FinaleScore));
     }
 }

@@ -55,7 +55,7 @@ public class GameManager : MonoBehaviour
         float mult = Mathf.Min(1f + comboStep * (comboCount - 1), comboMax);
         AddScore(Mathf.RoundToInt(baseScore * mult));
 
-        if (comboCount >= 2 && StageFlow.Stage == null) // ステージでは得点を出さないので、倍率も出さない
+        if (comboCount >= 2 && StageFlow.Current == StageFlow.Endless) // ほかの遊びでは得点を出さないので、倍率も出さない
         {
             comboText.text = $"×{mult:0.0}";
             comboText.gameObject.SetActive(true);

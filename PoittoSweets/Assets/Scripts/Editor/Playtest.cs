@@ -66,6 +66,20 @@ public static class Playtest
                 EditorApplication.Exit(0);
                 yield break;
             }
+            if (Arg("-playtestOnly") == "pet")
+            {
+                DontDestroyOnLoad(gameObject);
+                yield return CheckPet(dir);
+                EditorApplication.Exit(0);
+                yield break;
+            }
+            if (Arg("-playtestOnly") == "partner")
+            {
+                DontDestroyOnLoad(gameObject);
+                yield return CheckPartner(dir);
+                EditorApplication.Exit(0);
+                yield break;
+            }
             if (Arg("-playtestOnly") == "time")
             {
                 DontDestroyOnLoad(gameObject);
@@ -84,6 +98,7 @@ public static class Playtest
             {
                 DontDestroyOnLoad(gameObject);
                 yield return CheckFinale(dir);
+                yield return CheckTouch(dir);
                 EditorApplication.Exit(0);
                 yield break;
             }
@@ -169,10 +184,13 @@ public static class Playtest
             yield return CheckPages(dir);
             yield return CheckToys(dir);
             yield return CheckFinale(dir);
+            yield return CheckTouch(dir);
             yield return CheckResults(dir);
             yield return CheckTime(dir);
             yield return CheckTitle(dir);
             yield return CheckClose(dir);
+            yield return CheckPartner(dir);
+            yield return CheckPet(dir);
             yield return CheckZukan(dir); // 記録を書きかえるので最後に
             EditorApplication.Exit(0);
         }
@@ -294,6 +312,218 @@ public static class Playtest
                 Debug.Log($"[Playtest] 奥のケーキ: x={x} に投げる → 当たった={BackCake.HitCount - hits}");
             }
             Debug.Log($"[Playtest] エンドレスの時間: {string.Join(" → ", seen)}（0 → 1 → 2 → 0） 時刻: 9時={ShopTime.ByClock(9)} 17時={ShopTime.ByClock(17)} 21時={ShopTime.ByClock(21)} 3時={ShopTime.ByClock(3)}");
+        }
+
+        // 猫をなでる: 大きな猫がいる画面で、なでると喜ぶ。触っただけでも、にこっとする
+        private static IEnumerator CheckPet(string dir)
+        {
+            Progress.Save("howto_done", 1);
+            foreach (var (name, open) in new (string, Action)[]
+                     {
+                         ("intro", () => StageFlow.Instance.Play(17)), ("title", () => StageFlow.Instance.ToTitle()), ("select", () => StageFlow.Instance.ToSelect()),
+                         ("pick", () => { TitleView.ChoosePartner = true; StageFlow.Instance.ToTitle(); }),
+                     })
+            {
+                open();
+                yield return Frames(90);
+                var pets = FindObjectsByType<CatPet>(FindObjectsSortMode.None).Where(p => p.isActiveAndEnabled && (name != "pick" || p.transform.parent.name.StartsWith("Partner"))).ToArray();
+                CatPet pet = pets.OrderBy(p => p.transform.position.x).First();
+                Camera cam = Camera.main;
+                var canvas = GameObject.Find("HUD").GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = cam;
+                canvas.planeDistance = 1f;
+                yield return null;
+                cam.Render();
+                yield return null;
+                var events = UnityEngine.EventSystems.EventSystem.current;
+                RectTransform body = pet.GetComponent<CatView>().art.rectTransform;
+                Vector2 At(float x) => RectTransformUtility.WorldToScreenPoint(cam, body.TransformPoint(body.rect.center + new Vector2(x * body.rect.width * 0.3f, 0f)));
+                var data = new UnityEngine.EventSystems.PointerEventData(events) { position = At(0f), eligibleForClick = true };
+                var hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+                canvas.GetComponent<UnityEngine.UI.GraphicRaycaster>().Raycast(data, hits);
+                bool reach = hits.Count > 0 && hits[0].gameObject == body.gameObject;
+                data.pointerPressRaycast = data.pointerCurrentRaycast = hits.Count > 0 ? hits[0] : default;
+                int hearts = CatPet.HeartCount, joys = CatPet.JoyCount, shakes = Haptics.Count;
+                var target = pet.gameObject;
+                // 触っただけ
+                UnityEngine.EventSystems.ExecuteEvents.Execute(target, data, UnityEngine.EventSystems.ExecuteEvents.pointerDownHandler);
+                UnityEngine.EventSystems.ExecuteEvents.Execute(target, data, UnityEngine.EventSystems.ExecuteEvents.pointerUpHandler);
+                int tap = CatPet.HeartCount - hearts;
+                yield return Frames(70);
+                hearts = CatPet.HeartCount;
+                // 左右に 3 秒なでる
+                data.eligibleForClick = true;
+                UnityEngine.EventSystems.ExecuteEvents.Execute(target, data, UnityEngine.EventSystems.ExecuteEvents.pointerDownHandler);
+                bool purr = false;
+                for (int f = 0; f < 180; f++)
+                {
+                    Vector2 to = At(Mathf.Sin(f * 0.13f));
+                    data.delta = to - data.position;
+                    data.position = to;
+                    UnityEngine.EventSystems.ExecuteEvents.Execute(target, data, UnityEngine.EventSystems.ExecuteEvents.dragHandler);
+                    yield return null;
+                    purr |= SoundPlayer.Purring;
+                    if (f is 60 or 110) yield return Shot(Path.Combine(dir, $"pet_{name}{f}.png"), 1080, 1920);
+                }
+                bool click = data.eligibleForClick;
+                UnityEngine.EventSystems.ExecuteEvents.Execute(target, data, UnityEngine.EventSystems.ExecuteEvents.pointerUpHandler);
+                yield return Frames(70);
+                Debug.Log($"[Playtest] なでる {name}: 猫={pets.Length} 指が届く={reach} 触っただけのハート={tap} なでたハート={CatPet.HeartCount - hearts} とびはねた={CatPet.JoyCount - joys} 振動={Haptics.Count - shakes} ごろごろ={purr} → 止まった={!SoundPlayer.Purring} なでたあとボタンを押さない={!click}");
+            }
+        }
+
+        // パートナーモード: タイトル → 相方を選ぶ → 届ける・間に合わない・もうカウンターにある → 結果（仲良し・プレゼント）→ また選ぶ
+        private static IEnumerator CheckPartner(string dir)
+        {
+            Progress.Save("howto_done", 0);
+            for (int i = 1; i <= Stages.All.Length; i++) Progress.Save($"stars_{i}", 0);
+            StageFlow.Instance.ToTitle();
+            yield return Frames(120);
+            var title = FindFirstObjectByType<TitleView>();
+            yield return Shot(Path.Combine(dir, "partner_first.png"), 1179, 2556);
+            Debug.Log($"[Playtest] おねだり: はじめての人には出さない={!title.partnerButton.gameObject.activeSelf}");
+            Progress.Save("howto_done", 1);
+            StageFlow.Instance.ToTitle();
+            yield return Frames(120);
+            title = FindFirstObjectByType<TitleView>();
+            yield return Shot(Path.Combine(dir, "partner_title.png"), 1179, 2556);
+            yield return Shot(Path.Combine(dir, "partner_title169.png"), 1080, 1920);
+            bool fresh = title.picker.fresh.activeSelf;
+            yield return Click("TitlePartnerButton");
+            yield return Frames(40);
+            yield return Shot(Path.Combine(dir, "partner_pick.png"), 1080, 1920);
+            yield return Click("PartnerClose");
+            yield return Frames(3);
+            Debug.Log($"[Playtest] おねだり: 閉じた={!title.picker.panel.activeSelf} NEW が消えた={fresh && !title.picker.fresh.activeSelf}");
+
+            foreach (int cat in new[] { 0, 1, 2 })
+            {
+                if (StageFlow.Current != StageFlow.Title)
+                {
+                    StageFlow.Instance.ToTitle();
+                    yield return Frames(40);
+                }
+                yield return Click("TitlePartnerButton");
+                yield return Frames(30);
+                Progress.Save($"bond_{cat}", cat == 0 ? 3 : 0);
+                yield return Click($"Partner{cat}");
+                yield return Frames(50);
+                var mode = PartnerMode.Instance;
+                var spawner = FindFirstObjectByType<SweetSpawner>();
+                Debug.Log($"[Playtest] おねだり {Stages.CatNames[cat]}: ほしい={mode.Want} 待つ数={mode.Patience} いれかえ={spawner.swaps} 手元={(spawner.Current != null ? spawner.Current.data.tier : -1)} 袋={string.Join(",", mode.Bag)}");
+                yield return Shot(Path.Combine(dir, $"partner_start{cat}.png"), 1080, 1920);
+                if (cat == 0) yield return Shot(Path.Combine(dir, "partner_start_iphone.png"), 1179, 2556);
+                for (int n = 0; n < (cat == 0 ? 6 : 4); n++) // 合成して届ける
+                {
+                    int want = mode.Want, served = mode.Served;
+                    yield return Pair(want - 1, 0f, 4.4f);
+                    if (n == 0 && cat == 0)
+                        for (int k = 0; k < 6; k++)
+                        {
+                            yield return Frames(k == 0 ? 30 : 18);
+                            yield return Shot(Path.Combine(dir, $"partner_eat{k}.png"), 1080, 1920);
+                        }
+                    for (int f = 0; f < 600 && !(mode.Asking && mode.Served > served); f++) yield return null;
+                    yield return Frames(20);
+                    if (mode.Served != served + 1 || mode.Want == want) Debug.LogError($"[Playtest] おねだりが進まない: ほしい {want} → {mode.Want} 届けた数 {served} → {mode.Served}");
+                }
+                Debug.Log($"[Playtest] おねだり {Stages.CatNames[cat]}: 届けた数={mode.Served} NEXT={spawner.NextData.tier}（クッキーは 4 こめで 0 = にじいろ） お店の時間={FindFirstObjectByType<ShopTime>().Now}");
+                if (cat == 2) yield return Shot(Path.Combine(dir, "partner_rainbow.png"), 1080, 1920);
+                if (cat == 1) // もうカウンターにあるお菓子は、もっていく
+                {
+                    int served = mode.Served;
+                    SweetData d = MergeSystem.Instance.tiers[mode.Want - 1];
+                    Instantiate(d.prefab, new Vector3(1f, InputHandler.SurfaceY(4f) + d.radius, 4f), Quaternion.identity).GetComponent<SweetController>().OnLaunched();
+                    yield return Frames(110);
+                    Debug.Log($"[Playtest] おねだり: カウンターにあったものを もっていく={mode.Served == served + 1}");
+                    for (int f = 0; f < 400 && !mode.Asking; f++) yield return null;
+                }
+                // 待ちくたびれる
+                int hearts = mode.Hearts;
+                for (int miss = 0; miss < 6 && !GameManager.Instance.IsGameOver; miss++)
+                {
+                    while (mode.Patience > 0)
+                    {
+                        if (miss == 0 && mode.Patience == 2 && cat == 0) yield return Shot(Path.Combine(dir, "partner_hurry.png"), 1080, 1920);
+                        StageFlow.Instance.OnThrown();
+                    }
+                    bool blocked = !StageFlow.Instance.CanSpawn;
+                    for (int f = 0; f < 300 && mode.Asking; f++) yield return null;
+                    yield return Frames(25);
+                    if (miss == 0 && cat == 0) yield return Shot(Path.Combine(dir, "partner_miss.png"), 1080, 1920);
+                    Debug.Log($"[Playtest] おねだり: 間に合わない → ハート {hearts} → {mode.Hearts} 待つ間は投げられない={blocked}");
+                    hearts = mode.Hearts;
+                    for (int f = 0; f < 300 && !mode.Asking && !GameManager.Instance.IsGameOver; f++) yield return null;
+                    if (miss == 0 && cat == 0) // 5 こ届けるごとに、ハートが 1 つもどる
+                    {
+                        while (mode.Served % 5 != 0)
+                        {
+                            int served = mode.Served;
+                            yield return Pair(mode.Want - 1, 0f, 4.4f);
+                            for (int f = 0; f < 700 && !(mode.Asking && mode.Served > served); f++) yield return null;
+                        }
+                        Debug.Log($"[Playtest] おねだり: {mode.Served} こ届けた → ハート {hearts} → {mode.Hearts}");
+                        hearts = mode.Hearts;
+                        yield return Shot(Path.Combine(dir, "partner_night.png"), 1080, 1920);
+                    }
+                }
+                for (int f = 0; f < 400 && !StageFlow.Instance.resultPanel.activeSelf; f++) yield return null;
+                yield return Frames(70);
+                yield return Shot(Path.Combine(dir, $"partner_result{cat}a.png"), 1080, 1920);
+                for (int f = 0; f < 400 && !StageFlow.Instance.items.giftOk.activeInHierarchy; f++) yield return null;
+                if (StageFlow.Instance.items.giftOk.activeInHierarchy)
+                {
+                    yield return Shot(Path.Combine(dir, $"partner_gift{cat}.png"), 1080, 1920);
+                    yield return Click("GiftOkButton");
+                    yield return Frames(80);
+                }
+                yield return Shot(Path.Combine(dir, $"partner_result{cat}.png"), 1080, 1920);
+                yield return Shot(Path.Combine(dir, $"partner_result{cat}_iphone.png"), 1179, 2556);
+                var flow = StageFlow.Instance;
+                Debug.Log($"[Playtest] おねだりの結果: {flow.resultTitle.text} {flow.resultScore.text} {flow.resultInfo.text} / {flow.resultBoxTitle.text} {flow.resultBoxName.text} 仲良し={PartnerMode.Bond(cat)} 最高={PartnerMode.Best} メニュー={flow.resultMenuLabel.text}");
+                yield return Click("ResultStagesButton");
+                yield return Frames(60);
+                title = FindFirstObjectByType<TitleView>();
+                Debug.Log($"[Playtest] おねだり: 結果 → 相方選び={StageFlow.Current == StageFlow.Title && title.picker.panel.activeSelf}");
+                yield return Shot(Path.Combine(dir, $"partner_again{cat}.png"), 1179, 2556);
+                yield return Click("PartnerClose");
+                yield return Frames(3);
+            }
+            // ポーズ画面のボタン
+            StageFlow.Instance.PlayPartner(1);
+            yield return Frames(40);
+            yield return Click("PauseButton");
+            yield return Shot(Path.Combine(dir, "partner_pause.png"), 1080, 1920);
+            yield return Click("StagesButton");
+            yield return Frames(30);
+            Debug.Log($"[Playtest] おねだり: ポーズ → 相方選び={StageFlow.Current == StageFlow.Title && FindFirstObjectByType<TitleView>().picker.panel.activeSelf}");
+        }
+
+        // エンドレスの新しいルール: ホールケーキ（ティア 10）が奥のケーキに触れるとパーティー。端や、ステージでは起きない
+        private static IEnumerator CheckTouch(string dir)
+        {
+            foreach (var (stage, tier, name) in new[] { (StageFlow.Endless, 10, "エンドレスでホールケーキ"), (StageFlow.Endless, 9, "エンドレスで 1 つ小さいケーキ"), (30, 10, "ステージでホールケーキ") })
+            {
+                StageFlow.Instance.Play(stage);
+                yield return Frames(40);
+                if (stage > 0) yield return Click("StartButton");
+                foreach (var box in GiftBox.Boxes.ToArray()) Destroy(box.gameObject);
+                foreach (var toy in Obstacle.All.ToArray()) Destroy(toy.gameObject);
+                yield return Frames(5);
+                int before = MergeSystem.Finales;
+                SweetData d = MergeSystem.Instance.tiers[tier - 1];
+                var cake = Instantiate(d.prefab, new Vector3(0.2f, InputHandler.SurfaceY(5f) + d.radius, 5f), Quaternion.identity).GetComponent<SweetController>();
+                cake.OnLaunched();
+                cake.GetComponent<Rigidbody>().linearVelocity = Vector3.forward * 4f;
+                for (int n = 0; n < 8; n++)
+                {
+                    yield return Frames(20);
+                    if (tier == 10 && stage == 0) yield return Shot(Path.Combine(dir, $"touch{n}.png"), 1080, 1920);
+                }
+                yield return Frames(120);
+                Debug.Log($"[Playtest] 奥のケーキに触れる: {name} → パーティー={MergeSystem.Finales - before}回 得点={GameManager.Instance.scoreText.text}");
+            }
         }
 
         // ずかんと振動: 影 → 作ると知らせて絵になる → NEW は 1 度見たら消える。振動は合体のときだけ、大きいほど強く、切れば 0 回

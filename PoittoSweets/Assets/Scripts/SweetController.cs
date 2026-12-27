@@ -71,7 +71,18 @@ public class SweetController : MonoBehaviour
         if (transform.position.y < -5f) Destroy(gameObject);
     }
 
-    private void OnCollisionStay(Collision collision) => CalmDown();
+    private void OnCollisionStay(Collision collision)
+    {
+        CalmDown();
+        TouchCake(collision);
+    }
+
+    // 大きなケーキが、奥のケーキに触れた → パーティー
+    private void TouchCake(Collision collision)
+    {
+        if (!MergeSystem.Instance.Festive(data) || !collision.gameObject.TryGetComponent(out BackCake cake)) return;
+        if (Mathf.Abs(transform.position.x) < cake.halfWidth + data.radius * 0.5f) MergeSystem.Instance.Feed(this);
+    }
 
     // 着地したら通常顔に戻る。投げた瞬間はまだカウンターに触れているので、その接触は数えない
     private void CalmDown()
@@ -106,6 +117,7 @@ public class SweetController : MonoBehaviour
             if (collision.relativeVelocity.magnitude > 1.5f) face.Impact(); // 強くぶつかるとギュッ
         }
 
+        TouchCake(collision);
         var obstacle = collision.gameObject.GetComponent<Obstacle>();
         // 投げた瞬間のカウンターとの接触は数えない
         if (Launched && !isMerging && TimeSinceLaunch > 0.15f) PlayHit(collision, obstacle);

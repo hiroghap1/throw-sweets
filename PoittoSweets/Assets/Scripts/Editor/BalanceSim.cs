@@ -17,6 +17,7 @@ using UnityEngine.SceneManagement;
 /// さらに -simSwap 3 を付けると、狙うボットが NEXT との入れ替えを 3 回まで使う。
 /// -simBag 4,4,5 で、手元に出る組み合わせを変えて試せる。
 /// -simAim を付けると、狙うボットだけで測る（時間が半分になる）。
+/// -simPartner を付けると、パートナーモードを猫ごとに -simGames 回ずつ遊ぶ（-simSkill 0,0.5,1 = ねらって投げる割合、-simOnly 0,1 = 猫）。
 /// 傾き・摩擦を負の値にする（大きさと壁は省く）と、いまのゲームの設定のまま測る。
 /// </summary>
 public static class BalanceSim
@@ -28,6 +29,7 @@ public static class BalanceSim
         return i >= 0 && i + 1 < a.Length ? a[i + 1] : null;
     }
 
+    private static bool HasPartner => Array.IndexOf(Environment.GetCommandLineArgs(), "-simPartner") >= 0;
     private static bool HasStages => Array.IndexOf(Environment.GetCommandLineArgs(), "-simStages") >= 0;
 
     public static void Run()
@@ -39,14 +41,14 @@ public static class BalanceSim
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
     {
-        if (!Application.isBatchMode || (Arg("-sim") == null && !HasStages)) return;
+        if (!Application.isBatchMode || (Arg("-sim") == null && !HasStages && !HasPartner)) return;
         StageFlow.Current = StageFlow.Endless;
         UnityEngine.Object.DontDestroyOnLoad(new GameObject("__BalanceSim").AddComponent<Runner>());
     }
 
     private class Runner : MonoBehaviour
     {
-        private const int MaxThrows = 600;
+        private static readonly int MaxThrows = int.Parse(Arg("-simThrows") ?? "600");
         private (SweetData, float)[] tiersBase;
 
         // ぶつかったあとの思いがけない動き。実際に動いた距離から測る（同じお菓子は 0.5 秒に 1 回まで数える）
@@ -90,9 +92,9 @@ public static class BalanceSim
         {
             Time.captureDeltaTime = 1f / 60f;
             int games = int.Parse(Arg("-simGames") ?? "4");
-            if (HasStages)
+            if (HasPartner || HasStages)
             {
-                yield return RunStages(games);
+                yield return HasPartner ? RunPartner(games) : RunStages(games);
                 EditorApplication.Exit(0);
                 yield break;
             }
@@ -130,6 +132,46 @@ public static class BalanceSim
             }
             Resize(1f); // Prefab への変更は終了時に保存されてしまうため、必ず元へ戻す
             EditorApplication.Exit(0);
+        }
+
+        private float skill = 1f; // ねらって投げる割合（残りは、でたらめ）
+
+        private IEnumerator RunPartner(int games)
+        {
+            if (Arg("-simTune") is { } tune) PartnerMode.Tune = tune.Split(',').Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+            foreach (int cat in (Arg("-simOnly") ?? "0,1,2").Split(',').Select(int.Parse))
+                foreach (float s in (Arg("-simSkill") ?? "0,0.5,1").Split(',').Select(v => float.Parse(v, CultureInfo.InvariantCulture)))
+                {
+                    skill = s;
+                    var served = new List<int>();
+                    var throws = new List<int>();
+                    var log = new List<(int tier, int given, int used, bool ok, int nth)>();
+                    int line = 0;
+                    MergeSystem.Finales = 0;
+                    for (int g = 0; g < games; g++)
+                    {
+                        UnityEngine.Random.InitState(900 + g);
+                        PartnerMode.Cat = cat;
+                        StageFlow.Current = StageFlow.Partner;
+                        SceneManager.LoadScene(0);
+                        yield return null;
+                        yield return null;
+                        yield return Game(true, -1f, new List<float[]>());
+                        var mode = PartnerMode.Instance;
+                        served.Add(mode.Served);
+                        throws.Add(StageFlow.Instance.Used);
+                        if (mode.Hearts > 0) line++;
+                        log.AddRange(mode.Log.Select((l, i) => (l.tier, l.given, l.used, l.ok, i)));
+                    }
+                    string Rate(IEnumerable<(int tier, int given, int used, bool ok, int nth)> rows)
+                    {
+                        var r = rows.ToArray();
+                        return r.Length == 0 ? "-" : $"{100f * r.Count(x => x.ok) / r.Length:0}%({r.Average(x => x.given):0}投中{(r.Any(x => x.ok) ? r.Where(x => x.ok).Average(x => x.used) : 0):0})";
+                    }
+                    Debug.Log($"[Sim] おねだり {Arg("-simTune")} {Stages.CatNames[cat]} ねらう割合={skill:0.0}: 届けた数 平均={served.Average():0.0} ({string.Join(",", served)}) 投げ={throws.Average():0} ライン越えで終わり={line}/{games} パーティー={MergeSystem.Finales} " +
+                              $"間に合った割合 1〜5つめ={Rate(log.Where(l => l.nth < 5))} 6〜10={Rate(log.Where(l => l.nth is >= 5 and < 10))} 11〜20={Rate(log.Where(l => l.nth is >= 10 and < 20))} 21〜={Rate(log.Where(l => l.nth >= 20))} / " +
+                              string.Join(" ", Enumerable.Range(3, 7).Select(t => $"T{t}={Rate(log.Where(l => l.tier == t))}")));
+                }
         }
 
         private IEnumerator RunStages(int games)
@@ -200,7 +242,7 @@ public static class BalanceSim
                 if (input.spawner.Current == null) { wait = 0f; continue; }
                 wait += Time.deltaTime;
                 if (wait < 0.6f) continue;
-                if (smart) Aim(input); else input.SetAim(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.value);
+                if (smart && (skill >= 1f || UnityEngine.Random.value < skill)) Aim(input); else input.SetAim(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.value);
                 input.PlaceLauncher();
                 input.spawner.Throw(input.ThrowVelocity(input.spawner.Current.data.radius));
                 thrown++;
@@ -243,7 +285,7 @@ public static class BalanceSim
         {
             var held = input.spawner.Current;
             var plan = Plan(input, held.data);
-            if (plan.score < 100f && input.spawner.CanSwap && Arg("-simSwap") != null)
+            if (plan.score < 100f && input.spawner.CanSwap && (Arg("-simSwap") != null || HasPartner))
             {
                 var other = Plan(input, input.spawner.NextData);
                 if (other.score >= 100f)
@@ -282,7 +324,8 @@ public static class BalanceSim
                         }
                         var hit = others.FirstOrDefault(o => (o.transform.position - p).sqrMagnitude < Mathf.Pow(o.data.radius + r, 2f));
                         if (hit == null) continue;
-                        if (hit.data.tier == data.tier) score = GiftBox.Boxes.Any(b => GiftBox.IsNear(hit.transform.position, r * 1.25f, b)) ? 120f : 100f; // 箱が開く合成を優先
+                        if (data.tier == 0) score = 60f + hit.data.tier * 5f; // にじいろは、大きいものに
+                        else if (hit.data.tier == data.tier) score = GiftBox.Boxes.Any(b => GiftBox.IsNear(hit.transform.position, r * 1.25f, b)) ? 120f : 100f; // 箱が開く合成を優先
                         break;
                     }
                     score += p.z + UnityEngine.Random.value * 0.5f;
