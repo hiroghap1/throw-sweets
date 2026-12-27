@@ -29,7 +29,8 @@ CARDS = {
     "Select": (900, 1500, 30, (0, 176, 808, 1280)),
     "Gift": (760, 1120, 30, (0, 176, 668, 900)),
     "HowTo": (860, 1500, 30, (0, 176, 768, 1280)),
-    "Shop": (860, 1330, 30, (0, 176, 768, 1110)),
+    "Shop": (860, 1446, 30, (0, 176, 768, 1226)),
+    "Story": (860, 1330, 30, (0, 176, 768, 1110)),
     "Strip": (900, 178, 15, (0, 20, 856, 138)),
     "Order": (520, 210, 15, (0, 62, 478, 130)),
     "Next": (200, 245, 14, (0, 70, 162, 157)),
@@ -414,6 +415,7 @@ OTHERS = {
     # お店ごとの日よけ（Resources/Shops。選んだお店の分だけを読みこむ）
     "AwningSea": lambda: awning("../../Resources/Shops/AwningSea", ((142, 210, 240), (92, 178, 224))),
     "AwningCastle": lambda: awning("../../Resources/Shops/AwningCastle", ((200, 176, 244), (164, 134, 226))),
+    "AwningForest": lambda: awning("../../Resources/Shops/AwningForest", ((255, 218, 118), (250, 190, 74))),
     "BubbleTail": lambda: puffs("BubbleTail", ((16, -22, 21), (-16, 16, 14)), 80, 90, CREAM),
     "WishTail": lambda: puffs("WishTail", ((14, -8, 15), (-16, 8, 9)), 60, 50, ROSE),
 }

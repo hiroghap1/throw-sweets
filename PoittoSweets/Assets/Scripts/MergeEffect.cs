@@ -10,8 +10,8 @@ public class MergeEffect : MonoBehaviour
     public ParticleSystem flash;
     [Tooltip("お菓子の後ろで回る光の筋")]
     public ParticleSystem rays;
-    [Tooltip("お店の中をただようもの: うみべの あわ、さくらの 花びら")]
-    public ParticleSystem bubbles, petals;
+    [Tooltip("お店の中をただようもの: うみべの あわ、さくらの 花びら、もりの 葉っぱ")]
+    public ParticleSystem bubbles, petals, leaves;
 
     private static readonly Color[] Palette =
     {
@@ -51,8 +51,8 @@ public class MergeEffect : MonoBehaviour
     // お店ごとに、花びら・あわ・星が、奥のほうをゆっくりただよう。遊びのじゃまにならないよう、少しだけ
     private void Drift(Shops.Air air)
     {
-        if (air == Shops.Air.Petal)
-            petals.Emit(new ParticleSystem.EmitParams
+        if (air == Shops.Air.Petal || (air == Shops.Air.Leaf && Random.value < 0.45f))
+            (air == Shops.Air.Leaf ? leaves : petals).Emit(new ParticleSystem.EmitParams
             {
                 position = new Vector3(Random.Range(-4.6f, 3.4f), Random.Range(3.6f, 5.6f), Random.Range(6.5f, 8.8f)),
                 velocity = new Vector3(Random.Range(0.25f, 0.7f), Random.Range(-0.85f, -0.5f), 0f),

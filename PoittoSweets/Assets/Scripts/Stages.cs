@@ -32,7 +32,7 @@ public static class Stages
         public (int size, float x, float z)[] puddings = { };
         /// <summary>左右に走りまわるねずみ。速さ（m/s）、場所</summary>
         public (float speed, float z)[] mice = { };
-        /// <summary>はちみつの水たまり。お菓子を 1 こだけ、ぴたっと止める。場所</summary>
+        /// <summary>はちみつの水たまり。お菓子を 1 こだけ止め、そこで合わせると 2 だん大きくなる。場所</summary>
         public (float x, float z)[] honey = { };
         /// <summary>区切りのステージ: 奥のケーキのまわりで、みんなでお祝いする</summary>
         public bool party;
@@ -50,7 +50,7 @@ public static class Stages
         Tip.Mouse => "ねずみの すきまを ねらって！",
         Tip.Jump => "高く なげると とびこえる！",
         Tip.Rainbow => "なんにでも くっつくにゃ！",
-        Tip.Honey => "1こだけ ぴたっと とまる！",
+        Tip.Honey => "はちみつで 2だんアップ！",
         _ => "「つぎ」をタップすると 入れ替え！",
     };
 
@@ -166,10 +166,10 @@ public static class Stages
 
         // ---- 31〜40: お菓子がぴたっと止まる、はちみつ ----
         new() { orders = new[] { (5, 1) }, bag = new[] { 1, 2, 2, 3, 3 }, throws = 16, star3 = 9, star2 = 12,
-            honey = new[] { (0f, 4.0f) }, tip = Tip.Honey,
-            cat = 1, wish = "はちみつ みつけた！\nぺたっと\nとまるにゃ！" },
+            honey = new[] { (0f, 4.5f) }, tip = Tip.Honey, // 最初の高さのまま投げると、ここに落ちる
+            cat = 1, wish = "はちみつに とめて\nおなじのを\nぶつけるにゃ！" },
         new() { orders = new[] { (4, 2), (5, 1) }, bag = new[] { 1, 1, 2, 2, 3, 3 }, throws = 24, star3 = 14, star2 = 18,
-            honey = new[] { (-1.1f, 3.8f), (1.1f, 3.8f) }, tip = Tip.Honey,
+            honey = new[] { (-1.1f, 4.4f), (1.1f, 4.4f) }, tip = Tip.Honey,
             cat = 2, wish = "みぎと ひだりに\nひとつずつ\nおくと いいにゃ" },
         // 箱の前のはちみつで合わせると、箱が開く
         new() { orders = new[] { (7, 1) }, bag = new[] { 1, 2, 2, 3, 3, 4 }, throws = 34, star3 = 18, star2 = 24,
@@ -195,7 +195,7 @@ public static class Stages
             boxes = new[] { (8, 2, 0f, 6.4f), (6, 1, 1.35f, 5.0f) }, puddings = new[] { (2, -1.35f, 5.0f) }, honey = new[] { (0f, 4.6f) }, tip = Tip.Ribbon,
             cat = 0, wish = "はちみつ たっぷりの\n2だんケーキで\nおいわいにゃ！" },
         new() { orders = new[] { (11, 1) }, bag = new[] { 4, 4, 5, 5, 6, 6 }, throws = 40, star3 = 16, star2 = 25,
-            boxes = new[] { (10, 1, 0f, 7.0f), (9, 1, 1.2f, 5.4f), (8, 1, -1.2f, 5.4f) }, honey = new[] { (-0.95f, 3.8f), (0.95f, 3.8f) }, tip = Tip.Honey, party = true,
+            boxes = new[] { (10, 1, 0f, 7.0f), (9, 1, 1.2f, 5.4f), (8, 1, -1.2f, 5.4f) }, honey = new[] { (0f, 4.2f) }, tip = Tip.Honey, party = true,
             cat = 1, wish = "もりの みんなと\nはちみつ\nパーティーにゃ！" },
     };
 }

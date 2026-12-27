@@ -30,6 +30,8 @@ CLOTHS = {
     "SakuraNight": ((222, 200, 228), (232, 150, 190), (250, 242, 250), (252, 244, 250), "petals"),
     "Castle": ((240, 230, 252), (196, 172, 236), (255, 252, 246), (255, 236, 186), "royal"),
     "CastleNight": ((196, 184, 232), (150, 126, 208), (246, 240, 255), (255, 232, 176), "royal"),
+    "Forest": ((243, 249, 226), (166, 208, 136), (255, 253, 244), (255, 252, 236), "honeycomb"),   # はちみつの黄色が見えるよう、地は緑
+    "ForestNight": ((196, 216, 214), (112, 154, 158), (244, 248, 246), (246, 250, 240), "honeycomb"),
 }
 
 
@@ -124,6 +126,30 @@ def draw(name, length, start):
         cu, cv_ = np.round(u), np.round(v)
         dx, dy = (u - cu + v - cv_) * p / 2, (u - cu - v + cv_) * p / 2
         rgb = mix(rgb, (246, 208, 124), smooth(star(dx, dy, .072)) * (cu % 2 == 0))
+    elif kind == "honeycomb":                                                     # 六角形のマスと、デイジーの花
+        a, wide = TILE / 9, .80                                                   # 斜めから見るとつぶれるので、奥行きは長め
+        u, v = x / (a * wide), (s + a * .5) / a
+        best = None
+        for shift in (0, 1):                                                      # 2 組の並びのうち、近いほうの中心
+            cx = np.round(u / np.sqrt(3) - shift * .5) + shift * .5
+            cy = np.round(v / 3 - shift * .5) + shift * .5
+            dx, dy = u - cx * np.sqrt(3), v - cy * 3
+            d = np.maximum(np.abs(dx), np.abs(dx) * .5 + np.abs(dy) * np.sqrt(3) / 2)
+            if best is None:
+                best = (d, dx, dy, cx, cy)
+            else:
+                k = d < best[0]
+                best = tuple(np.where(k, p, q) for p, q in zip((d, dx, dy, cx, cy), best))
+        d, dx, dy, cx, cy = best
+        pick = (np.round(cx * 2) * 2 + np.round(cy * 2) % 6 * 3) % 7              # 奥行きは 3 段（= 6）で一周する
+        gap = np.sqrt(3) / 2 - d                                                  # ふちまでの距離
+        cell = np.clip((gap - .10) * a * PX / 2 + .5, 0, 1)
+        rgb = mix(rgb, dark, (1 - cell) * .55 + cell * np.isin(pick, (1, 4)) * .38)
+        rgb = mix(rgb, (255, 224, 130), cell * (pick == 3) * (.85 if "Night" not in name else .55))
+        r0, th = np.hypot(dx, dy), np.arctan2(dy, dx)
+        petal = np.clip((.34 + .13 * np.abs(np.cos(th * 4)) - r0) * a * PX / 2 + .5, 0, 1) * (pick == 0)
+        rgb = mix(rgb, (255, 255, 252), petal)
+        rgb = mix(rgb, (255, 200, 70), np.clip((.16 - r0) * a * PX / 2 + .5, 0, 1) * (pick == 0))
     else:
         y = s + TILE / 12                                                          # 奥の端で、星が半分に切れないように
         dx, dy = grid(x, y, TILE / 6)

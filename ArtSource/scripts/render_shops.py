@@ -626,8 +626,317 @@ def castle(t):
     area((1.9, 1.0, 2.8), (.8, 4.5, .8), 2.0, ("F1E9FF", "FFD3E0", "B9A8FF")[t], (36, 28, 20)[t])
 
 
-SHOPS = {"Sea": sea, "Sakura": sakura, "Castle": castle}
-EXPOSURE = {("Sea", DAY): -.22, ("Castle", DAY): -.28}                            # 白っぽくなりすぎる昼を少し落とす
+# ---- もりの はちみつカフェ ----------------------------------------------------
+
+HONEY, AMBER = "FFC23C", "F29A1E"
+
+
+def log(a, b, r, m, cut):
+    """丸太。切り口は明るい年輪"""
+    a, b = Vector(a), Vector(b)
+    d = (b - a).normalized()
+    tube([a, b], r, m, smooth=False)
+    for p, k in ((a, -1), (b, 1)):
+        q = d.to_track_quat("Z", "Y").to_euler()
+        cylinder(p + d * k * .001 - (d * .02 if k > 0 else Vector()), r * .99, .022, cut, .006, rot=q)
+        for i in (.72, .42):
+            c = [p + d * k * .024 + d.to_track_quat("Z", "Y") @ Vector((math.cos(j / 24 * math.tau) * r * i, math.sin(j / 24 * math.tau) * r * i, 0)) for j in range(24)]
+            tube(c, r * .035, mat("B98352", .7), closed=True)
+
+
+def honey_jar(loc, s, cloth="FF9C8A", glow=.25):
+    """はちみつのびん。布のふたと、ひも"""
+    x, y, z = loc
+    lathe([(0, .02), (.36, .02), (.40, .08), (.41, .50), (.33, .60), (0, .60)], mat(HONEY, .12, .8, glow=glow, mix=AMBER, scale=3), loc, scale=s)
+    lathe([(.0, 0), (.40, 0), (.44, .06), (.45, .52), (.36, .66), (.35, .74)], mat("FFF6DC", glass=True), loc, scale=s)
+    lathe([(0, .92), (.24, .90), (.37, .82), (.38, .72), (.50, .62), (.52, .60), (.37, .70), (0, .72)], mat(cloth, .8, sheen=.4), loc, scale=s, ripple=.05, waves=11, steps=66)
+    tube([(x + math.cos(i / 16 * math.tau) * .39 * s, y + math.sin(i / 16 * math.tau) * .39 * s, z + .73 * s) for i in range(16)], .022 * s, mat("FFF3DC", .7), closed=True)
+    label = polygon([(math.cos(i / 6 * math.tau) * .20 * s, math.sin(i / 6 * math.tau) * .20 * s) for i in range(6)], mat("FFF8E8", .7), .03 * s, (x, y - .42 * s, z + .30 * s))
+    ball((x, y - .46 * s, z + .30 * s), .07 * s, mat(AMBER, .4), (1, .3, 1.1), detail=2)
+    return label
+
+
+def skep(loc, s, t):
+    """わらを巻いた、はちの巣のおうち"""
+    x, y, z = loc
+    prof = [(0, 0)]
+    n = 7
+    for i in range(n):                                                           # ふっくらした輪を積む
+        r = .50 * math.sqrt(1 - (i / n) ** 2.4)
+        for k in range(5):
+            a = -math.pi / 2 + math.pi * k / 4
+            prof.append((r + math.cos(a) * .055, (i + .5) * .135 + math.sin(a) * .066))
+    prof.append((0, n * .135))
+    lathe(prof, mat("F6BE4F", .65, sheen=.4, bump=.25, scale=30, glow=(.04, .10, .12)[t]), loc, scale=s)
+    ball((x, y, z + n * .135 * s), .075 * s, mat("E8A23A", .6))
+    ball((x, y - .53 * s, z + .26 * s), .15 * s, mat("6A3E22", .8), (1, .45, 1.1))
+    if t:
+        ball((x, y - .585 * s, z + .25 * s), .10 * s, mat("FFD27A", glow=(0, 3, 6)[t]), (1, .2, 1.1), detail=2)
+
+
+def bee3(loc, s, turn=0.):
+    """小さなハチ。turn = 向き（0 = 右向き）"""
+    p, d = Vector(loc), Vector((math.cos(turn), math.sin(turn), 0))
+    side = Vector((-d.y, d.x, 0))
+    yellow, brown = mat("FFCF45", .5, sheen=.5), mat("6B442C", .5)
+    ball(p, .5 * s, yellow, (1.25, 1, 1), (0, 0, turn))
+    for k in (-.10, .28):
+        lathe([(.44, -.06), (.505, -.03), (.505, .03), (.44, .06)], brown, p - d * k * s * 1.2, scale=s * (1 - abs(k) * .30), rot=(0, math.pi / 2, turn))
+    for k in (-1, 1):
+        ball(p + side * k * .22 * s + Vector((0, 0, .55 * s)) - d * .05 * s, .30 * s, mat("F6FBFF", .2, .5, alpha=.85), (.62, .25, 1.1), (k * -.5, -.25, turn), detail=2)
+        ball(p + d * .52 * s + side * k * .20 * s + Vector((0, 0, .10 * s)), .07 * s, mat("33201A", .2, .6), detail=2)
+        ball(p + d * .62 * s + side * k * .14 * s + Vector((0, 0, .60 * s)), .055 * s, brown, detail=2)
+
+
+def sunflower(base, top, r, seed=0, face=(-.15, -1, .10)):
+    """ひまわり"""
+    g = random.Random(seed)
+    base, top = Vector(base), Vector(top)
+    mid = base.lerp(top, .5) + Vector((g.uniform(-.05, .05), 0, 0))
+    green = mat("6DB55E", .6)
+    tube([base, mid, top], r * .11, green)
+    leaf(mid, mid + Vector((r * 1.3, -.03, r * .5)), r * .36, green, .2)
+    leaf(mid - Vector((0, 0, r * .7)), mid + Vector((-r * 1.3, -.03, -r * .2)), r * .36, green, .2)
+    q = Vector(face).to_track_quat("Z", "Y")
+    n = 15
+    for ring, (k, c) in enumerate(((1., "FFC22E"), (.86, "FFD75A"))):
+        for i in range(n):
+            a = (i + ring * .5) / n * math.tau
+            d = q @ Vector((math.cos(a), math.sin(a), 0))
+            turn = (q.to_matrix() @ Matrix.Rotation(a, 3, "Z")).to_euler()
+            ball(top + d * r * .66 * k + (q @ Vector((0, 0, ring * .05 * r))), r * .36 * k, mat(c, .6, sheen=.3), (.95, .42, .16), turn, detail=2)
+    ball(top + q @ Vector((0, 0, r * .06)), r * .42, mat("8A5430", .8, bump=.8, scale=60), (1, 1, .42), q.to_euler())
+
+
+def bird(loc, s, color, belly="FFF6E6", look=-1):
+    """まるい小鳥。look = 向き（-1 = 左）"""
+    p = Vector(loc)
+    m = mat(color, .7, sheen=.5)
+    ball(p + Vector((0, 0, .5 * s)), .5 * s, m, (1.05, .92, .98))
+    ball(p + Vector((look * .10 * s, -.17 * s, .40 * s)), .38 * s, mat(belly, .8, sheen=.4), (1, .9, .95))
+    lathe([(.09, 0), (.05, .10), (0, .18)], mat("FFA63C", .4), p + Vector((look * .47 * s, -.14 * s, .56 * s)), scale=s, rot=(0, look * math.pi / 2, look * -.25))
+    for k in (-.34, .02):
+        ball(p + Vector((look * (.30 + k * .55) * s, (-.40 - .06 * (k > 0)) * s, .66 * s)), .065 * s, mat("33201A", .2, .7), detail=2)
+    ball(p + Vector((-look * .30 * s, -.30 * s, .46 * s)), .25 * s, mat(color, .6, sheen=.5), (1.1, .5, .75), (0, look * .5, 0))
+    ball(p + Vector((-look * .62 * s, .05 * s, .44 * s)), .22 * s, m, (1.3, .5, .32), (0, look * .45, 0))
+
+
+def mushroom(loc, r, h, cap="F2645A"):
+    """きのこのいす"""
+    x, y, z = loc
+    lathe([(0, 0), (r * .58, 0), (r * .60, .03), (r * .42, h * .35), (r * .40, h * .75), (0, h * .8)], mat("FFF1DC", .7, sheen=.3), loc)
+    lathe([(r * .38, h * .70), (r * .96, h * .72), (r * 1.06, h * .78), (r * .98, h * .90), (r * .66, h * 1.03), (r * .28, h * 1.09), (0, h * 1.10)], mat(cap, .45, .35, sheen=.2), loc)
+    g = random.Random(int(r * 1000))
+    for a, k in ((-1.55, .80), (-2.35, .72), (-.75, .74), (-1.95, .40), (-1.1, .36), (-2.95, .86), (-.2, .88), (.9, .5), (2.2, .5)):
+        zz = h * (1.09 - .30 * k ** 2.4)
+        ball((x + math.cos(a) * r * k, y + math.sin(a) * r * k, z + zz), r * g.uniform(.13, .19), mat("FFF8EC", .6), (1, 1, .45), detail=2)
+
+
+def pancakes(loc, s):
+    """はちみつのかかったパンケーキ"""
+    x, y, z = loc
+    for i in range(3):
+        dx = (i % 2 - .5) * .05 * s
+        lathe([(0, 0), (.42, 0), (.48, .05), (.47, .11), (.42, .15), (0, .15)], mat("F0BC74", .6, mix="E0A050", scale=7), (x + dx, y, z + i * .145 * s), scale=s)
+        lathe([(.44, .02), (.488, .05), (.483, .10), (.44, .13)], mat("FCE3B0", .7), (x + dx, y, z + i * .145 * s), scale=s)
+    top = z + .435 * s
+    amber = mat(HONEY, .08, 1., glow=.12, mix=AMBER, scale=4)
+    lathe([(0, .035), (.28, .03), (.37, .01), (.38, -.01), (0, -.01)], amber, (x, y, top), scale=s, ripple=.10, waves=6, steps=60)
+    for a, k in ((-1.9, .26), (-1.2, .34), (-.5, .20), (-2.7, .18)):
+        px, py = x + math.cos(a) * .46 * s, y + math.sin(a) * .46 * s
+        tube([(x + math.cos(a) * .34 * s, y + math.sin(a) * .34 * s, top + .01 * s), (px, py, top - .02 * s), (px, py, top - k * s)], .042 * s, amber)
+        ball((px, py, top - k * s), .058 * s, amber, detail=2)
+    box((x, y, top + .065 * s), (.17 * s, .17 * s, .08 * s), mat("FFF0A8", .3, .4), .02 * s, (0, 0, .4))
+
+
+def forest_tree(base, h, r, t, seed, cone=False):
+    """もこもこの木。cone = とんがった木"""
+    base = Vector(base)
+    greens = (("8CCB6E", "A8DB80", "73B862"), ("CDBF66", "EBCB78", "B8A85E"), ("4C8296", "5E97A4", "3F6E88"))[t]
+    tube([base, base + Vector((0, 0, h * .8))], .05 * h, mat(("9A6A44", "8E5C42", "4A4468")[t], .8))
+    if cone:
+        for i in range(4):
+            lathe([(r * (1 - i * .20), 0), (r * (.96 - i * .20), .05 * h), (r * .30 * (1 - i * .15), .34 * h), (0, .40 * h)], mat(greens[i % 2 * 2], .95, sheen=.5, bump=.6, scale=9), base + Vector((0, 0, h * (.28 + i * .22))), ripple=.05, waves=9, steps=54)
+        return
+    g = random.Random(seed)
+    for i, (dx, dy, dz, k) in enumerate(((0, 0, .98, 1), (-.72, .1, .76, .74), (.74, .1, .78, .74), (-.30, -.3, 1.26, .72), (.40, -.2, 1.22, .70), (.05, -.5, .74, .66))):
+        q = base + Vector((dx * r, dy * r, dz * h + g.uniform(-.05, .05) * h))
+        puff(q, r * .62 * k, mat(greens[i % 3], .95, sheen=.6, glow=(0, .14, .22)[t], bump=.8, scale=12), 8, .85, seed + i)
+        scatter(q, r * .66 * k, mat(greens[1], .8), 130, r * .05, seed + i)
+
+
+def forest(t):
+    wood, dark, pale, cut = "D29A62", "A56C42", "F1D3A2", "F6DCAE"
+    world(*(("6FC3F0", "F4FBE8", 1.), ("C79BD0", "FFDDAE", .95), ("1C2C64", "5C7CBC", .75))[t])
+    grass = mat(("A9DB78", "D9B870", "38597E")[t], .95, mix=("93CE6C", "C7A462", "31507A")[t], scale=1.2)
+    box((0, 64, -.55), (300, 116, .1), grass, 0)
+    for x, d, r in ((40, 90, 17), (190, 100, 14), (330, 90, 13), (500, 86, 18)):   # 遠くの丘
+        q = P(x, 140, d)
+        ball((q.x, d, -3), r, mat(("B4DF90", "D8B47C", "3F5F8C")[t], .95), (1.7, 1, .50))
+    cloud = mat(("FFFFFF", "FFE0C8", "6E7CBC")[t], .9, glow=(.35, .25, .05)[t])
+    for x, y, d, r in ((210, 70, 90, 5), (344, 52, 90, 5.5), (470, 74, 90, 5.5)):
+        puff(P(x, y, d), r, cloud, 8, .5, seed=int(x), spread=1.6)
+    if t == EVENING:
+        ball(P(300, 104, 170), 5.5, mat("FFE6A8", glow=5), detail=4)
+    if t == NIGHT:
+        stars(90, 150)
+        ball(P(466, 34, 140), 4.6, mat("FFF3CE", glow=6), detail=4)
+        g = random.Random(5)
+        for _ in range(34):                                                      # ほたる
+            ball(P(g.uniform(176, 540), g.uniform(84, 176), g.uniform(8, 12)), g.uniform(.022, .042), mat("FFF08A", glow=26), detail=2)
+    # 小道と、はちの巣のおうち
+    path = mat(("F3DDB0", "EBC690", "6D7BA4")[t], .95)
+    for i in range(9):
+        q = P(268 + math.sin(i * .9) * 5, 0, 10 + i * 1.5)
+        ball((q.x, 10 + i * 1.5, -.52), .55, path, (1.5, 1.2, .10), detail=2)
+    q = P(272, 0, 19)
+    skep((q.x, 19, -.5), 3.5, t)
+    for x, d, h, r, k in ((204, 24, 3.2, 1.6, 1), (344, 25, 3.4, 1.7, 2), (176, 16, 2.6, 1.3, 3), (366, 17, 2.7, 1.35, 4), (440, 15, 2.8, 1.6, 5), (500, 13, 2.6, 1.5, 6), (410, 26, 4.0, 1.7, 7)):
+        q = P(x, 0, d)
+        forest_tree((q.x, d, -.55), h, r, t, k, k in (1, 7))
+    for i in range(26):                                                          # 庭の花
+        g = random.Random(i + 40)
+        x, d = g.choice((g.uniform(180, 236), g.uniform(306, 372), g.uniform(420, 540))), g.uniform(9, 13)
+        q = P(x, 0, d)
+        ball((q.x, d, -.36), .13, mat(("FFFFFF", "FFD84A", "FF9CB4", "FFB24D")[i % 4], .7, glow=(.05, .05, .02)[t]), (1, 1, .7), detail=2)
+
+    # 店: 床板、丸太の柱とはり
+    planks(1.7, 6.3, 0, ("DDAE78", "D3A068", "E6BE8C"))
+    w, c = mat(wood, .6, .1, bump=.25, scale=8, mix="C68B54"), mat(cut, .6)
+    for x in (62, 214, 372):
+        p = P(x, 0, 6.2)
+        log((p.x, 6.2, 0), (p.x, 6.2, 3.3), .085, w, c)
+    log((-3, 6.2, 2.08), (3, 6.2, 2.08), .075, w, c)
+    log((-3, 6.2, .95), (3, 6.2, .95), .06, w, c)
+    for i in range(3):
+        log((-3, 6.24, .18 + i * .27), (3, 6.24, .18 + i * .27), .135, w, c)
+    # 左の丸太のかべ
+    a, b = P(-6, 0, 5.6).x, P(150, 0, 5.6).x
+    box(((a + b) / 2, 5.66, 1.6), (b - a, .08, 3.4), mat(dark, .8), .01)
+    for i in range(14):
+        log((a - .2, 5.62, .10 + i * .235), (b + .05, 5.62, .10 + i * .235), .122, mat(("DDA76E", "D49B60", "E3B27C")[i % 3], .6, .1, bump=.25, scale=8), c)
+
+    # 奥の台
+    c0, c1 = P(150, 0, 5.2).x, P(372, 0, 5.2).x
+    box(((c0 + c1) / 2, 5.2, .43), (c1 - c0, .50, .86), mat("8DBB72", .6), .015)
+    n = 6
+    for i in range(n):
+        x = c0 + (c1 - c0) * (i + .5) / n
+        box((x, 4.94, .43), ((c1 - c0) / n * .84, .03, .70), mat("A5CF88", .6), .012)
+        polygon([(math.cos(k / 6 * math.tau + math.pi / 6) * .10, math.sin(k / 6 * math.tau + math.pi / 6) * .10) for k in range(6)], mat("FFD262", .5), .02, (x, 4.925, .45))
+    box(((c0 + c1) / 2, 5.18, .885), (c1 - c0 + .06, .60, .055), mat(pale, .4, .3), .018)
+    top = .913
+    plate, stump = mat("FFFFFF", .2, .6), mat(wood, .7, bump=.3, scale=10)
+    p = P(186, 0, 5.1)
+    cylinder((p.x, 5.1, top), .19, .12, stump, .015)
+    cylinder((p.x, 5.1, top + .118), .18, .008, c, .003)
+    cake((p.x, 5.1, top + .126), .32, "FFF0CC", HONEY, "FFB03A", .42)
+    p = P(338, 0, 5.1)
+    z = stand((p.x, 5.1, top), .20, .14, plate)
+    pancakes((p.x, 5.1, z), .32)
+    honey_jar((P(214, 0, 5.05).x, 5.05, top), .24, "8DC86E")
+    honey_jar((P(364, 0, 5.05).x, 5.05, top), .24, "FF9C8A")
+
+    # ショーケース
+    def fill(row, q, i):
+        if row == 1:
+            cupcake(q, .115, *(("FFD468", "FFF3DC", "F29A1E"), ("FFFFFF", "D7EBC0", "FFC23C"), ("B9DC92", "FFF3DC", "FFE08C"))[i % 3])
+        elif i % 3 == 0:
+            tart(q, .15, HONEY)
+        elif i % 3 == 1:
+            cake(q, .145, "FFF0CC", (HONEY, "A9D584")[i // 3 % 2], "FFB03A", .5)
+        else:
+            macaron(q, .14, ("FFD468", "B9DC92")[i // 3 % 2])
+    display_case(P(-20, 0, 4.4).x, P(160, 0, 4.4).x, 4.4, .55, "93BF78", wood, "ABD28E", fill, (1.6, 4, 8)[t])
+    p = P(66, 0, 4.42)
+    skep((p.x, 4.42, 1.2), .30, t)
+    for x, s, col in ((96, .30, "FF9C8A"), (120, .26, "8DC86E")):
+        honey_jar((P(x, 0, 4.42).x, 4.42, 1.2), s, col, .35)
+    p = P(146, 0, 4.42)
+    z = stand((p.x, 4.42, 1.198), .12, .08, plate)
+    tart((p.x, 4.42, z), .22, HONEY)
+
+    # 左のかべ: 棚のびんと、かんばん
+    for y in (118, 74):
+        p = P(95, y, 5.42)
+        box(p, (.66, .22, .04), mat(pale, .6), .012)
+        for j in range(4):
+            honey_jar(p + Vector((-.235 + j * .157, -.01, .02)), .155, ("FF9C8A", "8DC86E", "FFF0D0", "7CC0E0")[(j + y // 40) % 4], .4)
+    p = P(146, 88, 5.0)
+    hexa = lambda r: [(math.cos(k / 6 * math.tau) * r, math.sin(k / 6 * math.tau) * r * .88) for k in range(6)]
+    polygon(hexa(.31), mat(dark, .6), .03, p, bevel=.01)
+    polygon(hexa(.275), mat("FFC94A", .45, .3), .04, p, bevel=.01)
+    text("はちみつ", p + Vector((0, -.05, .055)), .122, mat("6B3A18", .8), .001, FONT + FONTFILE)
+    text("カフェ", p + Vector((0, -.05, -.085)), .122, mat("6B3A18", .8), .001, FONT + FONTFILE)
+    for x in (-.14, .14):
+        tube([p + Vector((x, -.015, .22)), p + Vector((x, -.015, 1.2))], .008, mat("E8D3B0", .8), smooth=False)
+    for x, y, d, s, a in ((206, 104, 4.8, .085, 2.7), (398, 34, 4.4, .10, 3.6), (508, 88, 4.2, .085, 2.9), (240, 74, 5.0, .07, .3)):
+        bee3(P(x, y, d), s, a)
+
+    # はちの巣の形のランプと、葉のかざり
+    vine = mat("7DB868", .7)
+    def garland(a, b, sag, n):
+        pt = lambda k: a.lerp(b, k) - Vector((0, 0, sag * 4 * k * (1 - k)))
+        tube([pt(i / 16) for i in range(17)], .009, vine)
+        g = random.Random(n)
+        for i in range(n * 3):
+            q = pt((i + .5) / n / 3)
+            leaf(q, q + Vector((g.uniform(-.07, .07), -.02, g.uniform(-.13, -.05))), .032, mat(("8CCB6E", "73B862", "A8DB80")[i % 3], .6), .1)
+            if i % 4 == 1:
+                for k in range(5):
+                    ball(q + Vector((math.cos(k / 5 * math.tau) * .026, -.05, math.sin(k / 5 * math.tau) * .026)), .026, mat(("FFFFFF", "FFD84A")[i // 4 % 2], .6), (1, .5, 1), detail=2)
+                ball(q + Vector((0, -.065, 0)), .016, mat(("FFC23C", "F29A1E")[i // 4 % 2], .5), detail=2)
+    garland(P(178, 46, 5.0), P(370, 46, 5.0), .16, 10)
+    garland(P(370, 46, 5.0), P(560, 34, 4.5), .15, 10)
+    for x, y, d in ((322, 112, 4.8), (436, 98, 4.4)):
+        p = P(x, y, d)
+        tube([p + Vector((0, 0, .10)), p + Vector((0, 0, 2))], .008, mat("E8D3B0", .8), smooth=False)
+        lathe([(0, -.115), (.075, -.11), (.125, -.02), (.125, .03), (.075, .11), (0, .115)], mat("FFD268", .3, .3, glow=(.9, 5, 10)[t]), p, steps=6)
+        for z, r in ((-.112, .078), (.0, .132), (.112, .078)):
+            tube([p + Vector((math.cos(k / 6 * math.tau) * r, math.sin(k / 6 * math.tau) * r, z)) for k in range(7)], .010, mat(dark, .5), smooth=False)
+        point(p - Vector((0, .22, .10)), "FFD084", (1, 9, 16)[t])
+
+    # 右: 緑のカーテン、ひまわり、切り株のテーブル、枝の小鳥
+    q0, q1 = P(386, 0, 5.4).x, P(430, 0, 5.4).x
+    curtain(q0, q1, .02, 3.2, 5.4, mat("A9D88C", .85, sheen=.4), 4, .045, (1.05, -1))
+    p = P(420, 0, 4.5)
+    pot((p.x, 4.5, 0), .19, .42, mat("FFF3DC", .5, .3))
+    for k in range(3):
+        tube([(p.x + math.cos(i / 20 * math.tau) * .196, 4.5 + math.sin(i / 20 * math.tau) * .196, .18 + k * .06) for i in range(20)], .007, mat(HONEY, .5), closed=True)
+    bush((p.x, 4.5, .36), .34, .50, ("6DB55E", "82C46C", "5CA552"), 22, .055, 3)
+    for i, (dx, dz, r) in enumerate(((-.20, .98, .17), (.17, 1.10, .18), (-.02, .74, .15), (.32, .78, .14), (-.34, .70, .13))):
+        sunflower((p.x + dx * .3, 4.46, .36), (p.x + dx, 4.30 - (dz < .9) * .08, dz), r, i)
+    trunk = mat("A97850", .9, bump=.9, scale=14, mix="93643F")                    # 店の中までのびた木
+    tube([Vector((P(552, 0, 4.9).x, 4.9, -.05)), Vector((P(546, 0, 4.9).x, 4.9, 1.0)), Vector((P(556, 0, 4.9).x, 4.9, 2.6))], .20, trunk)
+    br = [Vector((P(548, 0, 4.9).x, 4.86, 1.30)), P(516, 128, 4.7), P(480, 132, 4.6), P(454, 122, 4.5)]
+    tube(br, .035, trunk)
+    for i in range(22):
+        g = random.Random(i)
+        k = g.uniform(.2, 2.95)
+        q = br[int(k)].lerp(br[int(k) + 1], k % 1)
+        leaf(q, q + Vector((g.uniform(-.14, .10), g.uniform(-.10, .02), g.uniform(-.13, .13))), .045, mat(("8CCB6E", "73B862", "A8DB80")[i % 3], .6), .15)
+    bird(P(498, 128, 4.55), .20, "7CC4EC")
+    bird(P(474, 129, 4.5), .17, "FFC94A", look=1)
+    p = P(486, 0, 3.7)
+    lathe([(0, 0), (.27, 0), (.24, .06), (.215, .30), (.23, .62), (.27, .70), (0, .70)], trunk, (p.x, 3.7, 0), ripple=.05, waves=9, steps=72)
+    cylinder((p.x, 3.7, .69), .31, .05, mat(pale, .5, .2), .02)
+    for k in (.10, .17, .24):
+        tube([(p.x + math.cos(i / 24 * math.tau) * k, 3.7 + math.sin(i / 24 * math.tau) * k, .741) for i in range(24)], .0035, mat("C99A64", .7), closed=True)
+    z = stand((p.x + .10, 3.70, .74), .15, .03, plate)
+    pancakes((p.x + .10, 3.70, z), .26)
+    honey_jar((p.x - .16, 3.62, .74), .24, "FF9C8A")
+    p = P(436, 0, 3.3)
+    mushroom((p.x, 3.3, 0), .17, .46)
+    p = P(88, 0, 3.3)
+    mushroom((p.x, 3.3, 0), .19, .60, "FFB03A")
+
+    sun(((-.35, .55, -.75), (.50, -.80, -.42), (.4, .5, -.8))[t], ("FFF6DC", "FFB35E", "A4B8FF")[t], (3.3, 3.0, .75)[t], 5)
+    area((-1.5, .6, 3.4), (0, 4.5, .9), 2.6, ("FFF8E8", "FFE4C4", "FFE0B4")[t], (68, 62, 62)[t])
+    area((1.9, 1.0, 2.8), (.8, 4.5, .8), 2.0, ("F4FFE4", "FFE0B8", "C4D4FF")[t], (34, 30, 34)[t])
+
+
+SHOPS = {"Sea": sea, "Sakura": sakura, "Castle": castle, "Forest": forest}
+EXPOSURE = {("Sea", DAY): -.22, ("Castle", DAY): -.28, ("Forest", DAY): -.10}                            # 白っぽくなりすぎる昼を少し落とす
 FONTFILE = next(f for f in os.listdir(FONT) if f.lower().endswith((".ttf", ".otf")))
 
 if __name__ == "__main__":

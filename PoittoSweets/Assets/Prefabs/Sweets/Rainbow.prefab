@@ -98,6 +98,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SweetController
   data: {fileID: 11400000, guid: 73c801d439f574aeaa27ecf5b45f4f59, type: 2}
   isMerging: 0
+  glazed: 0
 --- !u!1 &7363340585686777573
 GameObject:
   m_ObjectHideFlags: 0

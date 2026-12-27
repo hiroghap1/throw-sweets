@@ -679,7 +679,7 @@ public static class Playtest
             Debug.Log($"[Playtest] おみせ: 同じお店を押しても閉じない={stay} タイトルから移った={Shops.Current == 0 && !shops.panel.activeSelf} 絵={Look()} 日よけ={FindFirstObjectByType<TitleView>().awningArt.sprite.name}");
 
             // 前から遊んでいる人: 星が足りていれば、タイトルでまとめてお知らせ。途中で閉じても、もう出ない
-            Stars(62);
+            Stars(88);
             Progress.Save("shop_seen", 0);
             StageFlow.Instance.ToTitle();
             yield return Frames(20);
@@ -735,6 +735,12 @@ public static class Playtest
                     yield return Shot(Path.Combine(dir, $"shop{shop}{t}_play.png"), 1080, 1920);
                     if (t == 0) yield return Shot(Path.Combine(dir, $"shop{shop}{t}_ipad.png"), 1536, 2048);
                     Debug.Log($"[Playtest] おみせ {Shops.All[shop].name} 時間={ShopTime.Instance.Now} 絵={Look()}");
+                    if (Shops.All[shop].air != Shops.Air.Leaf) continue;
+                    StageFlow.Instance.Play(34); // はちみつが、森のクロスの上でも見えるか
+                    yield return Frames(40);
+                    yield return Click("StartButton");
+                    yield return Frames(200);
+                    yield return Shot(Path.Combine(dir, $"honey_forest{t}.png"), 1080, 1920);
                 }
             }
             // エンドレスでは、同じお店のまま時間が進む
@@ -1412,16 +1418,43 @@ public static class Playtest
             yield return Frames(60);
             Debug.Log($"[Playtest] はちみつに止まった={honey.Held == first && Away(first) < 0.2f}（まん中から {Away(first):0.00}） 音={Honey.CatchCount - caught}");
 
-            Thrown(2);
-            yield return Frames(90);
-            yield return Shot(Path.Combine(dir, "honey_merge.png"), 1080, 1920);
-            Debug.Log($"[Playtest] はちみつの上で合成={StageFlow.Instance.Merges - merged == 1 && honey.Held != null && honey.Held.data.tier == 3 && Away(honey.Held) < 0.3f}");
-
+            // ちがうお菓子を当てても、先のお菓子が残る
             var held = honey.Held;
             var other = Thrown(1);
             yield return Frames(120);
             yield return Shot(Path.Combine(dir, "honey_other.png"), 1080, 1920);
             Debug.Log($"[Playtest] ちがうお菓子を当てても、先のお菓子が残る={honey.Held == held && Away(held) < Honey.Radius}（まん中から {Away(held):0.00}） 当てたほう=({other.transform.position.x:0.0}, {other.transform.position.z:0.0})");
+            Destroy(other.gameObject);
+            yield return null;
+
+            // 同じものを当てると 2 だんアップ。はちみつは また空いて、できたものは奥へすべる
+            int boosts = Honey.BoostCount;
+            Thrown(2);
+            for (int f = 0; f < 90 && Honey.BoostCount == boosts; f++) yield return null;
+            for (int k = 0; k < 4; k++)
+            {
+                yield return Frames(7);
+                yield return Shot(Path.Combine(dir, $"honey_boost{k}.png"), 1080, 1920);
+            }
+            yield return Frames(120);
+            var made = SweetController.All.Where(s => s.Launched).ToArray();
+            Debug.Log($"[Playtest] 2だんアップ={StageFlow.Instance.Merges - merged == 1 && made.Length == 1 && made[0].data.tier == 4} はちみつが空いた={honey.Held == null} 奥へすべった={made[0].transform.position.z > center.z + 1f}");
+            foreach (var s in made) Destroy(s.gameObject);
+            yield return null;
+
+            // 注文（ティア 5）を飛びこさない: 4 + 4 は 6 でなく、注文の 5 になって届く
+            boosts = Honey.BoostCount;
+            Thrown(4);
+            yield return Frames(60);
+            Thrown(4);
+            yield return Frames(90);
+            Debug.Log($"[Playtest] 注文の品は飛びこさない={Honey.BoostCount == boosts && !StageFlow.Instance.Missing().Any()}");
+            StageFlow.Instance.Play(31);
+            yield return Frames(40);
+            yield return Click("StartButton");
+            yield return Frames(20);
+            honey = FindFirstObjectByType<Honey>();
+            FindFirstObjectByType<InputHandler>().SetAim(0f, 0f);
 
             foreach (int tier in new[] { Honey.MaxTier, Honey.MaxTier + 1 })
             {
@@ -1437,12 +1470,43 @@ public static class Playtest
             // 高く投げて飛びこえる間は、止まらない
             var hand = FindFirstObjectByType<InputHandler>();
             while (hand.spawner.Current == null) yield return null;
-            hand.SetAim(0f, 1f);
+            hand.SetAim(0f, 0.75f);
             yield return Frames(2);
             caught = Honey.CatchCount;
             hand.spawner.Throw(hand.ThrowVelocity(hand.spawner.Current.data.radius));
             yield return Frames(120);
-            Debug.Log($"[Playtest] 飛びこえると止まらない={Honey.CatchCount == caught}");
+            Debug.Log($"[Playtest] 高く投げて飛びこえると止まらない={Honey.CatchCount == caught} 止まったところ z={SweetController.All.Where(s => s.Launched).Select(s => s.transform.position.z).DefaultIfEmpty(-9f).Max():0.0}");
+
+            // 最初の高さのまま投げると、はちみつに落ちる
+            StageFlow.Instance.Play(31);
+            yield return Frames(40);
+            yield return Click("StartButton");
+            hand = FindFirstObjectByType<InputHandler>();
+            while (hand.spawner.Current == null) yield return null;
+            yield return Frames(4);
+            yield return Shot(Path.Combine(dir, "honey_first.png"), 1080, 1920);
+            hand.spawner.Throw(hand.ThrowVelocity(hand.spawner.Current.data.radius));
+            yield return Frames(120);
+            Debug.Log($"[Playtest] そのまま投げても はちみつに止まる={FindFirstObjectByType<Honey>().Held != null}");
+
+            // ハチは 1 ぴきだけ。お菓子が止まったはちみつへ飛んでいく
+            StageFlow.Instance.Play(34);
+            yield return Frames(40);
+            yield return Click("StartButton");
+            yield return Frames(20);
+            int bees = Honey.All.Count(h => h.bee.gameObject.activeSelf);
+            var target = Honey.All.OrderByDescending(h => h.transform.position.x).First();
+            Vector3 home = Honey.All.First(h => h.bee.gameObject.activeSelf).bee.position;
+            SweetData small = MergeSystem.Instance.tiers[2];
+            Instantiate(small.prefab, target.transform.position + new Vector3(0f, small.radius, -0.3f), Quaternion.identity).GetComponent<SweetController>().OnLaunched();
+            for (int k = 0; k < 3; k++)
+            {
+                yield return Frames(14);
+                yield return Shot(Path.Combine(dir, $"honey_bee{k}.png"), 1080, 1920);
+            }
+            yield return Frames(80);
+            Vector3 now = Honey.All.First(h => h.bee.gameObject.activeSelf).bee.position;
+            Debug.Log($"[Playtest] ハチの数={bees} 止まったはちみつへ移った={target.Held != null && Mathf.Abs(now.z - target.transform.position.z) < 0.9f && Mathf.Abs(home.z - target.transform.position.z) > 1.2f} (奥行き {home.z:0.0} → {now.z:0.0})");
         }
 
         // タイトル → あそびかた → （はじめての人は）ステージ 1 のお手本 → 投げる → 合わせる

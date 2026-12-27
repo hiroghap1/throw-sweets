@@ -8,7 +8,7 @@ import random
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 W, H = 548., 899.74
 SPAN = .8                                                                        # 奥行き 1m のところで、絵の幅に入る長さ

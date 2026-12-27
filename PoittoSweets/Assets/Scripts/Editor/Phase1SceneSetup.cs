@@ -1435,28 +1435,29 @@ public static class Phase1SceneSetup
     private static void BuildShopPicker(GameObject hud, ShopPicker shops, Material scoreFont)
     {
         var mid = new Vector2(0.5f, 0.5f);
-        var (veil, inner, _) = CreatePanel(hud, "ShopPanel", "Shop", Shops.Title, new Vector2(860, 1330), scoreFont);
+        var (veil, inner, _) = CreatePanel(hud, "ShopPanel", "Shop", Shops.Title, new Vector2(860, 1446), scoreFont);
         shops.panel = veil.gameObject;
         shops.card = (RectTransform)inner.parent;
-        shops.card.anchoredPosition = new Vector2(0, -60); // 上に座る猫の耳が切れないように
-        shops.cat = CreateCat(shops.card, "Cat", 0, new Vector2(0.5f, 1f), new Vector2(0, -8), 340, pet: true);
+        shops.card.anchoredPosition = new Vector2(0, -84); // 上に座る猫の耳が切れないように
+        shops.cat = CreateCat(shops.card, "Cat", 0, new Vector2(0.5f, 1f), new Vector2(0, -8), 300, pet: true);
         shops.tileHere = LoadPanel("TileHoney");
         shops.tileOther = LoadPanel("TileRose");
         shops.tagHere = LoadPanel("ButtonCaramel");
         shops.tagGo = LoadPanel("ButtonGreen");
         shops.cards = Shops.All.Select((s, i) =>
         {
-            Image tile = CreatePuff(inner, $"Shop{i}", "TileRose", mid, new Vector2((i % 2 * 2 - 1) * 186, 336 - i / 2 * 400), new Vector2(356, 384));
-            Image picture = CreateImage(tile.transform, "Picture", ShopPicture(s), mid, new Vector2(0, 66), new Vector2(328, 224), Image.Type.Simple);
-            var name = CreateText(tile.transform, "Name", s.name, 34, mid, new Vector2(0, -76), new Vector2(336, 48), HudBrown);
+            bool alone = i == Shops.All.Length - 1 && i % 2 == 0; // 最後の 1 つがあまったら、まん中に置く
+            Image tile = CreatePuff(inner, $"Shop{i}", "TileRose", mid, new Vector2(alone ? 0 : (i % 2 * 2 - 1) * 186, 434 - i / 2 * 312), new Vector2(356, 300));
+            Image picture = CreateImage(tile.transform, "Picture", ShopPicture(s), mid, new Vector2(0, 50), new Vector2(272, 186), Image.Type.Simple);
+            var name = CreateText(tile.transform, "Name", s.name, 33, mid, new Vector2(0, -63), new Vector2(330, 46), HudBrown);
             name.textWrappingMode = TextWrappingModes.NoWrap;
-            FitText(name, 26, 34);
-            RectTransform locked = CreateRect(tile.transform, "Locked", mid, new Vector2(0, -18), new Vector2(330, 280));
-            CreateImage(locked, "Lock", PanelPath("Lock"), mid, new Vector2(0, 90), Vector2.one * 124, Image.Type.Simple);
-            Image pill = CreatePuff(locked, "Pill", "ButtonGray", mid, new Vector2(0, -114), new Vector2(226, 68));
+            FitText(name, 26, 33);
+            RectTransform locked = CreateRect(tile.transform, "Locked", mid, new Vector2(0, -18), new Vector2(330, 240));
+            CreateImage(locked, "Lock", PanelPath("Lock"), mid, new Vector2(0, 68), Vector2.one * 112, Image.Type.Simple);
+            Image pill = CreatePuff(locked, "Pill", "ButtonGray", mid, new Vector2(0, -94), new Vector2(216, 58));
             CreateText(pill.transform, "Left", Shops.Left, 34, mid, new Vector2(-62, 2), new Vector2(90, 54), HudCream).textWrappingMode = TextWrappingModes.NoWrap;
             CreateImage(pill.transform, "Star", PanelPath("StarOn"), mid, new Vector2(4, 3), Vector2.one * 48, Image.Type.Simple);
-            Image tag = CreateSmallButton(tile.transform, "Tag", Shops.Here, "Green", new Vector2(0, -132), new Vector2(226, 68), 34, null);
+            Image tag = CreateSmallButton(tile.transform, "Tag", Shops.Here, "Green", new Vector2(0, -112), new Vector2(216, 58), 32, null);
             AddButton(tile, shops.Choose, i);
             return new ShopPicker.Card
             {
@@ -1464,10 +1465,10 @@ public static class Phase1SceneSetup
                 need = CreateText(pill.transform, "Need", "60", 38, mid, new Vector2(62, 2), new Vector2(80, 54), HudCream),
             };
         }).ToArray();
-        shops.note = CreateText(inner, "Note", Shops.Pick, 42, mid, new Vector2(0, -336), new Vector2(700, 116), HudBrown);
+        shops.note = CreateText(inner, "Note", Shops.Pick, 42, mid, new Vector2(0, -410), new Vector2(700, 112), HudBrown);
         FitText(shops.note, 30, 42);
-        CreateImage(inner, "Star", PanelPath("StarOn"), mid, new Vector2(-44, -446), Vector2.one * 76, Image.Type.Simple);
-        shops.total = CreateText(inner, "Total", "60", 56, mid, new Vector2(44, -448), new Vector2(110, 76), HudBrown);
+        CreateImage(inner, "Star", PanelPath("StarOn"), mid, new Vector2(-44, -512), Vector2.one * 72, Image.Type.Simple);
+        shops.total = CreateText(inner, "Total", "60", 56, mid, new Vector2(44, -514), new Vector2(110, 76), HudBrown);
         veil.gameObject.SetActive(false);
     }
 
@@ -1526,7 +1527,7 @@ public static class Phase1SceneSetup
         veil.gameObject.SetActive(false);
 
         // 読む画面: どこを押しても次へ
-        var (cover, page, title) = CreatePanel(hud, "StoryPanel", "Shop", Stories.Of(0), new Vector2(860, 1330), scoreFont);
+        var (cover, page, title) = CreatePanel(hud, "StoryPanel", "Story", Stories.Of(0), new Vector2(860, 1330), scoreFont);
         FitText(title, 40, 76);
         book.panel = cover.gameObject;
         book.card = (RectTransform)page.parent;
@@ -2290,6 +2291,7 @@ public static class Phase1SceneSetup
         fx.glows = CreateParticles(go.transform, "Glows", "Glow", AnimationCurve.EaseInOut(0f, 1f, 1f, 0.2f), 0.10f, 21);
         var steady = new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.08f, 1f), new Keyframe(0.9f, 1f), new Keyframe(1f, 0f));
         fx.petals = CreateParticles(go.transform, "Petals", "Petal", steady, 0f, -65); // 奥のケーキより手前、お菓子より後ろ
+        fx.leaves = CreateParticles(go.transform, "Leaves", "Leaf", steady, 0f, -65);
         fx.bubbles = CreateParticles(go.transform, "Bubbles", "Bubble", steady, 0f, -65);
         fx.stars = CreateParticles(go.transform, "Stars", "Star", new AnimationCurve(new Keyframe(0f, 0.3f), new Keyframe(0.25f, 1f), new Keyframe(1f, 0f)), 0.22f, 22);
     }
@@ -2313,7 +2315,7 @@ public static class Phase1SceneSetup
         sizeOver.enabled = true;
         sizeOver.size = new ParticleSystem.MinMaxCurve(1f, size);
         var drag = ps.limitVelocityOverLifetime;
-        drag.enabled = name is not ("Flash" or "Rays" or "Petals" or "Bubbles");
+        drag.enabled = name is not ("Flash" or "Rays" or "Petals" or "Leaves" or "Bubbles");
         drag.drag = 1.6f;
         var color = ps.colorOverLifetime;
         color.enabled = true;

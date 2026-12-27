@@ -73,7 +73,7 @@ def make_effects(n=128):
 
 
 def drifters(fx):
-    """お店の中をただようもの: 桜の花びらと、海辺のあわ"""
+    """お店の中をただようもの: 桜の花びらと、海辺のあわ、森の葉っぱ"""
     n = 128
     y, x = (np.mgrid[0:n, 0:n].astype(np.float32) + .5) / n * 2 - 1
     d = np.minimum(np.hypot(x / .52, (y - .12) / .80), 9)                          # 花びら: 細長い丸に、先の切れこみ
@@ -81,6 +81,13 @@ def drifters(fx):
     k = np.clip((y + .8) / 1.6, 0, 1)[..., None]
     petal = np.array([255, 226, 236], np.float32) * (1 - k) + np.array([250, 158, 188], np.float32) * k
     cv2.imwrite(str(fx / "Petal.png"), rgba(petal, a))
+    half = .50 * np.clip(1 - np.abs((y - .10) / .86) ** 2.2, 0, 1) ** .8           # 葉っぱ: 先のとがった丸に、まん中のすじ
+    a = np.clip((half - np.abs(x)) * 30, 0, 1)
+    leaf = np.array([196, 230, 132], np.float32) * (1 - k) + np.array([122, 190, 96], np.float32) * k
+    leaf = leaf * (1 - .10 * (x > 0)[..., None])
+    vein = np.maximum(np.exp(-(x / .035) ** 2), np.exp(-(((np.abs(x) * .8 + y) * 3.2 % 1 - .5) / .09) ** 2) * .5)[..., None]
+    leaf = leaf + (np.array([236, 250, 200], np.float32) - leaf) * vein * .75
+    cv2.imwrite(str(fx / "Leaf.png"), rgba(leaf, a))
     r = np.hypot(x, y)
     rim = np.exp(-((r - .82) / .07) ** 2) * .85 + np.clip((.82 - r) * 30, 0, 1) * (.10 + .30 * np.clip(r / .82, 0, 1) ** 4)
     shine = np.exp(-(((x + .36) / .16) ** 2 + ((y + .40) / .11) ** 2)) + .5 * np.exp(-(((x - .42) / .10) ** 2 + ((y - .44) / .08) ** 2))

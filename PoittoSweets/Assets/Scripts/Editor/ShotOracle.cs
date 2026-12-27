@@ -22,7 +22,7 @@ public static class ShotOracle
         public GameObject go;
         public Rigidbody rb;
         public SweetData data;
-        public bool touched, thrown;
+        public bool touched, thrown, glazed;
         public float scale, from, age;
         public Vector3 pos;
     }
@@ -124,7 +124,7 @@ public static class ShotOracle
         b.go.SetActive(true);
         b.rb.maxDepenetrationVelocity = 1f;
         b.rb.linearVelocity = velocity;
-        (b.scale, b.from, b.age, b.touched, b.thrown, b.pos) = (from, from, 0f, false, false, pos);
+        (b.scale, b.from, b.age, b.touched, b.thrown, b.glazed, b.pos) = (from, from, 0f, false, false, false, pos);
         return b;
     }
 
@@ -142,6 +142,7 @@ public static class ShotOracle
             {
                 var b = Take(s.data, s.transform.position, s.GetComponent<Rigidbody>().linearVelocity, 1f);
                 b.touched = true;
+                b.glazed = s.glazed;
                 balls.Add(b);
             }
         foreach (var o in Obstacle.All)
@@ -193,7 +194,7 @@ public static class ShotOracle
             {
                 var (center, held) = pools[i];
                 if (held != null && (!balls.Contains(held) || !Honey.Keeps(center, held.pos, held.data.tier))) held = null;
-                held ??= balls.FirstOrDefault(b => Honey.Catches(center, b.pos, b.data.radius * b.scale, b.data.tier));
+                held ??= balls.FirstOrDefault(b => !b.glazed && Honey.Catches(center, b.pos, b.data.radius * b.scale, b.data.tier));
                 if (held != null) held.rb.linearVelocity = Honey.Pull(center, held.pos, held.rb.linearVelocity, Step);
                 pools[i] = (center, held);
             }
@@ -226,9 +227,12 @@ public static class ShotOracle
                     if (a.data.tier != b.data.tier && a.data.tier != 0 && b.data.tier != 0 || a.data.tier == 0 && b.data.tier == 0) continue;
                     SweetData from = a.data.tier == 0 ? b.data : a.data;
                     if (from.tier >= tiers.Length) continue;
-                    SweetData next = tiers[from.tier];
+                    bool honey = pools.Any(p => p.held == a || p.held == b);
+                    bool ordered = orders.TryGetValue(from.tier + 1, out int want) && want > 0;
+                    SweetData next = tiers[honey && !ordered && from.tier <= Honey.MaxTier ? from.tier + 1 : from.tier];
                     Vector3 mid = (a.pos + b.pos) * 0.5f, v = (a.rb.linearVelocity + b.rb.linearVelocity) * 0.5f;
                     v.y = Mathf.Min(v.y, 0f);
+                    if (honey) v.z = Mathf.Max(v.z, Honey.SlipSpeed);
                     Drop(a); Drop(b);
                     balls.RemoveAt(j); balls.RemoveAt(i);
                     if (orders.TryGetValue(next.tier, out int n) && n > 0)
@@ -236,7 +240,12 @@ public static class ShotOracle
                         orders[next.tier]--;
                         value += Worth(next.tier) * 3f + 50f;
                     }
-                    else balls.Add(Take(next, mid, v, from.radius / next.radius));
+                    else
+                    {
+                        Ball made = Take(next, mid, v, from.radius / next.radius);
+                        made.glazed = honey;
+                        balls.Add(made);
+                    }
                     foreach (var k in blocks)
                     {
                         if (k.gone || k.source is not GiftBox box || k.left == 0 || (k.go.transform.position - mid).magnitude > next.radius + GiftBox.Size + 0.55f) continue;

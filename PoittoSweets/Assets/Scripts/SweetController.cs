@@ -10,6 +10,9 @@ public class SweetController : MonoBehaviour
     /// <summary>合体の途中。ライン越えにも、点線のじゃまにも数えない</summary>
     [HideInInspector] public bool isMerging;
 
+    /// <summary>はちみつの上で合わさってできた。つるつるなので、もうはちみつには止まらない</summary>
+    [HideInInspector] public bool glazed;
+
     /// <summary>にじいろマカロン。どのお菓子とも合体する</summary>
     public bool Wild => data.tier == 0;
 
@@ -64,7 +67,7 @@ public class SweetController : MonoBehaviour
     private void Update()
     {
         // 飛んでいる間、キラキラの尾を引く
-        if (Launched && !touched && thrown && TimeSinceLaunch < 1.4f && MergeEffect.Instance != null && rb.linearVelocity.sqrMagnitude > 9f)
+        if (Launched && (!touched && thrown && TimeSinceLaunch < 1.4f || glazed && TimeSinceLaunch < 1.1f) && MergeEffect.Instance != null && rb.linearVelocity.sqrMagnitude > (glazed ? 1f : 9f))
             for (trail += Time.deltaTime; trail > 0.025f; trail -= 0.025f) MergeEffect.Instance.Trail(transform.position, data.radius, Camera.main);
 
         // 万一カウンター外へ落ちたときの保険

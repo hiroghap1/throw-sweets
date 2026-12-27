@@ -312,3 +312,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SweetController
   data: {fileID: 11400000, guid: 55cef65ef07e5449c87016ca7a55abfe, type: 2}
   isMerging: 0
+  glazed: 0

@@ -22,10 +22,13 @@ public class MergeSystem : MonoBehaviour
         if (from.tier >= tiers.Length) return;
 
         a.isMerging = b.isMerging = true;
-        SweetData next = tiers[from.tier]; // tier は 1 始まりのため [tier] が次ティア
+        Honey honey = Honey.Under(a) ?? Honey.Under(b);
+        bool boost = honey != null && from.tier <= Honey.MaxTier && !Ordered(from.tier + 1); // はちみつの上では 2 だん進む
+        SweetData next = tiers[boost ? from.tier + 1 : from.tier]; // tier は 1 始まりのため [tier] が次ティア
         Vector3 mid = (a.transform.position + b.transform.position) * 0.5f;
         Vector3 velocity = (a.GetComponent<Rigidbody>().linearVelocity + b.GetComponent<Rigidbody>().linearVelocity) * 0.5f;
         velocity.y = Mathf.Min(velocity.y, 0f);
+        if (honey != null) velocity.z = Mathf.Max(velocity.z, Honey.SlipSpeed);
         float startScale = from.radius / next.radius;
         Destroy(a.gameObject);
         Destroy(b.gameObject);
@@ -33,6 +36,7 @@ public class MergeSystem : MonoBehaviour
         if (UiFx.Instance != null) UiFx.Instance.Praise(combo, UiFx.Instance.FromWorld(mid + Camera.main.transform.up * (next.radius * 1.5f), Camera.main));
         if (MergeEffect.Instance != null) MergeEffect.Instance.Play(mid, next.radius, next.tier, Camera.main);
         SoundPlayer.Merge(next.tier);
+        if (boost) honey.Celebrate(mid);
         Biggest = Mathf.Max(Biggest, next.tier);
         Zukan.OnMet(next, true);
         GiftBox.OnMerged(mid, next.radius);
@@ -41,7 +45,16 @@ public class MergeSystem : MonoBehaviour
             StageFlow.Instance.OnMerged(next, combo);
             if (StageFlow.Instance.TryDeliver(next, mid)) return; // 注文の品は届けるので、カウンターには置かない
         }
-        Appear(next, mid, velocity, startScale);
+        Appear(next, mid, velocity, startScale, honey != null);
+    }
+
+    // 注文にまだ残っているお菓子か。飛びこして作ってしまわないように
+    private static bool Ordered(int tier)
+    {
+        if (StageFlow.Stage == null) return false;
+        foreach (var (wanted, _) in StageFlow.Instance.Missing())
+            if (wanted == tier) return true;
+        return false;
     }
 
     /// <summary>パーティーのボーナス点。一番大きいケーキができたとき / その 1 つ手前のケーキが、奥のケーキに届いたとき</summary>
@@ -113,13 +126,14 @@ public class MergeSystem : MonoBehaviour
     }
 
     /// <summary>お菓子をカウンターに出し、startScale 倍から等倍へふくらませる（合成と、箱が開いたとき）</summary>
-    public void Appear(SweetData data, Vector3 pos, Vector3 velocity, float startScale) => StartCoroutine(SpawnMerged(data, pos, velocity, startScale));
+    public void Appear(SweetData data, Vector3 pos, Vector3 velocity, float startScale, bool glazed = false) => StartCoroutine(SpawnMerged(data, pos, velocity, startScale, glazed));
 
-    private IEnumerator SpawnMerged(SweetData next, Vector3 pos, Vector3 velocity, float startScale)
+    private IEnumerator SpawnMerged(SweetData next, Vector3 pos, Vector3 velocity, float startScale, bool glazed)
     {
         GameObject go = Instantiate(next.prefab, pos, Quaternion.identity);
         var made = go.GetComponent<SweetController>();
         made.OnLaunched();
+        made.glazed = glazed;
         bool leaves = next.tier == tiers.Length && StageFlow.Freeplay;
         made.isMerging = leaves; // 飛んでいくまでの間、ほかのものとは合体しない
         var face = go.GetComponentInChildren<SweetFace>();
