@@ -67,7 +67,7 @@ public class PauseMenu : MonoBehaviour
         Back();
     }
 
-    /// <summary>パネルの × と、Android の「戻る」。1 つ前へ戻る: プレゼント・ずかん・あそびかた・相方選び・スタンプカード → 閉じる、メニュー → 再開、遊んでいる間 → メニュー、説明・結果 → 選択、選択 → タイトル、タイトル → アプリを閉じる</summary>
+    /// <summary>パネルの × と、Android の「戻る」。1 つ前へ戻る: プレゼント・ずかん・あそびかた・相方選び・スタンプカード・おみせ → 閉じる、メニュー → 再開、遊んでいる間 → メニュー、説明・結果 → 選択、選択 → タイトル、タイトル → アプリを閉じる</summary>
     public void Back()
     {
         var flow = StageFlow.Instance;
@@ -79,6 +79,7 @@ public class PauseMenu : MonoBehaviour
         else if (title.howToPanel.activeSelf) title.CloseHowTo();
         else if (title.picker.panel.activeSelf) title.picker.Close();
         else if (title.stamps.panel.activeSelf) title.stamps.Close();
+        else if (title.shops.panel.activeSelf) title.shops.Close();
         else if (IsPaused) Resume();
         else if (StageFlow.Current == StageFlow.Title) Application.Quit();
         else if (StageFlow.Current == StageFlow.Select) flow.ToTitle();

@@ -73,6 +73,13 @@ public static class Playtest
                 EditorApplication.Exit(0);
                 yield break;
             }
+            if (Arg("-playtestOnly") == "shops")
+            {
+                DontDestroyOnLoad(gameObject);
+                yield return CheckShops(dir);
+                EditorApplication.Exit(0);
+                yield break;
+            }
             if (Arg("-playtestOnly") == "pet")
             {
                 DontDestroyOnLoad(gameObject);
@@ -199,6 +206,7 @@ public static class Playtest
             yield return CheckPartner(dir);
             yield return CheckPet(dir);
             yield return CheckDaily(dir);
+            yield return CheckShops(dir);
             yield return CheckZukan(dir); // 記録を書きかえるので最後に
             EditorApplication.Exit(0);
         }
@@ -257,6 +265,165 @@ public static class Playtest
                 var flow = StageFlow.Instance;
                 Debug.Log($"[Playtest] 結果の画面 {name}: 得点={flow.resultScore.text}（{GameManager.Instance.scoreText.text}） {flow.resultInfo.text} / {flow.resultBoxTitle.text} {flow.resultBoxName.text} {string.Join(" ", flow.resultSlots.Where(s => s.count.isActiveAndEnabled).Select(s => s.count.text))} ファンファーレ={SoundPlayer.ClearCount - fanfare}");
             }
+        }
+
+        // お店: 星が足りないと開かない → クリアで開いてお知らせ → 選ぶと背景が変わり、次に起動してもそのまま
+        private static IEnumerator CheckShops(string dir)
+        {
+            static void Stars(int total) // 合計がこの数になるように、1 面から 3 つずつ
+            {
+                for (int i = 1; i <= Stages.All.Length; i++) Progress.Save($"stars_{i}", Mathf.Clamp(total - (i - 1) * 3, 0, 3));
+            }
+            static string Look()
+            {
+                var block = new MaterialPropertyBlock();
+                ShopTime.Instance.backdrop.GetPropertyBlock(block);
+                string room = block.GetTexture("_MainTex").name;
+                ShopTime.Instance.clothTile.GetPropertyBlock(block);
+                return $"{room}/{block.GetTexture("_MainTex").name}";
+            }
+            Progress.Save("star_total", Progress.Load("gifts") * Items.StarsPerGift); // ここで増やす星では、プレゼントを開けない
+            Progress.Save("shop", 0);
+            Progress.Save("shop_seen", 0);
+            Progress.Save("howto_done", 0);
+            Stars(0);
+            Shops.Announce = true;
+            StageFlow.Instance.ToTitle();
+            yield return Frames(150);
+            Debug.Log($"[Playtest] おみせ: はじめての人には出さない={!FindFirstObjectByType<TitleView>().shopButton.activeSelf}");
+            yield return Shot(Path.Combine(dir, "shop_first.png"), 1080, 1920);
+            Progress.Save("howto_done", 1);
+            Stars(12);
+            StageFlow.Instance.ToTitle();
+            yield return Frames(150);
+            var shops = StageFlow.Instance.shops;
+            Debug.Log($"[Playtest] おみせ: 星12 札={shops.mark.activeSelf} {shops.markText.text}（あと3） 勝手に開かない={!shops.panel.activeSelf}");
+            yield return Shot(Path.Combine(dir, "shop_title.png"), 1080, 1920);
+            yield return Shot(Path.Combine(dir, "shop_title_iphone.png"), 1179, 2556);
+            yield return Click("TitleShopButton");
+            yield return Frames(40);
+            yield return Shot(Path.Combine(dir, "shop_locked.png"), 1080, 1920);
+            yield return Click("Shop2");
+            yield return Frames(30);
+            Debug.Log($"[Playtest] おみせ: 開いていないお店は選べない={Shops.Current == 0 && shops.panel.activeSelf} ことば={shops.note.text}");
+            yield return Click("ShopClose");
+            yield return Frames(3);
+            Closed("おみせ → タイトル", !shops.panel.activeSelf && StageFlow.Current == StageFlow.Title);
+
+            // ステージをクリアして 15 こに届くと、結果の画面で開く
+            StageFlow.Instance.Play(5);
+            yield return Frames(40);
+            yield return Click("StartButton");
+            GameManager.Instance.End(true, "CLEAR!");
+            shops = StageFlow.Instance.shops;
+            for (int f = 0; f < 1500 && !shops.panel.activeSelf; f++) yield return null;
+            bool hidden = shops.cards[1].locked.gameObject.activeSelf;
+            yield return Frames(30);
+            yield return Shot(Path.Combine(dir, "shop_open0.png"), 1080, 1920);
+            for (int f = 0; f < 200 && shops.cards[1].locked.gameObject.activeSelf; f++) yield return null;
+            yield return Frames(14);
+            yield return Shot(Path.Combine(dir, "shop_open1.png"), 1080, 1920);
+            yield return Frames(60);
+            yield return Shot(Path.Combine(dir, "shop_open2.png"), 1179, 2556);
+            Debug.Log($"[Playtest] おみせ: 星{Progress.TotalStars} クリアで開いた={shops.panel.activeSelf} はじめは かぎつき={hidden} かぎが外れた={!shops.cards[1].locked.gameObject.activeSelf} ことば={shops.note.text.Replace("\n", "")} お知らせずみ={Shops.Seen}");
+            string old = Look();
+            yield return Click("Shop1");
+            yield return Frames(52);
+            yield return Shot(Path.Combine(dir, "shop_change0.png"), 1080, 1920);
+            yield return Frames(90);
+            yield return Shot(Path.Combine(dir, "shop_change1.png"), 1080, 1920);
+            Debug.Log($"[Playtest] おみせ: 選んだ={Shops.Current} 閉じた={!shops.panel.activeSelf} 結果の画面に戻る={StageFlow.Instance.resultPanel.activeSelf} 絵 {old} → {Look()}");
+            yield return Click("ResultClose");
+            yield return Frames(30);
+            yield return Shot(Path.Combine(dir, "shop_select.png"), 1080, 1920);
+            Debug.Log($"[Playtest] おみせ: 選択の画面でも同じお店={Look()}");
+
+            // タイトルから移る。同じお店を押しても閉じない
+            StageFlow.Instance.ToTitle();
+            yield return Frames(150);
+            shops = StageFlow.Instance.shops;
+            yield return Click("TitleShopButton");
+            yield return Frames(30);
+            yield return Click("Shop1");
+            yield return Frames(20);
+            bool stay = shops.panel.activeSelf && Shops.Current == 1;
+            yield return Click("Shop0");
+            yield return Frames(66);
+            yield return Shot(Path.Combine(dir, "shop_move0.png"), 1179, 2556);
+            yield return Frames(120);
+            Debug.Log($"[Playtest] おみせ: 同じお店を押しても閉じない={stay} タイトルから移った={Shops.Current == 0 && !shops.panel.activeSelf} 絵={Look()} 日よけ={FindFirstObjectByType<TitleView>().awningArt.sprite.name}");
+
+            // 前から遊んでいる人: 星が足りていれば、タイトルでまとめてお知らせ。途中で閉じても、もう出ない
+            Stars(62);
+            Progress.Save("shop_seen", 0);
+            StageFlow.Instance.ToTitle();
+            yield return Frames(20);
+            shops = StageFlow.Instance.shops;
+            Debug.Log($"[Playtest] おみせ: 札={shops.markText.text}");
+            for (int f = 0; f < 600 && !shops.panel.activeSelf; f++) yield return null;
+            yield return Frames(400);
+            yield return Shot(Path.Combine(dir, "shop_all.png"), 1080, 1920);
+            yield return Shot(Path.Combine(dir, "shop_all_iphone.png"), 1179, 2556);
+            yield return Shot(Path.Combine(dir, "shop_all_ipad.png"), 1536, 2048);
+            Debug.Log($"[Playtest] おみせ: 自分で開いた={shops.panel.activeSelf} 全部開いた={shops.cards.All(c => !c.locked.gameObject.activeSelf)} 札が消えた={!shops.mark.activeSelf}");
+            yield return Click("ShopClose");
+            yield return Frames(200);
+            Debug.Log($"[Playtest] おみせ: もう出ない={!shops.panel.activeSelf}");
+            Progress.Save("shop_seen", 1);
+            StageFlow.Instance.ToTitle();
+            shops = null;
+            for (int f = 0; f < 600 && !(shops != null && shops.panel.activeSelf); f++)
+            {
+                yield return null;
+                shops = StageFlow.Instance.shops;
+            }
+            yield return Frames(20);
+            yield return Click("ShopClose"); // かぎが外れる前に閉じる
+            yield return Frames(20);
+            yield return Click("TitleShopButton");
+            yield return Frames(20);
+            Debug.Log($"[Playtest] おみせ: 途中で閉じても開いている={shops.cards.All(c => !c.locked.gameObject.activeSelf)} お知らせずみ={Shops.Seen}");
+            yield return Click("ShopClose");
+            Shops.Announce = false;
+
+            // すべてのお店 × 時間
+            for (int shop = 0; shop < Shops.All.Length; shop++)
+            {
+                Shops.Current = shop;
+                for (int t = 0; t < 3; t++)
+                {
+                    ShopTime.Forced = t;
+                    StageFlow.Instance.ToTitle();
+                    yield return Frames(170);
+                    yield return Shot(Path.Combine(dir, $"shop{shop}{t}_title.png"), 1179, 2556);
+                    ShopTime.Forced = -1;
+                    StageFlow.Instance.Play(5 + t * 10);
+                    yield return Frames(40);
+                    yield return Click("StartButton");
+                    for (int k = 1; k <= 7; k++)
+                    {
+                        SweetData d = MergeSystem.Instance.tiers[k - 1];
+                        float x = (k % 3 - 1) * 1.1f, z = 6.4f - k * 0.75f;
+                        Instantiate(d.prefab, new Vector3(x, InputHandler.SurfaceY(z) + d.radius, z), Quaternion.identity).GetComponent<SweetController>().OnLaunched();
+                    }
+                    yield return Frames(100);
+                    yield return Shot(Path.Combine(dir, $"shop{shop}{t}_play.png"), 1080, 1920);
+                    if (t == 0) yield return Shot(Path.Combine(dir, $"shop{shop}{t}_ipad.png"), 1536, 2048);
+                    Debug.Log($"[Playtest] おみせ {Shops.All[shop].name} 時間={ShopTime.Instance.Now} 絵={Look()}");
+                }
+            }
+            // エンドレスでは、同じお店のまま時間が進む
+            StageFlow.Instance.Play(StageFlow.Endless);
+            yield return Frames(40);
+            string begin = Look();
+            for (int i = 0; i < ShopTime.ThrowsPerTime; i++) StageFlow.Instance.OnThrown();
+            yield return Frames(400);
+            Debug.Log($"[Playtest] おみせ: エンドレスの時間 {begin} → {Look()}");
+            Stars(20); // 星の記録が足りなければ、はじめのお店に戻る
+            StageFlow.Instance.ToTitle();
+            yield return Frames(20);
+            Debug.Log($"[Playtest] おみせ: 星20 で お城は開いていない → {Look()}");
+            Shops.Current = 0;
         }
 
         // ステージ選択のページ: 星が足りないうちは開かない → 足りると開いて、自動でそのページになる

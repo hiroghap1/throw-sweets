@@ -29,6 +29,7 @@ CARDS = {
     "Select": (900, 1500, 30, (0, 176, 808, 1280)),
     "Gift": (760, 1120, 30, (0, 176, 668, 900)),
     "HowTo": (860, 1500, 30, (0, 176, 768, 1280)),
+    "Shop": (860, 1330, 30, (0, 176, 768, 1110)),
     "Strip": (900, 178, 15, (0, 20, 856, 138)),
     "Order": (520, 210, 15, (0, 62, 478, 130)),
     "Next": (200, 245, 14, (0, 70, 162, 157)),
@@ -43,6 +44,7 @@ STRAWBERRY = ((250, 132, 146), (226, 74, 100))                                  
 GREEN = ((158, 224, 184), (92, 186, 138))
 CARAMEL = ((255, 210, 144), (236, 158, 84))
 GRAY = ((222, 208, 200), (180, 162, 154))
+BLUE = ((160, 214, 244), (92, 168, 224))
 ROSE = ((255, 236, 232), (255, 204, 206))                                        # うすいピンクのクッション
 HONEY = ((255, 242, 212), (252, 214, 158))
 GOLD = ((255, 236, 140), (255, 184, 50))
@@ -363,7 +365,7 @@ def stamp():
     c.save("Stamp")
 
 
-def awning():
+def awning(name="Awning", stripe=((255, 158, 172), (250, 128, 148))):
     """タイトルの上に下がる、お店の日よけ。ふちはふっくらした半円"""
     n, wide, h = 11, 112, 560
     c = Canvas(n * wide, h, 1., 0)
@@ -377,9 +379,9 @@ def awning():
     for i in range(n):
         cx = (i - (n - 1) / 2) * wide
         body = c.cut(np.abs(c.x - cx) - r + .5) * (c.y < bottom - r) + c.cut(np.hypot(c.x - cx, c.y - bottom + r) - r + .5) * (c.y >= bottom - r)
-        c.puff(np.clip(body, 0, 1), ((255, 158, 172), (250, 128, 148)) if i % 2 else ((255, 250, 240), (255, 238, 222)), 40, .55, .8)
+        c.puff(np.clip(body, 0, 1), stripe if i % 2 else ((255, 250, 240), (255, 238, 222)), 40, .55, .8)
         c.shine(c.box(cx - 26, bottom - 62, 9, 46, 4.5), .55, 1.5)
-    c.save("Awning")
+    c.save(name)
 
 
 SLICED = {
@@ -387,6 +389,7 @@ SLICED = {
     "ButtonGreen": lambda: button("ButtonGreen", GREEN),
     "ButtonCaramel": lambda: button("ButtonCaramel", CARAMEL),
     "ButtonGray": lambda: button("ButtonGray", GRAY),
+    "ButtonBlue": lambda: button("ButtonBlue", BLUE),
     "TileRose": lambda: tile("TileRose", ROSE, (255, 255, 255)),
     "TileHoney": lambda: tile("TileHoney", HONEY, (255, 255, 255)),
 }
@@ -408,6 +411,9 @@ OTHERS = {
     "Palm": palm,
     "Stamp": stamp,
     "Awning": awning,
+    # お店ごとの日よけ（Resources/Shops。選んだお店の分だけを読みこむ）
+    "AwningSea": lambda: awning("../../Resources/Shops/AwningSea", ((142, 210, 240), (92, 178, 224))),
+    "AwningCastle": lambda: awning("../../Resources/Shops/AwningCastle", ((200, 176, 244), (164, 134, 226))),
     "BubbleTail": lambda: puffs("BubbleTail", ((16, -22, 21), (-16, 16, 14)), 80, 90, CREAM),
     "WishTail": lambda: puffs("WishTail", ((14, -8, 15), (-16, 8, 9)), 60, 50, ROSE),
 }

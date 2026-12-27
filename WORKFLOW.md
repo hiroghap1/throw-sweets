@@ -287,6 +287,11 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
   - 記念日（お正月・ねこの日・クリスマスなど）は、題と猫のことばだけを `Holidays` で取り替える
   - 投げる数と星は `BalanceSim -simDaily`（`-simOnly 1〜28`）で測って決める。確認は `-playtestOnly daily`。日付は `DailyMenu.Forced` で変えられる
 - [x] ログインスタンプ（`StampCard.cs`）: 遊びに来た日ごとに 1 つ押され、アイテムがもらえる。7 つでいっぱい（3 種類とも）になり、次の日から新しいカード。休んでも消えない。はじめて遊ぶ人には、あそびかたが終わってから出す
+- [x] 星で開くお店（パティスリー）: いちご パティスリー（はじめから）→ うみべの カフェ（星 15）→ さくらの ちゃや（35）→ ほしぞらの おしろ（60）。背景・クロス・タイトルの日よけ・ただようもの（あわ / 花びら / 星）が変わり、遊びの中身は同じ。一覧は `Shops.cs`、選ぶ画面は `ShopPicker.cs`（タイトルの「おみせ」）。ステージのクリアで届いたら結果の画面で、前から星が足りている人にはタイトルで、かぎが外れるところを見せる
+  - 店内の絵は Blender で 3D の模型を組んで描く。部品は `shop_kit.py`、お店は `render_shops.py`。`Blender -b -P ArtSource/scripts/render_shops.py -- <出力先> [店] [時間 0,1,2] [大きさ%]`（40% なら 1 枚 5 秒、100% で約 1 分）→ `python3 ArtSource/scripts/generate_shop_backdrops.py <出力先>`（テーブルと奥のケーキを重ね、選ぶ画面の写真も作る）。クロスは `generate_cloth.py`、日よけは `generate_panels.py AwningSea` など
+  - 物の場所は、絵の中の座標（幅 548 の縮小版）と奥行きで決める（`P(x, y, 奥行き)`）。遊んでいる間は上の中央がカードで隠れるので、お店らしさは左右とクロスで出す
+  - 絵は `Resources/Shops` に置き、選んだお店の分だけを読みこむ（`ShopTime.LookOf`）。昼・夕方・夜の進み方はどのお店も同じ
+  - お店を増やすとき: `render_shops.py` の `SHOPS`、`generate_shop_backdrops.py` の `TABLE`、`generate_cloth.py` の `CLOTHS`（昼と「〜Night」）、`Shops.All` に 1 件ずつ足す。確認は `-playtestOnly shops`
 - [x] テーブルクロスとお店の時間（`ShopTime.cs`）: ステージ 1〜10 は昼 + ピンクのチェック、11〜20 は夕方 + ミントの水玉、21〜30 は夜 + 星。エンドレスは 60 投ごとに進み、タイトルと選択画面は本当の時刻に合わせる。絵は `generate_cloth.py`（クロスとリボンの線）と `generate_backdrop_times.py`（`Backdrop.png` から夕方と夜を作る。奥のケーキは明るいまま）。クロスは奥のケーキの下を通ってカウンターの端まで敷く（手前で切ると、そこまでしか飛ばないように見える）。そのため奥のケーキは切り抜き（`BackCake*.png`）をクロスの上に重ねてあり、お菓子が当たると揺れる（`BackCake.cs`。消えはしない）。種類を増やすときは `ShopTimes` / `Cloths`（`Phase1SceneSetup.cs`）に足す。確認は `-playtestOnly time`
 - [x] おかしずかん（`Zukan.cs`）: 育つ順に 11 種類 + にじいろマカロン。まだ出会っていないものは影（`UISilhouette.shader`）。手元に出る・合体で作る・箱から出ると記録し、自分で作ったときだけ画面の上でも知らせる。タイトルとポーズから開く。前から遊んでいる人は、クリア済みのステージに出てくるお菓子を最初から記録済みにする。確認は `-playtestOnly zukan`
 - [x] 結果の画面: エンドレスは得点が数え上がり、いちばん大きく育ったお菓子（パーティーになったらその回数）を見せ、記録更新なら紙ふぶき。ステージの失敗では、届けられなかった注文を絵で見せる（`StageFlow.FillResultBox` / `CountScore`）。確認は `-playtestOnly result`

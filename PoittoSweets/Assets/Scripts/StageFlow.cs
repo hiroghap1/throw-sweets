@@ -129,6 +129,7 @@ public class StageFlow : MonoBehaviour
     [Header("星のメーターとアイテム")]
     public ItemBar items;
     public StarGauge selectGauge, resultGauge;
+    public ShopPicker shops;
 
     /// <summary>あと何回投げられるか（いま持っている分を含む）</summary>
     public int ThrowsLeft { get; private set; } = int.MaxValue;
@@ -489,7 +490,13 @@ public class StageFlow : MonoBehaviour
             resultStars[i].transform.localScale = Vector3.one;
         }
         foreach (var c in resultCats) c.Hop();
-        if (!daily) yield return items.Fill(resultGauge, stars);
+        if (!daily)
+        {
+            yield return items.Fill(resultGauge, stars);
+            if (!Shops.News) yield break;
+            yield return new WaitForSeconds(0.5f);
+            shops.Open();
+        }
         else if (gift)
         {
             yield return new WaitForSeconds(0.5f);
@@ -643,7 +650,7 @@ public class StageFlow : MonoBehaviour
         for (int i = 0; i < tiles.Length; i++) StartCoroutine(PopIn((RectTransform)tiles[i].root.transform));
     }
 
-    private static IEnumerator Shake(RectTransform tab)
+    public static IEnumerator Shake(RectTransform tab)
     {
         for (float t = 0f; t < 0.35f; t += Time.deltaTime)
         {

@@ -146,6 +146,8 @@ public static class Phase1SceneSetup
     // お店の時間（昼・夕方・夜）と、そのときのテーブルクロス。ShopTime.looks の順
     private static readonly string[] ShopTimes = { "", "_Evening", "_Night" };
     private static readonly string[] Cloths = { "Pink", "Mint", "Night" };
+    private static string ShopPath(string name) => $"Assets/Resources/Shops/{name}.png";
+    private static string ShopPicture(Shops.Shop shop) => $"Assets/UI/Shops/Shop_{(shop.id == "" ? "Strawberry" : shop.id)}.png";
     private static string EnvPath(string name) => $"Assets/Textures/Environment/{name}.png";
     private static Texture2D LoadEnv(string name) => AssetDatabase.LoadAssetAtPath<Texture2D>(EnvPath(name));
 
@@ -186,6 +188,34 @@ public static class Phase1SceneSetup
                     ti.maxTextureSize = 2048;
                     ti.textureCompression = TextureImporterCompression.CompressedHQ;
                 });
+        foreach (Shops.Shop shop in Shops.All.Skip(1)) // Resources/Shops の絵。店内は Backdrop、クロスは Cloth と同じ扱い
+        {
+            foreach (string time in ShopTimes)
+                ConfigureTexture(ShopPath(shop.id + time), ti =>
+                {
+                    ti.textureType = TextureImporterType.Default;
+                    ti.mipmapEnabled = false;
+                    ti.wrapMode = TextureWrapMode.Mirror;
+                    ti.npotScale = TextureImporterNPOTScale.None;
+                    ti.maxTextureSize = 4096;
+                });
+            foreach (string part in new[] { "_End", "_Tile", "Night_End", "Night_Tile" })
+                ConfigureTexture(ShopPath($"Cloth{shop.id}{part}"), ti =>
+                {
+                    ti.textureType = TextureImporterType.Default;
+                    ti.alphaIsTransparency = false;
+                    ti.npotScale = TextureImporterNPOTScale.None;
+                    ti.mipmapEnabled = true;
+                    ti.wrapModeU = TextureWrapMode.Clamp;
+                    ti.wrapModeV = part.EndsWith("_Tile") ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+                    ti.filterMode = FilterMode.Trilinear;
+                    ti.anisoLevel = 8;
+                    ti.maxTextureSize = 2048;
+                    ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                });
+            if (System.IO.File.Exists(ShopPath("Awning" + shop.id))) ConfigureSprite(ShopPath("Awning" + shop.id), Vector4.zero);
+        }
+        foreach (Shops.Shop shop in Shops.All) ConfigureSprite(ShopPicture(shop), Vector4.zero);
         ConfigureTexture(EnvPath("LaunchLine"), ti =>
         {
             ti.textureType = TextureImporterType.Default;
@@ -1077,6 +1107,7 @@ public static class Phase1SceneSetup
         BuildHowTo(hud, title, tiers, scoreFont, labelFont);
         BuildPartnerPicker(hud, title, scoreFont);
         BuildStampCard(hud, title, items, scoreFont, labelFont);
+        BuildShopPicker(hud, title.shops, scoreFont);
         BuildZukan(hud, zukan, scoreFont, labelFont);
         Tutorial tutorial = BuildTutorial(hud, flow);
         partner.talk = tutorial;
@@ -1179,18 +1210,28 @@ public static class Phase1SceneSetup
         title.picker = hud.AddComponent<PartnerPicker>();
         title.picker.fresh = CreateNew(partner.transform, new Vector2(166, 66));
         AddButton(partner, title.picker.Open);
-        Image how = CreateSmallButton(title.buttons, "TitleHowToButton", TitleView.HowToTitle, "Caramel", new Vector2(-287, 44), new Vector2(268, 88), 40, null);
+        Image how = CreateSmallButton(title.buttons, "TitleHowToButton", TitleView.HowToTitle, "Caramel", new Vector2(-321, 44), new Vector2(202, 88), 33, null);
         title.howToButton = Low(how);
         AddButton(how, title.OpenHowTo);
-        Image book = CreateSmallButton(title.buttons, "TitleZukanButton", Zukan.Short, "Green", new Vector2(0, 44), new Vector2(268, 88), 40, null);
+        Image book = CreateSmallButton(title.buttons, "TitleZukanButton", Zukan.Short, "Green", new Vector2(-107, 44), new Vector2(202, 88), 40, null);
         title.zukanButton = Low(book);
         AddButton(book, zukan.Open);
-        zukan.marks = new[] { CreateNew(book.transform, new Vector2(112, 36)) };
-        Image stamps = CreateSmallButton(title.buttons, "TitleStampButton", StampCard.Short, "Pink", new Vector2(287, 44), new Vector2(268, 88), 40, null);
+        zukan.marks = new[] { CreateNew(book.transform, new Vector2(74, 38)) };
+        Image stamps = CreateSmallButton(title.buttons, "TitleStampButton", StampCard.Short, "Pink", new Vector2(107, 44), new Vector2(202, 88), 38, null);
         Low(stamps);
         title.stampButton = stamps.gameObject;
         title.stamps = hud.AddComponent<StampCard>();
         AddButton(stamps, title.stamps.Open);
+        Image shop = CreateSmallButton(title.buttons, "TitleShopButton", Shops.Title, "Blue", new Vector2(321, 44), new Vector2(202, 88), 40, null);
+        Low(shop);
+        title.shopButton = shop.gameObject;
+        title.shops = hud.AddComponent<ShopPicker>();
+        title.shops.mark = CreateNew(shop.transform, new Vector2(74, 38));
+        title.shops.markText = title.shops.mark.GetComponentInChildren<TextMeshProUGUI>();
+        flow.shops = title.shops;
+        AddButton(shop, title.shops.Open);
+        title.awningArt = title.awning.GetComponent<Image>();
+        title.awningBase = title.awningArt.sprite;
 
         title.sweet = CreateRaw(title.panel, "TossedSweet", Vector2.zero, 190);
         RectTransform cover = Layer(title.panel, "Cover");
@@ -1338,6 +1379,46 @@ public static class Phase1SceneSetup
         stamps.ok = ok.gameObject;
         stamps.paw = CreateImage(veil.transform, "Paw", "Assets/UI/Paw.png", mid, Vector2.zero, new Vector2(400, 1200), Image.Type.Simple).rectTransform;
         stamps.paw.pivot = new Vector2(0.5f, (2f + 0.68f) / 3f); // 肉球の真ん中
+        veil.gameObject.SetActive(false);
+    }
+
+    // お店を選ぶ: 写真のカードを 2 列 × 2 段。下に猫のことばと、あつめた星
+    private static void BuildShopPicker(GameObject hud, ShopPicker shops, Material scoreFont)
+    {
+        var mid = new Vector2(0.5f, 0.5f);
+        var (veil, inner, _) = CreatePanel(hud, "ShopPanel", "Shop", Shops.Title, new Vector2(860, 1330), scoreFont);
+        shops.panel = veil.gameObject;
+        shops.card = (RectTransform)inner.parent;
+        shops.card.anchoredPosition = new Vector2(0, -60); // 上に座る猫の耳が切れないように
+        shops.cat = CreateCat(shops.card, "Cat", 0, new Vector2(0.5f, 1f), new Vector2(0, -8), 340, pet: true);
+        shops.tileHere = LoadPanel("TileHoney");
+        shops.tileOther = LoadPanel("TileRose");
+        shops.tagHere = LoadPanel("ButtonCaramel");
+        shops.tagGo = LoadPanel("ButtonGreen");
+        shops.cards = Shops.All.Select((s, i) =>
+        {
+            Image tile = CreatePuff(inner, $"Shop{i}", "TileRose", mid, new Vector2((i % 2 * 2 - 1) * 186, 336 - i / 2 * 400), new Vector2(356, 384));
+            Image picture = CreateImage(tile.transform, "Picture", ShopPicture(s), mid, new Vector2(0, 66), new Vector2(328, 224), Image.Type.Simple);
+            var name = CreateText(tile.transform, "Name", s.name, 34, mid, new Vector2(0, -76), new Vector2(336, 48), HudBrown);
+            name.textWrappingMode = TextWrappingModes.NoWrap;
+            FitText(name, 26, 34);
+            RectTransform locked = CreateRect(tile.transform, "Locked", mid, new Vector2(0, -18), new Vector2(330, 280));
+            CreateImage(locked, "Lock", PanelPath("Lock"), mid, new Vector2(0, 90), Vector2.one * 124, Image.Type.Simple);
+            Image pill = CreatePuff(locked, "Pill", "ButtonGray", mid, new Vector2(0, -114), new Vector2(226, 68));
+            CreateText(pill.transform, "Left", Shops.Left, 34, mid, new Vector2(-62, 2), new Vector2(90, 54), HudCream).textWrappingMode = TextWrappingModes.NoWrap;
+            CreateImage(pill.transform, "Star", PanelPath("StarOn"), mid, new Vector2(4, 3), Vector2.one * 48, Image.Type.Simple);
+            Image tag = CreateSmallButton(tile.transform, "Tag", Shops.Here, "Green", new Vector2(0, -132), new Vector2(226, 68), 34, null);
+            AddButton(tile, shops.Choose, i);
+            return new ShopPicker.Card
+            {
+                root = tile.rectTransform, art = Picture(tile), picture = picture, locked = locked, tagRoot = tag.gameObject, tag = Picture(tag), tagText = tag.GetComponentInChildren<TextMeshProUGUI>(),
+                need = CreateText(pill.transform, "Need", "60", 38, mid, new Vector2(62, 2), new Vector2(80, 54), HudCream),
+            };
+        }).ToArray();
+        shops.note = CreateText(inner, "Note", Shops.Pick, 42, mid, new Vector2(0, -336), new Vector2(700, 116), HudBrown);
+        FitText(shops.note, 30, 42);
+        CreateImage(inner, "Star", PanelPath("StarOn"), mid, new Vector2(-44, -446), Vector2.one * 76, Image.Type.Simple);
+        shops.total = CreateText(inner, "Total", "60", 56, mid, new Vector2(44, -448), new Vector2(110, 76), HudBrown);
         veil.gameObject.SetActive(false);
     }
 
@@ -1819,7 +1900,7 @@ public static class Phase1SceneSetup
 
     // 画面に出す日本語。ここに無い文字は表示できないので、文言を増やしたら足す
     private static string JapaneseText => FixedText + string.Concat(Items.Info.Select(i => i.name + i.text)).Replace("\n", "") + string.Concat(Stages.CatNames) + string.Concat(Stages.All.Select(s => s.wish + Stages.TipText(s.tip))).Replace("\n", "")
-        + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + Zukan.Title + Zukan.Unknown + Zukan.Found + Zukan.Complete + Zukan.New + (PartnerMode.AllWords + DailyMenu.AllWords + StampCard.AllWords).Replace("\n", "") + string.Concat(LoadTiers().Select(t => t.displayName)) + Ascii;
+        + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + Zukan.Title + Zukan.Unknown + Zukan.Found + Zukan.Complete + Zukan.New + (PartnerMode.AllWords + DailyMenu.AllWords + StampCard.AllWords + Shops.AllWords).Replace("\n", "") + string.Concat(LoadTiers().Select(t => t.displayName)) + Ascii;
     private static readonly string Ascii = string.Concat(Enumerable.Range(0x20, 0x5F).Select(c => (char)c)) + "×＋→";
     private const string EndlessGoal = "大きなケーキで\nパーティー！";
     private const string FixedText = "いちばん 大きな お菓子あと これだけ！しんきろく！回大きなケーキでパティおなか すいたにゃ…少ない数でクリアすると 星アップ！いいね！すごい！さいこう！てんさい！投以内投でクリア！パーフェクト！あと投へらすと つもう一度チャレンジ！あとつで プレゼント！プレゼントだにゃ！0123456789";
@@ -1938,7 +2019,7 @@ public static class Phase1SceneSetup
     // ボタンの名前ごとの、押したときの音
     private static UiSound.Kind ButtonSound(string name) => name switch
     {
-        "NextCard" or "RainbowButton" or "PawButton" or "Tab0" or "Tab1" or "Tab2" => UiSound.Kind.None, // 使えたかどうかで音が変わる
+        "NextCard" or "RainbowButton" or "PawButton" or "Tab0" or "Tab1" or "Tab2" or "Shop0" or "Shop1" or "Shop2" or "Shop3" => UiSound.Kind.None, // 使えたかどうかで音が変わる
         "TitleStartButton" or "StartButton" or "NextStageButton" or "TryButton" or "Endless" => UiSound.Kind.Go,
         _ when name.EndsWith("Close") => UiSound.Kind.Back,
         _ when (name.StartsWith("Stage") || name.StartsWith("Partner")) && char.IsDigit(name[^1]) => UiSound.Kind.Go, // ステージの升目と、相方の猫
@@ -2000,6 +2081,9 @@ public static class Phase1SceneSetup
         // お菓子の後ろで回す。速く広がって、ゆっくり消える
         fx.rays = CreateParticles(go.transform, "Rays", "Rays", new AnimationCurve(new Keyframe(0f, 0.2f), new Keyframe(0.3f, 1f), new Keyframe(1f, 1.1f)), 0f, -10);
         fx.glows = CreateParticles(go.transform, "Glows", "Glow", AnimationCurve.EaseInOut(0f, 1f, 1f, 0.2f), 0.10f, 21);
+        var steady = new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.08f, 1f), new Keyframe(0.9f, 1f), new Keyframe(1f, 0f));
+        fx.petals = CreateParticles(go.transform, "Petals", "Petal", steady, 0f, -65); // 奥のケーキより手前、お菓子より後ろ
+        fx.bubbles = CreateParticles(go.transform, "Bubbles", "Bubble", steady, 0f, -65);
         fx.stars = CreateParticles(go.transform, "Stars", "Star", new AnimationCurve(new Keyframe(0f, 0.3f), new Keyframe(0.25f, 1f), new Keyframe(1f, 0f)), 0.22f, 22);
     }
 
@@ -2022,7 +2106,7 @@ public static class Phase1SceneSetup
         sizeOver.enabled = true;
         sizeOver.size = new ParticleSystem.MinMaxCurve(1f, size);
         var drag = ps.limitVelocityOverLifetime;
-        drag.enabled = name is not ("Flash" or "Rays");
+        drag.enabled = name is not ("Flash" or "Rays" or "Petals" or "Bubbles");
         drag.drag = 1.6f;
         var color = ps.colorOverLifetime;
         color.enabled = true;

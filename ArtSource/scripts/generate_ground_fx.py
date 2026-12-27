@@ -53,6 +53,7 @@ def make_guide(n=128):
 def make_effects(n=128):
     """合成のキラキラ: 角の丸い星、光の粒、広がる光の輪（色は Unity 側で付ける）"""
     fx = OUT.parent / "Effects"
+    drifters(fx)
     fx.mkdir(exist_ok=True)
     k = 8
     t = np.radians(np.arange(10) * 36 - 90)
@@ -69,6 +70,23 @@ def make_effects(n=128):
     fade = np.clip((1 - d) / .2, 0, 1)
     cv2.imwrite(str(fx / "Glow.png"), rgba((255, 255, 255), np.maximum(np.clip((.45 - d) / .1 + .5, 0, 1), np.exp(-(d / .55) ** 2) * .6) * fade))
     cv2.imwrite(str(fx / "Flash.png"), rgba((255, 255, 255), (np.exp(-((d - .72) / .07) ** 2) * .9 + np.exp(-(d / .5) ** 2) * .35) * fade))
+
+
+def drifters(fx):
+    """お店の中をただようもの: 桜の花びらと、海辺のあわ"""
+    n = 128
+    y, x = (np.mgrid[0:n, 0:n].astype(np.float32) + .5) / n * 2 - 1
+    d = np.minimum(np.hypot(x / .52, (y - .12) / .80), 9)                          # 花びら: 細長い丸に、先の切れこみ
+    a = np.clip((.95 - d) * 14, 0, 1) * np.clip((np.hypot(x / .9, (y + .84) / 1.0) - .24) * 14, 0, 1)
+    k = np.clip((y + .8) / 1.6, 0, 1)[..., None]
+    petal = np.array([255, 226, 236], np.float32) * (1 - k) + np.array([250, 158, 188], np.float32) * k
+    cv2.imwrite(str(fx / "Petal.png"), rgba(petal, a))
+    r = np.hypot(x, y)
+    rim = np.exp(-((r - .82) / .07) ** 2) * .85 + np.clip((.82 - r) * 30, 0, 1) * (.10 + .30 * np.clip(r / .82, 0, 1) ** 4)
+    shine = np.exp(-(((x + .36) / .16) ** 2 + ((y + .40) / .11) ** 2)) + .5 * np.exp(-(((x - .42) / .10) ** 2 + ((y - .44) / .08) ** 2))
+    a = np.clip(rim + shine, 0, 1) * np.clip((1 - r) * 12, 0, 1)
+    bubble = np.array([206, 240, 255], np.float32) * (1 - np.clip(shine, 0, 1))[..., None] + 255 * np.clip(shine, 0, 1)[..., None]
+    cv2.imwrite(str(fx / "Bubble.png"), rgba(bubble, a))
 
 
 if __name__ == "__main__":

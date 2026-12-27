@@ -23,6 +23,13 @@ CLOTHS = {
     "Pink": ((253, 226, 218), (243, 180, 182), (255, 250, 244), (255, 246, 240), "gingham"),
     "Mint": ((214, 236, 220), (150, 208, 184), (255, 251, 244), (250, 255, 250), "dots"),
     "Night": ((206, 200, 236), (150, 144, 208), (250, 246, 255), (246, 242, 255), "stars"),
+    # お店ごとのクロス（夜は、同じ柄を落ちついた色で）
+    "Sea": ((250, 253, 255), (132, 200, 232), (255, 255, 255), (255, 250, 244), "stripes"),
+    "SeaNight": ((206, 216, 242), (112, 140, 206), (244, 246, 255), (246, 246, 255), "stripes"),
+    "Sakura": ((255, 238, 240), (247, 176, 196), (255, 252, 246), (255, 250, 246), "petals"),
+    "SakuraNight": ((222, 200, 228), (232, 150, 190), (250, 242, 250), (252, 244, 250), "petals"),
+    "Castle": ((240, 230, 252), (196, 172, 236), (255, 252, 246), (255, 236, 186), "royal"),
+    "CastleNight": ((196, 184, 232), (150, 126, 208), (246, 240, 255), (255, 232, 176), "royal"),
 }
 
 
@@ -71,6 +78,52 @@ def draw(name, length, start):
     elif kind == "dots":
         dx, dy = grid(x, s, TILE / 10)
         rgb = mix(rgb, dark, smooth(np.hypot(dx, dy) - .058) * .75)
+    elif kind == "stripes":                                                       # 縦じまと、ところどころに貝がら
+        n = 11
+        u = (x / W * n) % 1                                                      # 真ん中は白
+        rgb = mix(rgb, dark, np.clip((.25 - np.abs(u - .5)) * W / n * PX / 1.5 + .5, 0, 1) * .68)
+        row = np.floor((s + .25) / (TILE / 4))
+        dx = (x + (row % 2 + 1) * W / n) % (2 * W / n) - W / n
+        dy = s + .25 - (row + .5) * TILE / 4
+        dy = -dy / 1.3 + .060                                                    # 扇を奥に向けて開く。斜めから見るとつぶれるので、少し縦長に
+        r, a = np.hypot(dx, dy), np.arctan2(dx, dy)
+        fan = np.where(np.abs(a) < .86, r - .112 - .009 * np.abs(np.cos(a * 6.4)), np.maximum(np.abs(dx) * .65 - dy * .76, r - .112))
+        foot = np.hypot(np.maximum(np.abs(dx) - .018, 0), dy + .002) - .010       # つけ根
+        k = smooth(np.minimum(fan, foot) - .004)
+        rgb = mix(rgb, (255, 178, 166), k)
+        ribs = np.clip(1 - np.abs((a / .30 + .5) % 1 - .5) * r / .008, 0, 1) * (r > .03) * (np.abs(a) < .80)
+        rgb = mix(rgb, (255, 234, 226), k * ribs * .85)
+    elif kind == "petals":                                                        # 桜の花と、ちる花びら
+        def flower(dx, dy, r, turn):
+            c, sn = np.cos(turn), np.sin(turn)
+            dx, dy = dx * c - dy * sn, dx * sn + dy * c
+            a = (np.arctan2(dx, -dy) + np.pi / 5) % (2 * np.pi / 5) - np.pi / 5
+            d = np.hypot(dx, dy)
+            px, py = d * np.sin(a), d * np.cos(a)
+            petal = np.hypot(px / .40, (py - r * .56) / .56) - r * .92             # だ円の花びら
+            notch = r * .16 - np.hypot(px, py - r * 1.10)                          # 先の切れこみ
+            return np.maximum(petal * .45, notch), d
+        dx, dy = grid(x, s - .13, TILE / 6)
+        f, d = flower(dx, dy, .135, .25)
+        k = smooth(f)
+        rgb = mix(rgb, dark, k)
+        rgb = mix(rgb, (255, 226, 236), k * np.exp(-(d / .06) ** 2) * .9)
+        rgb = mix(rgb, (255, 214, 120), smooth(d - .018))
+        ex, ey = grid(x + TILE / 6, s - .13, TILE / 6)
+        c, sn = np.cos(.9), np.sin(.9)
+        ux, uy = ex * c - ey * sn, ex * sn + ey * c
+        rgb = mix(rgb, dark, smooth((np.hypot(ux / .58, uy) - .052) * .6) * .75)
+    elif kind == "royal":                                                         # ひし形のキルトと、金の星
+        p = TILE / 6
+        u, v = (x + s) / p, (x - s) / p
+        q = lambda t: np.abs(t - np.round(t)) * p / np.sqrt(2)
+        odd = (np.floor(u) + np.floor(v)) % 2
+        rgb = mix(rgb, dark, odd * .42)
+        line = np.minimum(q(u), q(v))
+        rgb = mix(rgb, (255, 252, 246), smooth(line - .006) * .85)
+        cu, cv_ = np.round(u), np.round(v)
+        dx, dy = (u - cu + v - cv_) * p / 2, (u - cu - v + cv_) * p / 2
+        rgb = mix(rgb, (246, 208, 124), smooth(star(dx, dy, .072)) * (cu % 2 == 0))
     else:
         y = s + TILE / 12                                                          # 奥の端で、星が半分に切れないように
         dx, dy = grid(x, y, TILE / 6)
@@ -146,8 +199,10 @@ if __name__ == "__main__":
     for n in CLOTHS:
         if only and n not in only:
             continue
-        cv2.imwrite(str(OUT / f"Cloth{n}_End.png"), draw(n, END, 0))
-        cv2.imwrite(str(OUT / f"Cloth{n}_Tile.png"), draw(n, TILE, END))
+        out = OUT if n in ("Pink", "Mint", "Night") else OUT.parents[1] / "Resources" / "Shops"
+        out.mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(out / f"Cloth{n}_End.png"), draw(n, END, 0))
+        cv2.imwrite(str(out / f"Cloth{n}_Tile.png"), draw(n, TILE, END))
         print(n)
     if not only or "Ribbon" in only:
         ribbon()

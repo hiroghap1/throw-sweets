@@ -10,6 +10,8 @@ public class MergeEffect : MonoBehaviour
     public ParticleSystem flash;
     [Tooltip("お菓子の後ろで回る光の筋")]
     public ParticleSystem rays;
+    [Tooltip("お店の中をただようもの: うみべの あわ、さくらの 花びら")]
+    public ParticleSystem bubbles, petals;
 
     private static readonly Color[] Palette =
     {
@@ -40,9 +42,32 @@ public class MergeEffect : MonoBehaviour
         if (Time.time > nextTwinkle)
         {
             nextTwinkle = Time.time + Random.Range(0.12f, 0.38f);
+            Drift(Shops.All[Shops.Current].air);
             var at = new Vector3(Random.Range(-3.4f, 3.4f), Random.Range(0.2f, 4.6f), 8.8f);
             Emit(Random.value < 0.6f ? stars : glows, at, Vector3.up * 0.25f, Random.Range(0.8f, 1.5f), Random.Range(0.14f, 0.34f));
         }
+    }
+
+    // お店ごとに、花びら・あわ・星が、奥のほうをゆっくりただよう。遊びのじゃまにならないよう、少しだけ
+    private void Drift(Shops.Air air)
+    {
+        if (air == Shops.Air.Petal)
+            petals.Emit(new ParticleSystem.EmitParams
+            {
+                position = new Vector3(Random.Range(-4.6f, 3.4f), Random.Range(3.6f, 5.6f), Random.Range(6.5f, 8.8f)),
+                velocity = new Vector3(Random.Range(0.25f, 0.7f), Random.Range(-0.85f, -0.5f), 0f),
+                startLifetime = Random.Range(4.5f, 6.5f), startSize = Random.Range(0.16f, 0.30f), startColor = Color.white,
+                rotation = Random.Range(0f, 360f), angularVelocity = Random.Range(-110f, 110f),
+            }, 1);
+        else if (air == Shops.Air.Bubble && Random.value < 0.5f)
+            bubbles.Emit(new ParticleSystem.EmitParams
+            {
+                position = new Vector3(Random.Range(-3.8f, 3.8f), Random.Range(-0.6f, 1.6f), Random.Range(7.5f, 8.8f)),
+                velocity = new Vector3(Random.Range(-0.15f, 0.15f), Random.Range(0.45f, 0.8f), 0f),
+                startLifetime = Random.Range(3.5f, 5.5f), startSize = Random.Range(0.14f, 0.40f), startColor = new Color(1f, 1f, 1f, 0.85f),
+            }, 1);
+        else if (air == Shops.Air.Star)
+            Emit(stars, new Vector3(Random.Range(-3.6f, 3.6f), Random.Range(2.2f, 5.4f), 8.8f), Vector3.down * 0.35f, Random.Range(1.6f, 2.6f), Random.Range(0.16f, 0.36f));
     }
 
     /// <summary>投げたお菓子の後ろに残る光</summary>

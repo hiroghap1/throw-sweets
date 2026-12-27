@@ -43,6 +43,11 @@ public class TitleView : MonoBehaviour
     public GameObject stampButton;
     public PartnerPicker picker;
     public StampCard stamps;
+    public ShopPicker shops;
+    public GameObject shopButton;
+    [Tooltip("お店ごとの日よけの色。ないお店は、はじめのまま")]
+    public Image awningArt;
+    public Sprite awningBase;
     public Zukan zukan;
     /// <summary>タイトルに戻ったら、相方を選ぶ画面を開く</summary>
     public static bool ChoosePartner;
@@ -73,14 +78,16 @@ public class TitleView : MonoBehaviour
             partnerButton.gameObject.SetActive(false);
             daily.gameObject.SetActive(false);
             stampButton.SetActive(false);
+            shopButton.SetActive(false);
             startButton.anchoredPosition = new Vector2(0f, startButton.anchoredPosition.y);
-            howToButton.anchoredPosition = new Vector2(-139f, howToButton.anchoredPosition.y);
-            zukanButton.anchoredPosition = new Vector2(139f, zukanButton.anchoredPosition.y);
+            howToButton.anchoredPosition = new Vector2(-107f, howToButton.anchoredPosition.y);
+            zukanButton.anchoredPosition = new Vector2(107f, zukanButton.anchoredPosition.y);
             buttons.sizeDelta = new Vector2(buttons.sizeDelta.x, ButtonsHeight);
         }
         if (ChoosePartner) picker.Open();
         ChoosePartner = false;
         sweet.gameObject.SetActive(false);
+        ShowAwning();
         Place();
         StartCoroutine(Show());
     }
@@ -123,7 +130,7 @@ public class TitleView : MonoBehaviour
     }
 
     // 何かのパネルを開いている
-    private bool Covered => howToPanel.activeSelf || picker.panel.activeSelf || stamps.panel.activeSelf || zukan.panel.activeSelf;
+    private bool Covered => howToPanel.activeSelf || picker.panel.activeSelf || stamps.panel.activeSelf || shops.panel.activeSelf || zukan.panel.activeSelf;
 
     // お菓子を 1 つずつ、猫の口へぽいっと投げる
     private IEnumerator Toss()
@@ -135,6 +142,7 @@ public class TitleView : MonoBehaviour
         while (true)
         {
             if (StampCard.Due && !Tutorial.FirstTime && !Covered) stamps.Open(); // 開いたまま日付が変わったときも
+            if (Shops.News && !Tutorial.FirstTime && !Covered) shops.Open();
             tier = Other(tier, tiers.Length - 1);
             cat = Other(cat, cats.Length);
             CatView eater = cats[cat];
@@ -181,7 +189,18 @@ public class TitleView : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (panel.gameObject.activeSelf) Place();
+        if (!panel.gameObject.activeSelf) return;
+        Place();
+        if (shownAwning != Shops.Current) ShowAwning();
+    }
+
+    private int shownAwning = -1;
+
+    private void ShowAwning()
+    {
+        shownAwning = Shops.Current;
+        Sprite own = shownAwning == 0 ? null : Shops.Load<Sprite>("Awning" + Shops.All[shownAwning].id);
+        awningArt.sprite = own != null ? own : awningBase;
     }
 
     // 画面の縦横比によって奥のケーキの位置が変わるので、それに合わせて並べる
