@@ -1658,6 +1658,11 @@ public static class Playtest
             yield return Frames(90);
             Debug.Log($"[Playtest] 最後の 1 投で合わさった: のこり {none} → {flow.ThrowsLeft} 手元に次が出た={hand.spawner.Current != null} 終わっていない={!GameManager.Instance.IsGameOver}");
             yield return Shot(Path.Combine(dir, "plate_last.png"), 1080, 1920);
+            foreach (var (tier, count) in StageFlow.Stage.orders)
+                for (int i = 0; i < count; i++) flow.TryDeliver(MergeSystem.Instance.tiers[tier - 1], new Vector3(0f, 1f, 3f));
+            yield return Frames(420);
+            Debug.Log($"[Playtest] お皿で投数がもどったときの結果: {flow.resultInfo.text.Replace("\n", " / ")}");
+            yield return Shot(Path.Combine(dir, "plate_result.png"), 1080, 1920);
         }
 
         // タイトル → あそびかた → （はじめての人は）ステージ 1 のお手本 → 投げる → 合わせる

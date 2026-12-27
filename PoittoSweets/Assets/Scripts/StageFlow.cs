@@ -139,6 +139,7 @@ public class StageFlow : MonoBehaviour
     /// <summary>あと何回投げられるか（いま持っている分を含む）</summary>
     public int ThrowsLeft { get; private set; } = int.MaxValue;
     public int Used { get; private set; }
+    private bool refunded; // お皿で投げる数がもどった（実際に投げた数は Used より多い）
     /// <summary>合成した回数</summary>
     public int Merges { get; private set; }
     public bool CanSpawn => Playing && ThrowsLeft > 0 && !encore.Busy && !introPanel.activeSelf && (Current != Partner || PartnerMode.Instance.CanThrow);
@@ -394,6 +395,7 @@ public class StageFlow : MonoBehaviour
         if (Stage == null || GameManager.Instance.IsGameOver) return;
         ThrowsLeft++;
         Used = Mathf.Max(0, Used - 1);
+        refunded = true;
         ShowThrows();
         StartCoroutine(PopIn((RectTransform)throwsCard.transform));
         items.spawner.OnThrowGiven();
@@ -506,7 +508,7 @@ public class StageFlow : MonoBehaviour
         SetStars(resultStars, 0);
         resultInfo.text = Freeplay
             ? record ? "しんきろく！" : $"{Words.Best} {best:N0}{(partner ? "こ" : "")}"
-            : cleared ? daily ? $"{Used}投でクリア！" : $"{Used}投でクリア！\n{Advice(stars)}" : "おなか すいたにゃ…";
+            : cleared ? $"{Used}投{(refunded ? "ぶんで " : "で")}クリア！" + (daily ? "" : $"\n{Advice(stars)}") : "おなか すいたにゃ…";
         if (record) resultInfo.color = new Color(0.92f, 0.35f, 0.45f);
         resultScore.gameObject.SetActive(Freeplay);
         resultScore.text = partner ? "0こ" : "0";
