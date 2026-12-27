@@ -345,6 +345,24 @@ def palm():
     print("Palm 380 380")
 
 
+def stamp():
+    """ログインスタンプ。輪の中に肉球。インクのむらで、押した感じを出す"""
+    c = Canvas(200, 200, 1.4, 4)
+    ring = np.abs(np.hypot(c.x, c.y) - 88) - 6
+    pad = np.minimum.reduce([np.hypot(c.x / 1.10, c.y - 26) - 31, np.hypot(c.x + 21, c.y - 42) - 20, np.hypot(c.x - 21, c.y - 42) - 20])
+    toes = np.minimum.reduce([(np.hypot((c.x - x) / .82, c.y - y) - r) for x, y, r in ((-52, -6, 18), (-21, -39, 20), (21, -39, 20), (52, -6, 18))])
+    m = c.blur((np.minimum(np.minimum(pad, toes), ring) < 0).astype(np.float32), 2.4)
+    m = np.clip((m - .5) * 7 + .5, 0, 1)                                          # 角を丸める
+    rng = np.random.default_rng(7)
+    grain = c.blur(rng.standard_normal(c.x.shape).astype(np.float32), 1.3)
+    cloud = c.blur(rng.standard_normal(c.x.shape).astype(np.float32), 13)
+    ink = .90 + .05 * cloud / cloud.std() - .55 * np.clip(grain / grain.std() - 1.75, 0, 1)
+    edge = np.clip(1 - c.blur(m, 3.5), 0, 1) * m                                  # ふちにインクがたまって濃い
+    c.over((236, 84, 112), m * np.clip(ink, 0, .97))
+    c.over((206, 48, 84), edge * .55 * m)
+    c.save("Stamp")
+
+
 def awning():
     """タイトルの上に下がる、お店の日よけ。ふちはふっくらした半円"""
     n, wide, h = 11, 112, 560
@@ -388,6 +406,7 @@ OTHERS = {
     "Check": check,
     "Lock": lock,
     "Palm": palm,
+    "Stamp": stamp,
     "Awning": awning,
     "BubbleTail": lambda: puffs("BubbleTail", ((16, -22, 21), (-16, 16, 14)), 80, 90, CREAM),
     "WishTail": lambda: puffs("WishTail", ((14, -8, 15), (-16, 8, 9)), 60, 50, ROSE),

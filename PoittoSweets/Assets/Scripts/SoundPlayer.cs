@@ -23,6 +23,7 @@ public class SoundPlayer : MonoBehaviour
     public AudioClip jellyClip;
     public AudioClip jellyGoneClip;
     public AudioClip squeakClip;
+    public AudioClip stampClip;
     [Tooltip("のどを鳴らす音。つなぎ目なくくり返す")]
     public AudioClip purrClip;
 
@@ -207,6 +208,14 @@ public class SoundPlayer : MonoBehaviour
         SqueakCount++;
         instance.varied.pitch = Random.Range(0.96f, 1.06f);
         instance.varied.PlayOneShot(instance.squeakClip, 0.7f);
+    }
+
+    /// <summary>肉球のスタンプを押した</summary>
+    public static void Stamp()
+    {
+        if (instance == null) return;
+        Haptics.Impact(0.6f);
+        instance.main.PlayOneShot(instance.stampClip, 0.9f);
     }
 
     /// <summary>星がメーターに入る</summary>

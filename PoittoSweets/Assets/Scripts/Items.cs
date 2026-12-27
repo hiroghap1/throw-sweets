@@ -38,9 +38,11 @@ public static class Items
     {
         Kind kind = Order[Given % Order.Length];
         Progress.Save("gifts", Given + 1);
-        Progress.Save($"item_{kind}", Count(kind) + Amount(kind));
+        Give(kind);
         return kind;
     }
+
+    public static void Give(Kind kind) => Progress.Save($"item_{kind}", Count(kind) + Amount(kind));
 
     public static bool Use(Kind kind)
     {

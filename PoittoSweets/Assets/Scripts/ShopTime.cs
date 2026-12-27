@@ -4,7 +4,7 @@ using UnityEngine;
 
 /// <summary>
 /// お店の時間（昼・夕方・夜）。背景とテーブルクロスが変わる。
-/// ステージは 10 面ごと、エンドレスは投げた数で進む。タイトルとステージ選択では、本当の時刻に合わせる。
+/// ステージは 10 面ごと、エンドレスは投げた数で進む。タイトルとステージ選択、日替わりの「きょうの おやつ」では、本当の時刻に合わせる。
 /// </summary>
 public class ShopTime : MonoBehaviour
 {
@@ -47,7 +47,7 @@ public class ShopTime : MonoBehaviour
 
     private int Wanted()
     {
-        if (StageFlow.Stage != null) return Stages.Page(StageFlow.Current) % looks.Length;
+        if (StageFlow.Stage != null && StageFlow.Current != StageFlow.Daily) return Stages.Page(StageFlow.Current) % looks.Length;
         if (StageFlow.Current == StageFlow.Partner) return PartnerMode.Instance.Served / ServedPerTime % looks.Length;
         if (StageFlow.Current == StageFlow.Endless) return StageFlow.Instance.Used / ThrowsPerTime % looks.Length;
         return Forced >= 0 ? Forced : Application.isBatchMode ? 0 : ByClock(DateTime.Now.Hour);

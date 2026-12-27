@@ -66,7 +66,7 @@ public static class Phase1SceneSetup
 
     // 箱（ArtSource/scripts/generate_box_sprites.py）。ステージで使う中身だけ読み込む
     private const float BoxQuad = 1.6f; // 絵を貼る板の大きさ（直径比。生成スクリプトの QUAD と一致させる）
-    private static int[] BoxTiers => Stages.All.SelectMany(s => s.boxes).Select(b => b.tier).Distinct().ToArray();
+    private static int[] BoxTiers => Stages.All.Concat(DailyMenu.All).SelectMany(s => s.boxes).Select(b => b.tier).Distinct().ToArray();
     private static string BoxPath(int tier) => $"Assets/Textures/Sweets/Box_T{tier:00}.png";
 
     private static string SweetSpritePath(string name) => $"Assets/Textures/Sweets/{name}.png";
@@ -1076,6 +1076,7 @@ public static class Phase1SceneSetup
         BuildPauseMenu(hud, pauseImage, title, zukan, scoreFont, labelFont);
         BuildHowTo(hud, title, tiers, scoreFont, labelFont);
         BuildPartnerPicker(hud, title, scoreFont);
+        BuildStampCard(hud, title, items, scoreFont, labelFont);
         BuildZukan(hud, zukan, scoreFont, labelFont);
         Tutorial tutorial = BuildTutorial(hud, flow);
         partner.talk = tutorial;
@@ -1147,22 +1148,49 @@ public static class Phase1SceneSetup
             return cat;
         }).ToArray();
 
-        title.buttons = CreateRect(title.panel, "Buttons", new Vector2(0.5f, 0f), Vector2.zero, new Vector2(600, 256));
-        Image start = CreatePuff(title.buttons, "TitleStartButton", "ButtonPink", mid, new Vector2(-216, 50), new Vector2(410, 156));
+        // 上から: きょうの おやつの札、START と おねだり、小さなボタン
+        const float bannerHeight = 136f;
+        title.zukan = zukan;
+        title.buttons = CreateRect(title.panel, "Buttons", new Vector2(0.5f, 0f), Vector2.zero, new Vector2(600, TitleView.ButtonsHeight + bannerHeight + 14f));
+        RectTransform Low(Image image) // 下の端からの高さで置く（いちばん上の札を出さないとき、ほかの段がずれないように）
+        {
+            RectTransform rt = image.rectTransform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0f);
+            return rt;
+        }
+        Image banner = CreatePuff(title.buttons, "TitleDailyButton", "TileHoney", mid, new Vector2(0, TitleView.ButtonsHeight + 14f + bannerHeight * 0.5f), new Vector2(842, bannerHeight));
+        Low(banner);
+        title.daily = banner.gameObject.AddComponent<DailyBanner>();
+        title.daily.icon = CreateRaw(banner.transform, "Icon", new Vector2(-328, 4), 132);
+        CreateText(banner.transform, "Title", DailyMenu.Title, 34, mid, new Vector2(-6, 36), new Vector2(480, 46), HudPink);
+        title.daily.label = CreateText(banner.transform, "Name", DailyMenu.Themes[1], 56, mid, new Vector2(-6, -20), new Vector2(500, 76), HudBrown);
+        FitText(title.daily.label, 36, 56);
+        title.daily.gift = CreateImage(banner.transform, "Gift", "Assets/UI/Gift.png", mid, new Vector2(330, 4), Vector2.one * 128, Image.Type.Simple).rectTransform;
+        title.daily.check = CreateImage(banner.transform, "Check", PanelPath("Check"), mid, new Vector2(330, 0), Vector2.one * 92, Image.Type.Simple).gameObject;
+        AddButton(banner, flow.PlayDaily);
+
+        Image start = CreatePuff(title.buttons, "TitleStartButton", "ButtonPink", mid, new Vector2(-216, 178), new Vector2(410, 156));
         CreateText(start.transform, "Label", "START", 76, mid, new Vector2(0, 5), new Vector2(380, 110), HudCream);
         AddButton(start, title.Begin);
-        title.startButton = start.rectTransform;
-        Image partner = CreatePuff(title.buttons, "TitlePartnerButton", "ButtonGreen", mid, new Vector2(216, 50), new Vector2(410, 156));
+        title.startButton = Low(start);
+        Image partner = CreatePuff(title.buttons, "TitlePartnerButton", "ButtonGreen", mid, new Vector2(216, 178), new Vector2(410, 156));
         CreateText(partner.transform, "Label", PartnerMode.Short, 62, mid, new Vector2(0, 5), new Vector2(380, 110), HudCream).textWrappingMode = TextWrappingModes.NoWrap;
-        title.partnerButton = partner.rectTransform;
+        title.partnerButton = Low(partner);
         title.picker = hud.AddComponent<PartnerPicker>();
         title.picker.fresh = CreateNew(partner.transform, new Vector2(166, 66));
         AddButton(partner, title.picker.Open);
-        Image how = CreateSmallButton(title.buttons, "TitleHowToButton", TitleView.HowToTitle, "Caramel", new Vector2(-139, -84), new Vector2(262, 88), 40, null);
+        Image how = CreateSmallButton(title.buttons, "TitleHowToButton", TitleView.HowToTitle, "Caramel", new Vector2(-287, 44), new Vector2(268, 88), 40, null);
+        title.howToButton = Low(how);
         AddButton(how, title.OpenHowTo);
-        Image book = CreateSmallButton(title.buttons, "TitleZukanButton", Zukan.Short, "Green", new Vector2(139, -84), new Vector2(262, 88), 40, null);
+        Image book = CreateSmallButton(title.buttons, "TitleZukanButton", Zukan.Short, "Green", new Vector2(0, 44), new Vector2(268, 88), 40, null);
+        title.zukanButton = Low(book);
         AddButton(book, zukan.Open);
         zukan.marks = new[] { CreateNew(book.transform, new Vector2(112, 36)) };
+        Image stamps = CreateSmallButton(title.buttons, "TitleStampButton", StampCard.Short, "Pink", new Vector2(287, 44), new Vector2(268, 88), 40, null);
+        Low(stamps);
+        title.stampButton = stamps.gameObject;
+        title.stamps = hud.AddComponent<StampCard>();
+        AddButton(stamps, title.stamps.Open);
 
         title.sweet = CreateRaw(title.panel, "TossedSweet", Vector2.zero, 190);
         RectTransform cover = Layer(title.panel, "Cover");
@@ -1268,6 +1296,48 @@ public static class Phase1SceneSetup
         }).ToArray();
         picker.bestText = CreateText(inner, "Best", "", 40, mid, new Vector2(0, -574), new Vector2(690, 60), HudBrown);
         FitText(picker.bestText, 28, 40);
+        veil.gameObject.SetActive(false);
+    }
+
+    // ログインスタンプ: 3 つずつ 2 段と、いっぱいになる 7 日めの大きな升目
+    private static void BuildStampCard(GameObject hud, TitleView title, ItemBar items, Material scoreFont, Material labelFont)
+    {
+        var mid = new Vector2(0.5f, 0.5f);
+        StampCard stamps = title.stamps;
+        var (veil, inner, _) = CreatePanel(hud, "StampPanel", "Gift", StampCard.Title, new Vector2(760, 1120), scoreFont);
+        stamps.panel = veil.gameObject;
+        stamps.items = items;
+        stamps.card = (RectTransform)inner.parent;
+        stamps.card.anchoredPosition = new Vector2(0, -60); // 上に座る猫の耳が切れないように
+        stamps.cat = CreateCat(stamps.card, "Cat", 0, new Vector2(0.5f, 1f), new Vector2(0, -8), 340, pet: true);
+        stamps.note = CreateText(inner, "Note", StampCard.Welcome, 40, mid, new Vector2(0, 384), new Vector2(610, 60), HudBrown);
+        FitText(stamps.note, 26, 40);
+        stamps.cells = Enumerable.Range(0, StampCard.Days).Select(i =>
+        {
+            bool last = i == StampCard.Days - 1;
+            Image tile = CreatePuff(inner, $"Day{i + 1}", last ? "TileHoney" : "TileRose", mid, last ? new Vector2(0, -154) : new Vector2((i % 3 - 1) * 206, 246 - i / 3 * 200), new Vector2(last ? 600 : 188, 184));
+            CreateText(tile.transform, "Number", $"{i + 1}", 36, mid, new Vector2(last ? -272 : -66, 62), new Vector2(50, 46), HudPink);
+            RectTransform content = CreateRect(tile.transform, "Content", mid, Vector2.zero, Vector2.zero);
+            if (last)
+            {
+                for (int k = 0; k < 3; k++) CreateItemIcon(content, (Items.Kind)k, new Vector2(-186 + k * 112, -4), 104);
+                CreateText(content, "All", StampCard.All.Replace(' ', '\n'), 36, mid, new Vector2(196, 0), new Vector2(190, 110), HudBrown).textWrappingMode = TextWrappingModes.NoWrap;
+            }
+            else
+            {
+                CreateItemIcon(content, StampCard.Rewards[i], new Vector2(4, 0), 104);
+                int amount = Items.Amount(StampCard.Rewards[i]);
+                if (amount > 1) CreateText(content, "Count", $"×{amount}", 34, mid, new Vector2(56, -58), new Vector2(70, 44), HudBrown);
+            }
+            Image mark = CreateImage(tile.transform, "Stamp", PanelPath("Stamp"), mid, new Vector2(last ? 196 : 0, 0), Vector2.one * 176, Image.Type.Simple);
+            mark.rectTransform.localRotation = Quaternion.Euler(0f, 0f, new[] { -12, 8, -5, 14, -9, 5, -12 }[i]);
+            return new StampCard.Cell { root = tile.rectTransform, stamp = mark.rectTransform, content = content.gameObject.AddComponent<CanvasGroup>() };
+        }).ToArray();
+        Image ok = CreateMenuButton(inner, "StampOkButton", "OK", -346, "Pink", labelFont);
+        AddButton(ok, stamps.Close);
+        stamps.ok = ok.gameObject;
+        stamps.paw = CreateImage(veil.transform, "Paw", "Assets/UI/Paw.png", mid, Vector2.zero, new Vector2(400, 1200), Image.Type.Simple).rectTransform;
+        stamps.paw.pivot = new Vector2(0.5f, (2f + 0.68f) / 3f); // 肉球の真ん中
         veil.gameObject.SetActive(false);
     }
 
@@ -1588,7 +1658,8 @@ public static class Phase1SceneSetup
         }).ToArray();
 
         Image rules = CreatePuff(inner, "Rules", "TileRose", mid, new Vector2(0, -82), new Vector2(604, 384));
-        FitText(CreateText(rules.transform, "RuleLabel", "少ない数でクリアすると 星アップ！", 36, mid, new Vector2(0, 144), new Vector2(556, 60), HudBrown), 26, 36);
+        flow.introNote = CreateText(rules.transform, "RuleLabel", "少ない数でクリアすると 星アップ！", 36, mid, new Vector2(0, 144), new Vector2(556, 60), HudBrown);
+        FitText(flow.introNote, 24, 36);
         flow.introRules = Enumerable.Range(0, 3).Select(row =>
         {
             float y = 70 - row * 92;
@@ -1601,7 +1672,7 @@ public static class Phase1SceneSetup
         FitText(flow.introHint, 26, 40);
         flow.introTip = CreateRaw(inner, "Tip", new Vector2(-262, -334), 118);
         Texture2D box = AssetDatabase.LoadAssetAtPath<Texture2D>(BoxPath(6)), mouse = AssetDatabase.LoadAssetAtPath<Texture2D>(SweetSpritePath("Mouse"));
-        flow.tipPictures = new[] { null, box, box, AssetDatabase.LoadAssetAtPath<Texture2D>(SweetSpritePath("Pudding")), mouse, mouse };
+        flow.tipPictures = new[] { null, box, box, AssetDatabase.LoadAssetAtPath<Texture2D>(SweetSpritePath("Pudding")), mouse, mouse, null };
         veil.gameObject.SetActive(false);
     }
 
@@ -1748,7 +1819,7 @@ public static class Phase1SceneSetup
 
     // 画面に出す日本語。ここに無い文字は表示できないので、文言を増やしたら足す
     private static string JapaneseText => FixedText + string.Concat(Items.Info.Select(i => i.name + i.text)).Replace("\n", "") + string.Concat(Stages.CatNames) + string.Concat(Stages.All.Select(s => s.wish + Stages.TipText(s.tip))).Replace("\n", "")
-        + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + Zukan.Title + Zukan.Unknown + Zukan.Found + Zukan.Complete + Zukan.New + PartnerMode.AllWords.Replace("\n", "") + string.Concat(LoadTiers().Select(t => t.displayName)) + Ascii;
+        + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + Zukan.Title + Zukan.Unknown + Zukan.Found + Zukan.Complete + Zukan.New + (PartnerMode.AllWords + DailyMenu.AllWords + StampCard.AllWords).Replace("\n", "") + string.Concat(LoadTiers().Select(t => t.displayName)) + Ascii;
     private static readonly string Ascii = string.Concat(Enumerable.Range(0x20, 0x5F).Select(c => (char)c)) + "×＋→";
     private const string EndlessGoal = "大きなケーキで\nパーティー！";
     private const string FixedText = "いちばん 大きな お菓子あと これだけ！しんきろく！回大きなケーキでパティおなか すいたにゃ…少ない数でクリアすると 星アップ！いいね！すごい！さいこう！てんさい！投以内投でクリア！パーフェクト！あと投へらすと つもう一度チャレンジ！あとつで プレゼント！プレゼントだにゃ！0123456789";
@@ -1895,6 +1966,7 @@ public static class Phase1SceneSetup
         sound.jellyGoneClip = LoadSound("JellyGone");
         sound.squeakClip = LoadSound("Squeak");
         sound.purrClip = LoadSound("Purr");
+        sound.stampClip = LoadSound("Stamp");
         new GameObject("UiSound").AddComponent<UiSound>().clips = new[] { "Tap", "Go", "Back", "Nope" }.Select(n => LoadSound($"Button_{n}")).ToArray();
         var music = new GameObject("Music").AddComponent<Music>();
         music.menuClip = LoadSound("Bgm", true);      // generate_bgm.py で生成

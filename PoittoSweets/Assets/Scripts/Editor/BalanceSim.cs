@@ -17,6 +17,7 @@ using UnityEngine.SceneManagement;
 /// さらに -simSwap 3 を付けると、狙うボットが NEXT との入れ替えを 3 回まで使う。
 /// -simBag 4,4,5 で、手元に出る組み合わせを変えて試せる。
 /// -simAim を付けると、狙うボットだけで測る（時間が半分になる）。
+/// -simDaily を付けると、日替わりの「きょうの おやつ」28 日ぶん（-simOnly 1〜28）を、-simStages と同じように測る。
 /// -simPartner を付けると、パートナーモードを猫ごとに -simGames 回ずつ遊ぶ（-simSkill 0,0.5,1 = ねらって投げる割合、-simOnly 0,1 = 猫）。
 /// 傾き・摩擦を負の値にする（大きさと壁は省く）と、いまのゲームの設定のまま測る。
 /// </summary>
@@ -30,7 +31,8 @@ public static class BalanceSim
     }
 
     private static bool HasPartner => Array.IndexOf(Environment.GetCommandLineArgs(), "-simPartner") >= 0;
-    private static bool HasStages => Array.IndexOf(Environment.GetCommandLineArgs(), "-simStages") >= 0;
+    private static bool HasDaily => Array.IndexOf(Environment.GetCommandLineArgs(), "-simDaily") >= 0;
+    private static bool HasStages => HasDaily || Array.IndexOf(Environment.GetCommandLineArgs(), "-simStages") >= 0;
 
     public static void Run()
     {
@@ -176,10 +178,11 @@ public static class BalanceSim
 
         private IEnumerator RunStages(int games)
         {
-            for (int s = 1; s <= Stages.All.Length; s++)
+            Stages.Stage[] list = HasDaily ? DailyMenu.All : Stages.All;
+            for (int s = 1; s <= list.Length; s++)
             {
                 if (Arg("-simOnly") is { } only && !only.Split(',').Contains(s.ToString())) continue;
-                var stage = Stages.All[s - 1];
+                var stage = list[s - 1];
                 int limit = stage.throws;
                 if (Arg("-simBag") is { } bag) stage.bag = bag.Split(',').Select(int.Parse).ToArray();
                 stage.throws = 400;
@@ -191,7 +194,9 @@ public static class BalanceSim
                     for (int g = 0; g < games; g++)
                     {
                         UnityEngine.Random.InitState(500 + g);
-                        StageFlow.Current = s;
+                        StageFlow.Current = HasDaily ? StageFlow.Daily : s;
+                        DailyMenu.Forced = s - 1;
+                        DailyMenu.Begin();
                         SceneManager.LoadScene(0);
                         yield return null;
                         yield return null;

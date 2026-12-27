@@ -254,6 +254,15 @@ def punch():
     return room(mix([(0, pop), (0, .30 * puff / np.abs(puff).max())]), .10)
 
 
+def stamp():
+    """肉球のスタンプ「ぺたんっ」。やわらかく当たって、少し吸いつく"""
+    t = t_(.30)
+    soft = np.sin(2 * np.pi * np.cumsum(150 + 170 * np.exp(-t * 55)) / SR) * np.exp(-t * 17)
+    slap = band(rng.standard_normal(len(t)), 500, 2600) * np.exp(-t * 75)
+    lift = pop(note(76), .16, .30, 0., 26., .30)
+    return room(mix([(0, (soft + .42 * slap / np.abs(slap).max()) * np.minimum(t / .002, 1)), (.13, lift)]), .10)
+
+
 def star():
     return room(mix([(0, bell(note(86), .6, .9)), (.05, bell(note(93), .7, .5))]), .2)
 
@@ -318,3 +327,4 @@ if __name__ == "__main__":
     save("JellyGone", jelly_gone(), .55)
     save("Squeak", squeak(), .34)
     save("Purr", purr(), .55)
+    save("Stamp", stamp(), .62)

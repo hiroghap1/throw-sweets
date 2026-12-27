@@ -38,7 +38,7 @@ public static class Stages
         public int Stars(int used) => used <= star3 ? 3 : used <= star2 ? 2 : 1;
     }
 
-    public enum Tip { Swap, Box, Ribbon, Pudding, Mouse, Jump }
+    public enum Tip { Swap, Box, Ribbon, Pudding, Mouse, Jump, Rainbow }
 
     public static string TipText(Tip tip) => tip switch
     {
@@ -47,6 +47,7 @@ public static class Stages
         Tip.Pudding => "ぶつけると 小さくなるにゃ！",
         Tip.Mouse => "ねずみの すきまを ねらって！",
         Tip.Jump => "高く なげると とびこえる！",
+        Tip.Rainbow => "なんにでも くっつくにゃ！",
         _ => "NEXTをタップすると 入れ替え！",
     };
 

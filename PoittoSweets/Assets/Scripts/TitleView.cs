@@ -37,7 +37,13 @@ public class TitleView : MonoBehaviour
 
     [Tooltip("ステージのボタンと、パートナーモードのボタン。はじめて遊ぶ人には、ステージだけを見せる")]
     public RectTransform startButton, partnerButton;
+    [Tooltip("はじめて遊ぶ人には、まん中に寄せる 2 つ")]
+    public RectTransform howToButton, zukanButton;
+    public DailyBanner daily;
+    public GameObject stampButton;
     public PartnerPicker picker;
+    public StampCard stamps;
+    public Zukan zukan;
     /// <summary>タイトルに戻ったら、相方を選ぶ画面を開く</summary>
     public static bool ChoosePartner;
 
@@ -49,6 +55,9 @@ public class TitleView : MonoBehaviour
     private static bool opened; // 起動してから 1 回だけ、起動画面からつなぐ
     private float open = 1f;    // 0 = 起動画面、1 = タイトル
     private float logoPop = -9f;
+
+    /// <summary>ボタンの高さの合計（「きょうの おやつ」の札を除く）</summary>
+    public const float ButtonsHeight = 256f;
 
     private const float LogoAspect = 0.5346f; // Logo.png の高さ / 幅
 
@@ -62,7 +71,12 @@ public class TitleView : MonoBehaviour
         if (Tutorial.FirstTime)
         {
             partnerButton.gameObject.SetActive(false);
+            daily.gameObject.SetActive(false);
+            stampButton.SetActive(false);
             startButton.anchoredPosition = new Vector2(0f, startButton.anchoredPosition.y);
+            howToButton.anchoredPosition = new Vector2(-139f, howToButton.anchoredPosition.y);
+            zukanButton.anchoredPosition = new Vector2(139f, zukanButton.anchoredPosition.y);
+            buttons.sizeDelta = new Vector2(buttons.sizeDelta.x, ButtonsHeight);
         }
         if (ChoosePartner) picker.Open();
         ChoosePartner = false;
@@ -102,11 +116,14 @@ public class TitleView : MonoBehaviour
         while (true)
         {
             yield return new WaitForSeconds(Random.Range(0.35f, 0.8f));
-            if (howToPanel.activeSelf || picker.panel.activeSelf) continue;
+            if (Covered) continue;
             Vector2 half = logo.rect.size * 0.5f;
             UiFx.Instance.Trail(UiFx.Instance.FromUi(logo) + new Vector2(Random.Range(-half.x, half.x), Random.Range(-half.y, half.y)), 150f);
         }
     }
+
+    // 何かのパネルを開いている
+    private bool Covered => howToPanel.activeSelf || picker.panel.activeSelf || stamps.panel.activeSelf || zukan.panel.activeSelf;
 
     // お菓子を 1 つずつ、猫の口へぽいっと投げる
     private IEnumerator Toss()
@@ -117,6 +134,7 @@ public class TitleView : MonoBehaviour
         var rt = sweet.rectTransform;
         while (true)
         {
+            if (StampCard.Due && !Tutorial.FirstTime && !Covered) stamps.Open(); // 開いたまま日付が変わったときも
             tier = Other(tier, tiers.Length - 1);
             cat = Other(cat, cats.Length);
             CatView eater = cats[cat];
@@ -183,7 +201,9 @@ public class TitleView : MonoBehaviour
         float hem = Mathf.Max((size.y * 0.5f - berry) * 0.52f, Mathf.Min(notch + 40f, size.y * 0.5f - berry - 20f));
         awning.anchoredPosition = new Vector2(0f, Mathf.LerpUnclamped(awning.rect.height, awning.rect.height - 30f - hem, UiFx.Overshoot(open)));
         awning.localScale = new Vector3(Mathf.Max(1f, size.x / 1150f), 1f, 1f);
-        float width = Mathf.Min(size.x * 0.95f, 960f), height = width * LogoAspect;
+        float bottom = Hand.y + 95f;
+        float room = Mathf.Max(330f, plate + 34f - bottom - 260f); // タブレットなど縦が短い画面では、ロゴを縮めて猫の場所を残す
+        float width = Mathf.Min(size.x * 0.95f, 960f, room / LogoAspect), height = width * LogoAspect;
         var home = new Vector2(0f, plate + 34f - height * 0.5f);
         width = Mathf.Lerp(size.x * LaunchLogoWidth, width, open);
         logo.anchoredPosition = Vector2.Lerp(Vector2.zero, home, open);
@@ -198,7 +218,7 @@ public class TitleView : MonoBehaviour
             cover.color = c;
         }
 
-        float top = home.y - height * 0.5f, bottom = Hand.y + 95f;
+        float top = home.y - height * 0.5f;
         float cat = Mathf.Min(top - bottom + 40f, 400f);
         cast.localScale = Vector3.one * (cat / 400f * Mathf.Min(1f, size.x / 1020f));
         cast.anchoredPosition = new Vector2(0f, Mathf.Lerp(bottom, top - cat, 0.45f));

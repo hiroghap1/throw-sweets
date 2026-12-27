@@ -45,7 +45,10 @@ public class AutoPlay : MonoBehaviour
             if (gm.IsGameOver)
             {
                 games++;
-                StageFlow.Current = games % (Stages.All.Length + 1); // エンドレスと各ステージを順に
+                int turn = games % (Stages.All.Length + 2); // エンドレス、各ステージ、日替わりを順に
+                DailyMenu.Forced = Random.Range(0, DailyMenu.All.Length);
+                DailyMenu.Begin();
+                StageFlow.Current = turn > Stages.All.Length ? StageFlow.Daily : turn;
                 yield return new WaitForSecondsRealtime(1f);
                 SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
                 yield return new WaitForSecondsRealtime(0.5f);

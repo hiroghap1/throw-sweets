@@ -66,6 +66,13 @@ public static class Playtest
                 EditorApplication.Exit(0);
                 yield break;
             }
+            if (Arg("-playtestOnly") == "daily")
+            {
+                DontDestroyOnLoad(gameObject);
+                yield return CheckDaily(dir);
+                EditorApplication.Exit(0);
+                yield break;
+            }
             if (Arg("-playtestOnly") == "pet")
             {
                 DontDestroyOnLoad(gameObject);
@@ -191,6 +198,7 @@ public static class Playtest
             yield return CheckClose(dir);
             yield return CheckPartner(dir);
             yield return CheckPet(dir);
+            yield return CheckDaily(dir);
             yield return CheckZukan(dir); // 記録を書きかえるので最後に
             EditorApplication.Exit(0);
         }
@@ -312,6 +320,141 @@ public static class Playtest
                 Debug.Log($"[Playtest] 奥のケーキ: x={x} に投げる → 当たった={BackCake.HitCount - hits}");
             }
             Debug.Log($"[Playtest] エンドレスの時間: {string.Join(" → ", seen)}（0 → 1 → 2 → 0） 時刻: 9時={ShopTime.ByClock(9)} 17時={ShopTime.ByClock(17)} 21時={ShopTime.ByClock(21)} 3時={ShopTime.ByClock(3)}");
+        }
+
+        // 日替わりの「きょうの おやつ」と、ログインスタンプ
+        private static IEnumerator CheckDaily(string dir)
+        {
+            const int day = 1092; // 2026-12-28（月）
+            static int N(Items.Kind k) => Items.Count(k);
+            static string Have() => $"{N(Items.Kind.Rainbow)}/{N(Items.Kind.Paw)}/{N(Items.Kind.Swap)}";
+            Progress.Save("howto_done", 0);
+            for (int i = 1; i <= Stages.All.Length; i++) Progress.Save($"stars_{i}", 0);
+            Progress.Save("stamps", 0);
+            Progress.Save("stamp_day", -1);
+            foreach (Items.Kind k in Enum.GetValues(typeof(Items.Kind))) Progress.Save($"item_{k}", 0);
+            DailyMenu.Forced = day;
+            StageFlow.Instance.ToTitle();
+            yield return Frames(260);
+            var title = FindFirstObjectByType<TitleView>();
+            yield return Shot(Path.Combine(dir, "daily_first.png"), 1080, 1920);
+            Debug.Log($"[Playtest] 日替わり: はじめての人には出さない={!title.daily.gameObject.activeSelf && !title.stampButton.activeSelf && !title.stamps.panel.activeSelf}");
+            Progress.Save("howto_done", 1);
+
+            for (int d = 0; d < 8; d++) // 毎日来る。4 日めは 1 日休む
+            {
+                DailyMenu.Forced = day + d + (d >= 3 ? 1 : 0);
+                StageFlow.Instance.ToTitle();
+                string before = Have();
+                for (int f = 0; f < 200 && !(title != null && title.stamps.panel.activeSelf); f++)
+                {
+                    yield return null;
+                    title = FindFirstObjectByType<TitleView>();
+                }
+                bool opened = title.stamps.panel.activeSelf, hidden = !title.stamps.ok.activeSelf;
+                if (d is 0 or 6)
+                    for (int n = 0; n < 6; n++)
+                    {
+                        yield return Frames(n == 0 ? 40 : 18);
+                        yield return Shot(Path.Combine(dir, $"stamp{d}_{n}.png"), 1080, 1920);
+                    }
+                yield return Frames(150);
+                if (d == 0) yield return Shot(Path.Combine(dir, "stamp_done_iphone.png"), 1179, 2556);
+                if (d == 7) yield return Shot(Path.Combine(dir, "stamp_new.png"), 1080, 1920);
+                int marks = title.stamps.cells.Count(c => c.stamp.gameObject.activeSelf);
+                Debug.Log($"[Playtest] スタンプ {d + 1}日め: 自分で開いた={opened} 押し終わるまで OK を出さない={hidden} 押した数={marks} 通算={StampCard.Count} アイテム（にじいろ/パンチ/いれかえ） {before} → {Have()} ことば={title.stamps.note.text}");
+                yield return Click("StampOkButton");
+                yield return Frames(3);
+                Closed("スタンプカード → タイトル", !title.stamps.panel.activeSelf && StageFlow.Current == StageFlow.Title);
+            }
+            string had = Have();
+            StageFlow.Instance.ToTitle();
+            yield return Frames(260);
+            title = FindFirstObjectByType<TitleView>();
+            bool quiet = !title.stamps.panel.activeSelf;
+            yield return Click("TitleStampButton");
+            yield return Frames(40);
+            Debug.Log($"[Playtest] スタンプ 同じ日の 2 回目: 自分では開かない={quiet} ボタンで開く={title.stamps.panel.activeSelf} 増えない={had == Have()} 押した数={title.stamps.cells.Count(c => c.stamp.gameObject.activeSelf)}");
+            yield return Click("StampClose");
+
+            // 途中で閉じても、もらえている
+            DailyMenu.Forced = day + 20;
+            for (int f = 0; f < 400 && !title.stamps.panel.activeSelf; f++) yield return null;
+            yield return Frames(20);
+            yield return Click("StampClose");
+            yield return Frames(5);
+            Debug.Log($"[Playtest] スタンプ 開いたまま日付が変わった → 途中で閉じた: 通算={StampCard.Count} アイテム {had} → {Have()}");
+
+            // きょうの おやつ
+            DailyMenu.Forced = day;
+            Progress.Save("stamp_day", day);
+            Progress.Save("daily_done", -1);
+            StageFlow.Instance.ToTitle();
+            yield return Frames(120);
+            title = FindFirstObjectByType<TitleView>();
+            yield return Shot(Path.Combine(dir, "daily_title.png"), 1080, 1920);
+            yield return Shot(Path.Combine(dir, "daily_title_iphone.png"), 1179, 2556);
+            yield return Shot(Path.Combine(dir, "daily_title_ipad.png"), 1536, 2048);
+            yield return Click("TitleDailyButton");
+            yield return Frames(60);
+            var flow = StageFlow.Instance;
+            Debug.Log($"[Playtest] 日替わり: 説明={flow.introPanel.activeSelf} 題={flow.introTitle.text} お知らせ={flow.introNote.text}");
+            yield return Shot(Path.Combine(dir, "daily_intro.png"), 1080, 1920);
+            yield return Click("IntroClose");
+            yield return Frames(20);
+            Closed("日替わりの説明 → タイトル", StageFlow.Current == StageFlow.Title);
+            foreach (bool first in new[] { true, false })
+            {
+                yield return Click("TitleDailyButton");
+                yield return Frames(50);
+                yield return Click("StartButton");
+                yield return Frames(20);
+                flow = StageFlow.Instance;
+                if (first) yield return Shot(Path.Combine(dir, "daily_play.png"), 1080, 1920);
+                DailyMenu.Forced = day + 1; // 遊んでいる途中で日付が変わっても、始めた日のまま
+                string stock = Have();
+                foreach (var (tier, count) in StageFlow.Stage.orders)
+                    for (int n = 0; n < count; n++)
+                    {
+                        yield return Pair(tier - 1);
+                        yield return Frames(100);
+                    }
+                for (int f = 0; f < 700 && !flow.items.giftOk.activeInHierarchy; f++)
+                {
+                    yield return null;
+                    if (f == 330) yield return Shot(Path.Combine(dir, $"daily_result{(first ? 0 : 1)}.png"), 1080, 1920);
+                }
+                bool gift = flow.items.giftOk.activeInHierarchy;
+                if (gift) yield return Click("GiftOkButton");
+                yield return Frames(10);
+                Debug.Log($"[Playtest] 日替わり {(first ? "1 回目" : "2 回目")}: クリア={GameManager.Instance.Cleared} プレゼント={gift} アイテム {stock} → {Have()} もらった日={DailyMenu.Cleared(day)} あしたの分は残っている={!DailyMenu.Cleared(day + 1)} 予告={flow.resultBoxTitle.text} ボタン={flow.resultMenuLabel.text} 次へ={flow.nextButton.activeSelf}");
+                DailyMenu.Forced = day;
+                yield return Click("ResultStagesButton");
+                yield return Frames(90);
+                title = FindFirstObjectByType<TitleView>();
+                Closed("日替わりの結果 → タイトル", StageFlow.Current == StageFlow.Title);
+                Debug.Log($"[Playtest] 日替わり: 札にチェック={title.daily.check.activeSelf && !title.daily.gift.gameObject.activeSelf}");
+            }
+            yield return Shot(Path.Combine(dir, "daily_title_done.png"), 1080, 1920);
+
+            // 28 日ぶんと記念日が、すべて始められること
+            for (int d = 0; d < DailyMenu.All.Length + 4; d++)
+            {
+                int[] holidays = { 1090, 1096, 1140, 1148 }; // 12/26 のつぎから: おおみそか前後・お正月・バレンタイン・ねこの日のあたり
+                DailyMenu.Forced = d < DailyMenu.All.Length ? 1120 + d : holidays[d - DailyMenu.All.Length];
+                StageFlow.Instance.PlayDaily();
+                yield return Frames(45);
+                flow = StageFlow.Instance;
+                yield return Shot(Path.Combine(dir, $"daily_menu{d:00}.png"), 540, 960);
+                yield return Click("StartButton");
+                yield return Frames(20);
+                yield return Shot(Path.Combine(dir, $"daily_stage{d:00}.png"), 540, 960);
+                var spawner = FindFirstObjectByType<SweetSpawner>();
+                Debug.Log($"[Playtest] 日替わり {d}: {DailyMenu.Name(DailyMenu.Forced)} 注文={string.Join(" ", StageFlow.Stage.orders.Select(o => $"{o.tier}×{o.count}"))} 投げる数={flow.ThrowsLeft} 手元={(spawner.Current != null ? spawner.Current.data.tier : -1)} 箱={GiftBox.Boxes.Count}");
+            }
+            DailyMenu.Forced = -1;
+            StageFlow.Instance.ToTitle();
+            yield return Frames(30);
         }
 
         // 猫をなでる: 大きな猫がいる画面で、なでると喜ぶ。触っただけでも、にこっとする

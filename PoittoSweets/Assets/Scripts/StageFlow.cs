@@ -12,16 +12,19 @@ using UnityEngine.UI;
 [DefaultExecutionOrder(-50)]
 public class StageFlow : MonoBehaviour
 {
-    public const int Title = -2, Select = -1, Endless = 0, Partner = 1000;
+    public const int Title = -2, Select = -1, Endless = 0, Partner = 1000, Daily = 2000;
 
-    /// <summary>1〜 = ステージ番号、0 = エンドレス、-1 = 選択画面、-2 = タイトル、1000 = パートナーモード</summary>
+    /// <summary>1〜 = ステージ番号、0 = エンドレス、-1 = 選択画面、-2 = タイトル、1000 = パートナーモード、2000 = 日替わりの「きょうの おやつ」</summary>
     public static int Current = Title;
     /// <summary>お菓子を投げて遊ぶ画面（タイトルと選択画面ではない）</summary>
     public static bool Playing => Current >= Endless;
     public static StageFlow Instance { get; private set; }
-    public static Stages.Stage Stage => Current is > 0 and < Partner ? Stages.All[Current - 1] : null;
+    public static Stages.Stage Stage => Current is > 0 and < Partner ? Stages.All[Current - 1] : Current == Daily ? DailyMenu.Stage(DailyMenu.Playing) : null;
     /// <summary>終わりの決まっていない遊び（エンドレスとパートナーモード）</summary>
     public static bool Freeplay => Current is Endless or Partner;
+
+    /// <summary>ポーズと結果の画面から、ひとつ前の画面へ戻るボタンの文字</summary>
+    public static string MenuLabel => Current switch { Partner => PartnerMode.Again, Daily => DailyMenu.Again, _ => "STAGES" };
 
     [Serializable]
     public class Slot
@@ -89,6 +92,8 @@ public class StageFlow : MonoBehaviour
     public Sprite[] nameTags;
     public TextMeshProUGUI introNameText;
     public TextMeshProUGUI introHint;
+    [Tooltip("星の条件の見出し。日替わりでは、プレゼントのお知らせになる")]
+    public TextMeshProUGUI introNote;
     [Tooltip("ヒントの横に出す、仕掛けの絵。Stages.Tip の順（仕掛けでないものは空）")]
     public Texture2D[] tipPictures;
     public RawImage introTip;
@@ -107,7 +112,7 @@ public class StageFlow : MonoBehaviour
     public TextMeshProUGUI resultInfo;
     public Image[] resultStars;
     public GameObject nextButton;
-    [Tooltip("「STAGES」。パートナーモードでは「ねこを えらぶ」になる")]
+    [Tooltip("「STAGES」。遊びによって「ねこを えらぶ」「タイトルへ」になる")]
     public TextMeshProUGUI resultMenuLabel;
     public RectTransform resultRays;
     public RectTransform resultCard;
@@ -168,7 +173,8 @@ public class StageFlow : MonoBehaviour
         }
         if (!stage) return;
 
-        orderTitle.text = $"STAGE {Current}";
+        orderTitle.text = Current == Daily ? DailyMenu.Name(DailyMenu.Playing) : $"STAGE {Current}";
+        if (Current == Daily) orderTitle.fontSize = 34f; // かなは英字より背が高い
         cat.Set(Stage.cat, CatView.Mood.Wait);
         foreach (var (tier, locks, x, z) in Stage.boxes)
             Instantiate(boxPrefab).Setup(MergeSystem.Instance.tiers[tier - 1], locks, x, z);
@@ -189,7 +195,8 @@ public class StageFlow : MonoBehaviour
 
     private void ShowIntro()
     {
-        introTitle.text = $"STAGE {Current}";
+        introTitle.text = Current == Daily ? DailyMenu.Name(DailyMenu.Playing) : $"STAGE {Current}";
+        if (Current == Daily) introNote.text = DailyMenu.Cleared(DailyMenu.Playing) ? DailyMenu.DoneNote : DailyMenu.GiftNote;
         for (int i = 0; i < introSlots.Length; i++)
         {
             introSlots[i].root.gameObject.SetActive(i < left.Length);
@@ -200,17 +207,19 @@ public class StageFlow : MonoBehaviour
         }
         introCat.Set(Stage.cat, CatView.Mood.Want);
         introCat.Hop();
-        introWish.text = Stage.wish;
+        introWish.text = Current == Daily ? DailyMenu.Wish(DailyMenu.Playing) : Stage.wish;
         introNameText.text = Stages.CatNames[Stage.cat];
         introName.sprite = nameTags[Stage.cat];
         introHint.text = Stages.TipText(Stage.tip);
         Texture2D picture = tipPictures[(int)(Stage.tip == Stages.Tip.Jump && Stage.mice.Length == 0 ? Stages.Tip.Pudding : Stage.tip)]; // とびこえる相手の絵
-        introTip.gameObject.SetActive(picture != null);
+        bool rainbow = Stage.tip == Stages.Tip.Rainbow;
+        introTip.gameObject.SetActive(picture != null || rainbow);
         introTip.texture = picture;
         introTip.uvRect = Stage.tip is Stages.Tip.Box or Stages.Tip.Ribbon // 箱の絵は左右 2 マス（リボンなし / あり）、ほかは表情の 4 マス
             ? new Rect(Stage.tip == Stages.Tip.Ribbon ? 0.5f : 0f, 0f, 0.5f, 1f) : new Rect(0.02f, 0.58f, 0.46f, 0.42f);
-        introHint.rectTransform.anchoredPosition = new Vector2(picture != null ? 52f : 0f, introHint.rectTransform.anchoredPosition.y);
-        introHint.rectTransform.sizeDelta = new Vector2(picture != null ? 510f : 620f, introHint.rectTransform.sizeDelta.y);
+        if (rainbow) SetIcon(introTip, items.rainbow);
+        introHint.rectTransform.anchoredPosition = new Vector2(introTip.gameObject.activeSelf ? 52f : 0f, introHint.rectTransform.anchoredPosition.y);
+        introHint.rectTransform.sizeDelta = new Vector2(introTip.gameObject.activeSelf ? 510f : 620f, introHint.rectTransform.sizeDelta.y);
         SoundPlayer.Meow();
         int[] limits = { Stage.star3, Stage.star2, Stage.throws };
         for (int i = 0; i < 3; i++) introRules[i].text = $"{limits[i]}投以内";
@@ -355,19 +364,22 @@ public class StageFlow : MonoBehaviour
             PartnerMode.Instance.FillResult();
             return;
         }
-        resultBoxTitle.text = Stage == null ? "いちばん 大きな お菓子" : "あと これだけ！";
-        resultBoxName.text = Stage != null ? "" : made.Parties > 0 ? $"パーティー {made.Parties}回！" : made.tiers[made.Biggest - 1].displayName;
-        var items = Stage == null ? new[] { (tier: made.Biggest, count: 0) }
+        bool tomorrow = GameManager.Instance.Cleared; // 日替わりをクリアした: あしたの予告
+        int next = DailyMenu.Playing + 1;
+        resultBoxTitle.text = tomorrow ? $"{DailyMenu.Tomorrow}{DailyMenu.Name(next)}！" : Stage == null ? "いちばん 大きな お菓子" : "あと これだけ！";
+        resultBoxName.text = tomorrow ? DailyMenu.Bye : Stage != null ? "" : made.Parties > 0 ? $"パーティー {made.Parties}回！" : made.tiers[made.Biggest - 1].displayName;
+        var items = tomorrow ? DailyMenu.Stage(next).orders
+            : Stage == null ? new[] { (tier: made.Biggest, count: 0) }
             : Stage.orders.Select((o, i) => (o.tier, count: left[i])).Where(o => o.count > 0).ToArray();
         for (int i = 0; i < resultSlots.Length; i++)
         {
             Slot s = resultSlots[i];
             s.root.gameObject.SetActive(i < items.Length);
             if (i >= items.Length) continue;
-            s.root.anchoredPosition = new Vector2((i - (items.Length - 1) * 0.5f) * 280f, Stage == null ? -4f : -34f);
-            s.icon.rectTransform.anchoredPosition = new Vector2(Stage == null ? 0f : -50f, 0f);
+            s.root.anchoredPosition = new Vector2((i - (items.Length - 1) * 0.5f) * (tomorrow ? 210f : 280f), Stage == null || tomorrow ? -4f : -34f);
+            s.icon.rectTransform.anchoredPosition = new Vector2(Stage == null || tomorrow ? 0f : -50f, 0f);
             SetIcon(s.icon, made.tiers[items[i].tier - 1]);
-            s.count.gameObject.SetActive(Stage != null);
+            s.count.gameObject.SetActive(Stage != null && !tomorrow);
             s.count.text = $"×{items[i].count}";
         }
     }
@@ -402,12 +414,18 @@ public class StageFlow : MonoBehaviour
     private IEnumerator Result(bool cleared, string title, int score)
     {
         int stars = 0;
+        bool daily = Current == Daily;
         if (cleared)
         {
             stars = Stage.Stars(Used);
-            Items.AddStars(stars);
-            Progress.SaveStars(Current, stars);
+            if (!daily)
+            {
+                Items.AddStars(stars);
+                Progress.SaveStars(Current, stars);
+            }
         }
+        bool gift = daily && cleared && !DailyMenu.Cleared(DailyMenu.Playing); // 日替わりは、星のかわりに 1 日 1 つのプレゼント
+        if (gift) DailyMenu.SetCleared(DailyMenu.Playing);
         bool partner = Current == Partner;
         int best = partner ? PartnerMode.Best : Progress.Best;
         if (partner)
@@ -433,22 +451,22 @@ public class StageFlow : MonoBehaviour
             if (cleared || record) resultCats[i].Hop();
         }
         SoundPlayer.Meow();
-        resultMenuLabel.text = partner ? PartnerMode.Again : "STAGES";
+        resultMenuLabel.text = MenuLabel;
         nextButton.SetActive(cleared && Current < Stages.All.Length && Stages.IsOpen(Stages.Page(Current + 1)));
-        resultInfo.rectTransform.anchoredPosition = new Vector2(0f, nextButton.activeSelf ? 242f : cleared ? 180f : Stage != null ? 246f : 296f);
-        resultGauge.gameObject.SetActive(cleared);
+        resultInfo.rectTransform.anchoredPosition = new Vector2(0f, nextButton.activeSelf ? 242f : cleared && !daily ? 180f : Stage != null ? 246f : 296f);
+        resultGauge.gameObject.SetActive(cleared && !daily);
         ((RectTransform)resultGauge.transform).anchoredPosition = new Vector2(0f, nextButton.activeSelf ? 86f : 10f);
-        if (cleared) resultGauge.Show(Items.Gauge - stars);
+        if (cleared && !daily) resultGauge.Show(Items.Gauge - stars);
         foreach (var s in resultStars) s.gameObject.SetActive(Stage != null);
         SetStars(resultStars, 0);
         resultInfo.text = Freeplay
             ? record ? "しんきろく！" : $"BEST {best:N0}{(partner ? "こ" : "")}"
-            : cleared ? $"{Used}投でクリア！\n{Advice(stars)}" : "おなか すいたにゃ…";
+            : cleared ? daily ? $"{Used}投でクリア！" : $"{Used}投でクリア！\n{Advice(stars)}" : "おなか すいたにゃ…";
         if (record) resultInfo.color = new Color(0.92f, 0.35f, 0.45f);
         resultScore.gameObject.SetActive(Freeplay);
         resultScore.text = partner ? "0こ" : "0";
-        resultBox.SetActive(!cleared);
-        if (!cleared) FillResultBox();
+        resultBox.SetActive(!cleared || daily);
+        if (resultBox.activeSelf) FillResultBox();
         resultRays.gameObject.SetActive(cleared);
         StartCoroutine(PopIn(resultCard));
         if (Freeplay) yield return CountScore(score, record);
@@ -471,7 +489,12 @@ public class StageFlow : MonoBehaviour
             resultStars[i].transform.localScale = Vector3.one;
         }
         foreach (var c in resultCats) c.Hop();
-        yield return items.Fill(resultGauge, stars);
+        if (!daily) yield return items.Fill(resultGauge, stars);
+        else if (gift)
+        {
+            yield return new WaitForSeconds(0.5f);
+            yield return items.Present();
+        }
     }
 
     /// <summary>背景の絵の中の、奥のケーキの中心</summary>
@@ -683,11 +706,11 @@ public class StageFlow : MonoBehaviour
     }
 
     public void Retry() => Go(Current);
-    /// <summary>ステージ選択へ。パートナーモードからは、相方を選ぶ画面へ</summary>
+    /// <summary>ステージ選択へ。パートナーモードからは相方を選ぶ画面へ、日替わりからはタイトルへ</summary>
     public void ToSelect()
     {
         if (Current == Partner) TitleView.ChoosePartner = true;
-        Go(Current == Partner ? Title : Select);
+        Go(Current is Partner or Daily ? Title : Select);
     }
 
     /// <summary>相方の猫を選んで始める</summary>
@@ -695,6 +718,13 @@ public class StageFlow : MonoBehaviour
     {
         PartnerMode.Cat = coat;
         Go(Partner);
+    }
+
+    /// <summary>日替わりの「きょうの おやつ」を始める</summary>
+    public void PlayDaily()
+    {
+        DailyMenu.Begin();
+        Play(Daily);
     }
 
     public void ToTitle() => Go(Title);
