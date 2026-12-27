@@ -1101,7 +1101,7 @@ public static class Phase1SceneSetup
         spawner.swapOn = LoadPanel("ButtonGreen");
         spawner.swapOff = LoadPanel("ButtonGray");
         CreateImage(badge.transform, "Icon", "Assets/UI/Swap.png", new Vector2(0.5f, 0.5f), new Vector2(-34, 0), new Vector2(54, 54), Image.Type.Simple).color = HudCream;
-        spawner.swapText = CreateText(badge.transform, "Count", "×3", 42, new Vector2(0.5f, 0.5f), new Vector2(32, 1), new Vector2(80, 60), HudCream, labelFont);
+        spawner.swapText = CreateText(badge.transform, "Count", "×3", 42, new Vector2(0.5f, 0.5f), new Vector2(37, 1), new Vector2(72, 60), HudCream, labelFont);
         FitText(spawner.swapText, 26, 42); // 2 けたでも矢印に重ならないように
 
         var flow = gmGo.AddComponent<StageFlow>();

@@ -48,8 +48,8 @@ public class AutoPlay : MonoBehaviour
                 int turn = games % (Stages.All.Length + 2); // エンドレス、各ステージ、日替わりを順に
                 DailyMenu.Forced = Random.Range(0, DailyMenu.All.Length);
                 DailyMenu.Begin();
-                StageFlow.Current = turn > Stages.All.Length ? StageFlow.Daily : turn;
                 yield return new WaitForSecondsRealtime(1f);
+                StageFlow.Current = turn > Stages.All.Length ? StageFlow.Daily : turn; // 結果の画面が読んでいる途中で変えない
                 SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
                 yield return new WaitForSecondsRealtime(0.5f);
                 continue;
@@ -59,7 +59,9 @@ public class AutoPlay : MonoBehaviour
             if (encore.panel.activeSelf) // 続けるのと、終わるのを混ぜる
             {
                 yield return new WaitForSecondsRealtime(0.6f);
-                if (Random.value < 0.6f) encore.Accept();
+                bool more = Random.value < 0.6f;
+                Debug.Log($"[AutoPlay] もうちょっと: ステージ={StageFlow.Current} {encore.title.text} 続ける={more} きょうの残り={Encore.Left}");
+                if (more) encore.Accept();
                 else encore.Decline();
                 continue;
             }
