@@ -1344,6 +1344,26 @@ public static class Playtest
             Debug.Log($"[Playtest] ねずみに当たった音={SoundPlayer.SqueakCount - squeak} 止まった={Mathf.Abs(mouse.transform.position.x - at) < 0.05f}");
             yield return Frames(60);
             Debug.Log($"[Playtest] また走り出した={Mathf.Abs(mouse.transform.position.x - at) > 0.1f}");
+            // 大きなケーキがそばに来ると、逃げていく。ひとつ小さいケーキでは逃げない
+            foreach (int tier in new[] { ToyMouse.ScaryTier - 1, ToyMouse.ScaryTier })
+            {
+                foreach (var s in SweetController.All.Where(s => s.Launched).ToArray()) Destroy(s.gameObject);
+                yield return null;
+                SweetData big = MergeSystem.Instance.tiers[tier - 1];
+                for (int f = 0; f < 900 && mouse.transform.position.x > -1.2f; f++) yield return null;
+                squeak = SoundPlayer.SqueakCount;
+                MergeSystem.Instance.Appear(big, new Vector3(1.1f, InputHandler.SurfaceY(3.2f) + big.radius, 3.2f), Vector3.zero, 0.5f);
+                for (int f = 0; f < 400 && Obstacle.All.Contains(mouse); f++) yield return null;
+                bool ran = !Obstacle.All.Contains(mouse);
+                if (ran)
+                    for (int k = 0; k < 4; k++)
+                    {
+                        yield return Shot(Path.Combine(dir, $"mouse_flee{k}.png"), 1080, 1920);
+                        yield return Frames(12);
+                    }
+                yield return Frames(40);
+                Debug.Log($"[Playtest] {big.name} が来た: 逃げた={ran} いなくなった={mouse == null} 鳴き声={SoundPlayer.SqueakCount - squeak}");
+            }
 
             for (int stage = 12; stage <= Stages.All.Length; stage++)
                 if (stage != 21) yield return Enter(stage, "PauseButton", dir);

@@ -1,14 +1,19 @@
+using System.Collections;
 using UnityEngine;
 
 /// <summary>
 /// カウンターを左右に走りまわる、ゼンマイのねずみ。すきまを狙って投げる。
 /// お菓子や箱に近づくと向きを変えるので、お菓子を押しつぶすことはない。ぶつけられると、しばらく止まる。
+/// 大きなケーキが来ると、びっくりして逃げていく（動かない障害物のままだと、ケーキが引っかかって場所をふさぐ）。
 /// </summary>
 [RequireComponent(typeof(Rigidbody))]
 public class ToyMouse : Obstacle
 {
     public const float Size = 0.5f;
     private const float Gap = 0.04f, RestTime = 0.8f;
+    /// <summary>これより大きいお菓子（デコレーションケーキから上）がそばに来ると、逃げる</summary>
+    public const int ScaryTier = 9;
+    private const float ScaryGap = 0.12f;
 
     public SweetFace face;
 
@@ -19,7 +24,7 @@ public class ToyMouse : Obstacle
 
     private Rigidbody rb;
     private float speed, reach, restUntil = -1f, steps;
-    private bool moving;
+    private bool moving, fleeing;
 
     /// <summary>index = 何ひき目か。となりのねずみと逆向きに走り出す</summary>
     public void Setup(float newSpeed, float z, int index)
@@ -45,6 +50,13 @@ public class ToyMouse : Obstacle
     private void FixedUpdate()
     {
         moving = false;
+        if (fleeing) return;
+        foreach (var s in SweetController.All)
+        {
+            if (!s.Launched || s.data.tier < ScaryTier || !Overlaps(rb.position, s.transform.position, s.transform.localScale.x * 0.5f, ScaryGap)) continue;
+            StartCoroutine(Flee(s.transform.position.x > rb.position.x ? -1 : 1));
+            return;
+        }
         if (Time.time < restUntil) return;
         if (Blocked(Direction))
         {
@@ -60,6 +72,32 @@ public class ToyMouse : Obstacle
         }
         rb.MovePosition(p);
         moving = true;
+    }
+
+    // ぴょんと跳び上がってから、カウンターの外へ走っていく
+    private IEnumerator Flee(int direction)
+    {
+        fleeing = true;
+        GetComponent<Collider>().enabled = false;
+        All.Remove(this);
+        SoundPlayer.Squeak();
+        Turn(direction);
+        face.Impact(0.5f);
+        face.Pop();
+        Vector3 from = transform.position;
+        rb.interpolation = RigidbodyInterpolation.None;
+        const float hop = 0.28f, run = 0.6f;
+        for (float t = 0f; t < hop + run; t += Time.deltaTime)
+        {
+            float k = Mathf.Max(0f, t - hop) / run;
+            Vector3 p = from + Vector3.right * (direction * k * (InputHandler.FarHalfWidth + 2.2f - direction * from.x));
+            p.y += Mathf.Sin(Mathf.Clamp01(t / hop) * Mathf.PI) * 0.35f;
+            transform.position = p;
+            face.lift = Mathf.Abs(Mathf.Sin(t * 30f)) * 0.06f;
+            face.tilt = -direction * 6f;
+            yield return null;
+        }
+        Destroy(gameObject);
     }
 
     private void Turn(int direction)
@@ -94,6 +132,7 @@ public class ToyMouse : Obstacle
     // カタカタ走る。止まっているときは、ゼンマイがふるえる
     private void Update()
     {
+        if (fleeing) return;
         if (moving) steps += speed * Time.deltaTime * 7.5f;
         float swing = Mathf.Sin(steps);
         face.lift = moving ? Mathf.Abs(swing) * 0.05f : 0f;

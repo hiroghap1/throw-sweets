@@ -17,6 +17,8 @@ using UnityEngine.SceneManagement;
 /// さらに -simSwap 3 を付けると、狙うボットが NEXT との入れ替えを 3 回まで使う。
 /// -simBag 4,4,5 で、手元に出る組み合わせを変えて試せる。
 /// -simAim を付けると、狙うボットだけで測る（時間が半分になる）。
+/// -simKinds 0,1,2 で、遊ぶボットを選ぶ（0 = でたらめ、1 = 目の前の合成だけねらう、2 = 上手: 投げた先まで読む ShotOracle。無料のいれかえも使う）。
+/// 1 回ごとの投げた数は「[Raw]」の行に出る（-1 = ラインを越えて終わり）。投げる数や星の基準は、これをもとに決める。
 /// -simDaily を付けると、日替わりの「きょうの おやつ」28 日ぶん（-simOnly 1〜28）を、-simStages と同じように測る。
 /// -simPartner を付けると、パートナーモードを猫ごとに -simGames 回ずつ遊ぶ（-simSkill 0,0.5,1 = ねらって投げる割合、-simOnly 0,1 = 猫）。
 /// 傾き・摩擦を負の値にする（大きさと壁は省く）と、いまのゲームの設定のまま測る。
@@ -186,9 +188,11 @@ public static class BalanceSim
                 int limit = stage.throws;
                 if (Arg("-simBag") is { } bag) stage.bag = bag.Split(',').Select(int.Parse).ToArray();
                 stage.throws = 400;
-                foreach (bool smart in new[] { false, true })
+                foreach (int kind in (Arg("-simKinds") ?? (Array.IndexOf(Environment.GetCommandLineArgs(), "-simAim") >= 0 ? "1" : "0,1")).Split(',').Select(int.Parse))
                 {
-                    if (!smart && Array.IndexOf(Environment.GetCommandLineArgs(), "-simAim") >= 0) continue;
+                    bool smart = kind > 0;
+                    expert = kind == 2;
+                    var raw = new List<int>();
                     var used = new List<int>();
                     int failed = 0, boxesLeft = 0;
                     for (int g = 0; g < games; g++)
@@ -204,14 +208,19 @@ public static class BalanceSim
                         yield return Game(smart, -1f, new List<float[]>());
                         boxesLeft += GiftBox.Boxes.Count;
                         if (GameManager.Instance.Cleared) used.Add(StageFlow.Instance.Used); else failed++;
+                        raw.Add(GameManager.Instance.Cleared ? StageFlow.Instance.Used : -1);
                     }
+                    Debug.Log($"[Raw] {s} {kind} {string.Join(",", raw)}");
                     used.Sort();
                     int At(float q) => used.Count == 0 ? -1 : used[Mathf.Min(used.Count - 1, (int)(q * used.Count))];
-                    Debug.Log($"[Sim] ステージ{s} {(smart ? "狙う" : "適当")}: クリアまで 最少={At(0f)} 25%={At(0.25f)} 中央={At(0.5f)} 75%={At(0.75f)} 90%={At(0.9f)} 最多={At(1f)} ライン越え={failed}/{games} 開けずに残った箱={(float)boxesLeft / games:0.0} " +
+                    Debug.Log($"[Sim] ステージ{s} {KindNames[kind]}: クリアまで 最少={At(0f)} 25%={At(0.25f)} 中央={At(0.5f)} 75%={At(0.75f)} 90%={At(0.9f)} 最多={At(1f)} ライン越え={failed}/{games} 開けずに残った箱={(float)boxesLeft / games:0.0} " +
                               $"上限{limit}投なら成功={100f * used.Count(u => u <= limit) / games:0}% 星3={100f * used.Count(u => u <= stage.star3) / games:0}% 星2以上={100f * used.Count(u => u <= stage.star2) / games:0}%");
                 }
             }
         }
+
+        private static readonly string[] KindNames = { "適当", "狙う", "上手" };
+        private static bool expert;
 
         private void Resize(float size)
         {
@@ -247,7 +256,8 @@ public static class BalanceSim
                 if (input.spawner.Current == null) { wait = 0f; continue; }
                 wait += Time.deltaTime;
                 if (wait < 0.6f) continue;
-                if (smart && (skill >= 1f || UnityEngine.Random.value < skill)) Aim(input); else input.SetAim(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.value);
+                if (expert) ShotOracle.Aim(input);
+                else if (smart && (skill >= 1f || UnityEngine.Random.value < skill)) Aim(input); else input.SetAim(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.value);
                 input.PlaceLauncher();
                 input.spawner.Throw(input.ThrowVelocity(input.spawner.Current.data.radius));
                 thrown++;
