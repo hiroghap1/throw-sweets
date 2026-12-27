@@ -19,6 +19,9 @@ public class AudioSession : MonoBehaviour
         AudioSettings.OnAudioConfigurationChanged += _ => PoittoPlayInSilentMode(); // イヤホンの抜き差しなど
     }
 
+    /// <summary>広告が音の出しかたを変えたあとに、もどす</summary>
+    public static void Restore() => PoittoPlayInSilentMode();
+
     private void OnApplicationFocus(bool focused)
     {
         if (focused) PoittoPlayInSilentMode();

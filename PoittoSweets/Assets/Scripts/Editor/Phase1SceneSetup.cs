@@ -2084,7 +2084,20 @@ public static class Phase1SceneSetup
             RectTransform root = CreateRect(box.transform, $"Slot{i}", mid, new Vector2(0, -28), new Vector2(280, 180));
             return new StageFlow.Slot { root = root, icon = CreateRaw(root, "Icon", new Vector2(-50, 0), 176), count = CreateText(root, "Count", "×1", 72, mid, new Vector2(88, 0), new Vector2(140, 100), HudBrown, labelFont) };
         }).ToArray();
-        AddButton(CreateMenuButton(inner, "EncoreButton", Words.Resume, -126, "Pink", labelFont), encore.Accept);
+        Image free = CreateMenuButton(inner, "EncoreButton", Words.Resume, -126, "Pink", labelFont);
+        AddButton(free, encore.Accept);
+        encore.freeButton = free.gameObject;
+        Image movie = CreatePuff(inner, "EncoreAdButton", "ButtonBlue", mid, new Vector2(0, -126), new Vector2(612, 140));
+        CreateImage(movie.transform, "Icon", PanelPath("Movie"), mid, new Vector2(-232, 6), new Vector2(112, 112), Image.Type.Simple);
+        encore.adLabel = CreateText(movie.transform, "Label", Encore.AdButton, 50, mid, new Vector2(52, 5), new Vector2(446, 100), HudCream, labelFont);
+        FitText(encore.adLabel, 34, 50);
+        AddButton(movie, encore.Watch);
+        var watch = movie.GetComponent<Button>();
+        ColorBlock tint = watch.colors;
+        tint.disabledColor = Color.white; // 準備中のうすさは adFade だけで決める
+        watch.colors = tint;
+        encore.adButton = movie.gameObject;
+        encore.adFade = movie.gameObject.AddComponent<CanvasGroup>();
         encore.left = CreateText(inner, "Left", string.Format(Encore.Left3, Encore.PerDay), 34, mid, new Vector2(0, -224), new Vector2(600, 48), HudPink);
         AddButton(CreateMenuButton(inner, "EncoreEndButton", Words.Finish, -336, "Caramel", labelFont), encore.Decline);
         veil.gameObject.SetActive(false);
@@ -2256,7 +2269,7 @@ public static class Phase1SceneSetup
     {
         "NextCard" or "RainbowButton" or "PawButton" or "Tab0" or "Tab1" or "Tab2" or "Tab3" or "Tab4" or "Shop0" or "Shop1" or "Shop2" or "Shop3" or "Shop4" or "Shop5" => UiSound.Kind.None,
         _ when name.StartsWith("Story") && char.IsDigit(name[^1]) => UiSound.Kind.None, // 使えたかどうかで音が変わる
-        "TitleStartButton" or "StartButton" or "NextStageButton" or "TryButton" or "Endless" or "EncoreButton" => UiSound.Kind.Go,
+        "TitleStartButton" or "StartButton" or "NextStageButton" or "TryButton" or "Endless" or "EncoreButton" or "EncoreAdButton" => UiSound.Kind.Go,
         _ when name.EndsWith("Close") => UiSound.Kind.Back,
         _ when (name.StartsWith("Stage") || name.StartsWith("Partner")) && char.IsDigit(name[^1]) => UiSound.Kind.Go, // ステージの升目と、相方の猫
         _ => UiSound.Kind.Tap,

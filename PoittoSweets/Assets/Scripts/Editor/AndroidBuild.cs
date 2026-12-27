@@ -27,6 +27,7 @@ public static class AndroidBuild
         int i = Array.IndexOf(args, "-androidOut");
         string path = i >= 0 ? args[i + 1] : "Builds/PoittoSweets.apk";
         bool autoplay = Array.IndexOf(args, "-autoplay") >= 0; // 耐久テスト用（AutoPlay.cs）
+        bool adtrial = Array.IndexOf(args, "-adtrial") >= 0;   // 広告の確認用（AdTrial.cs）
         EditorUserBuildSettings.buildAppBundle = path.EndsWith(".aab", StringComparison.OrdinalIgnoreCase);
         int v = Array.IndexOf(args, "-versionCode");
         if (v >= 0) PlayerSettings.Android.bundleVersionCode = int.Parse(args[v + 1]);
@@ -48,7 +49,7 @@ public static class AndroidBuild
             locationPathName = path,
             target = BuildTarget.Android,
             targetGroup = BuildTargetGroup.Android,
-            extraScriptingDefines = autoplay ? new[] { "POITTO_AUTOPLAY" } : null,
+            extraScriptingDefines = autoplay ? new[] { "POITTO_AUTOPLAY" } : adtrial ? new[] { "POITTO_ADTRIAL" } : null,
         });
         if (release)
         {

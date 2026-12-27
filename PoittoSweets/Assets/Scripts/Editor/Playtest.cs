@@ -437,6 +437,81 @@ public static class Playtest
                 return n;
             }
 
+            // 使い切ったあとは、広告を最後まで見ると続けられる
+            foreach (Ads.Outcome fake in new[] { Ads.Outcome.Earned, Ads.Outcome.Failed, Ads.Outcome.Closed })
+            {
+                Ads.Fake = fake;
+                int asks = Ads.Prepared;
+                yield return Begin(12, 1);
+                bool prepared = Ads.Prepared > asks;
+                yield return ThrowAll();
+                yield return Settle(8f);
+                Debug.Log($"[Playtest] 広告: 使い切った日に聞かれる={flow.encore.panel.activeSelf} 先に準備した={prepared} 無料のボタンは出ない={!flow.encore.freeButton.activeSelf && flow.encore.adButton.activeSelf} {flow.encore.ask.text.Replace("\n", " ")} / {flow.encore.adLabel.text} / {flow.encore.left.text}");
+                if (fake == Ads.Outcome.Earned)
+                {
+                    yield return Shot(Path.Combine(dir, "ad_ask.png"), 1080, 1920);
+                    yield return Shot(Path.Combine(dir, "ad_iphone.png"), 1179, 2556);
+                }
+                yield return Click("EncoreAdButton");
+                yield return Frames(5);
+                FindFirstObjectByType<PauseMenu>().Back(); // 広告が出ているあいだは、おわれない
+                Debug.Log($"[Playtest] 広告: 見ているあいだ 出ている={Ads.Showing} 閉じない={flow.encore.panel.activeSelf} 押せない={!flow.encore.adFade.interactable} {flow.encore.adLabel.text}");
+                for (int f = 0; f < 60 * 30 && (Ads.Showing || flow.encore.Busy && !flow.encore.panel.activeSelf); f++) yield return null;
+                yield return Frames(10);
+                if (fake != Ads.Outcome.Closed)
+                {
+                    Debug.Log($"[Playtest] 広告: {fake} → 続いた 残り={flow.ThrowsLeft}（5） 手元にある={input.spawner.Current != null} まだ終わっていない={!GameManager.Instance.IsGameOver} 無料の残り={Encore.Left}（0）");
+                    if (fake != Ads.Outcome.Earned) continue;
+                    yield return ThrowAll();
+                    yield return Settle(8f);
+                    Debug.Log($"[Playtest] 広告: 1 回の挑戦で 2 度は聞かれない={!flow.encore.panel.activeSelf && flow.resultPanel.activeSelf}");
+                    continue;
+                }
+                Debug.Log($"[Playtest] 広告: 途中で閉じた → まだ聞いている={flow.encore.panel.activeSelf} もう一度押せる={flow.encore.adFade.interactable} 残り={flow.ThrowsLeft}（0） {flow.encore.ask.text.Replace("\n", " ")}");
+                yield return Shot(Path.Combine(dir, "ad_closed.png"), 1080, 1920);
+                Ads.Loading = true;
+                yield return Click("EncoreAdButton");
+                for (int f = 0; f < 60 * 5 && Ads.Showing; f++) yield return null;
+                Debug.Log($"[Playtest] 広告: 準備ができていないと、押しても何も起きない={!Ads.Showing && flow.encore.panel.activeSelf}");
+                Ads.Loading = false;
+                yield return Click("EncoreAdButton");
+                yield return Frames(5);
+                Ads.Loading = true; // 閉じたあと、次の広告が届くまで
+                for (int f = 0; f < 60 * 5 && Ads.Showing; f++) yield return null;
+                yield return Frames(10);
+                Debug.Log($"[Playtest] 広告: 次の広告を待つあいだ 押せない={!flow.encore.adFade.interactable} {flow.encore.adLabel.text}");
+                yield return Shot(Path.Combine(dir, "ad_wait.png"), 1080, 1920);
+                Ads.Fake = null;
+                Ads.Loading = false;
+                yield return Frames(10);
+                Debug.Log($"[Playtest] 広告: 次の広告がない ボタンが消える={!flow.encore.adButton.activeSelf} {flow.encore.ask.text.Replace("\n", " ")}");
+                yield return Shot(Path.Combine(dir, "ad_none.png"), 1080, 1920);
+                yield return Click("EncoreEndButton");
+                yield return Settle(4f);
+                Closed("広告 → 結果（おわる）", !flow.encore.panel.activeSelf && flow.resultPanel.activeSelf);
+            }
+            Ads.Fake = Ads.Outcome.Earned;
+            yield return Begin(12, 3);
+            Debug.Log($"[Playtest] 広告: あふれたとき 聞かれる={flow.encore.Offer(true)}");
+            yield return Frames(90);
+            Debug.Log($"[Playtest] 広告: {flow.encore.title.text} / {flow.encore.ask.text.Replace("\n", " ")}");
+            yield return Shot(Path.Combine(dir, "ad_over.png"), 1080, 1920);
+            yield return Shot(Path.Combine(dir, "ad_ipad.png"), 1536, 2048);
+            Ads.Fake = null;
+
+            // 無料の分が残っている日は、広告は出ないし、準備もしない
+            Ads.Fake = Ads.Outcome.Earned;
+            Progress.Save("encore_used", 2);
+            int before2 = Ads.Prepared;
+            yield return Begin(12, 1);
+            int early = Ads.Prepared - before2;
+            yield return ThrowAll();
+            yield return Settle(8f);
+            bool free = flow.encore.freeButton.activeSelf && !flow.encore.adButton.activeSelf;
+            yield return Click("EncoreButton");
+            Debug.Log($"[Playtest] 広告: 無料が残っている日 無料のボタン={free} 準備しない={early == 0} 使い切ったら準備する={Ads.Prepared - before2 == 1} 無料の残り={Encore.Left}（0）");
+            Ads.Fake = null;
+
             // 聞いている間に注文がそろったら、クリアになる
             Progress.Save("encore_used", 0);
             yield return Begin(1, 1);

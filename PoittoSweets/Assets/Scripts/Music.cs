@@ -60,7 +60,7 @@ public class Music : MonoBehaviour
 
     private void OnApplicationPause(bool paused)
     {
-        if (!paused && instance == this) otherApp = PoittoOtherMusicPlaying();
+        if (!paused && instance == this && !Ads.Showing) otherApp = PoittoOtherMusicPlaying(); // 広告から戻ったときは調べない（広告の音を、ほかのアプリの音楽とまちがえる）
     }
 
     /// <summary>「音楽」ボタンの入り切りを反映する。自分で入れたときは、ほかのアプリの音楽と重なっても鳴らす</summary>

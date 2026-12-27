@@ -324,6 +324,26 @@ def check():
     c.save("Check")
 
 
+def movie():
+    """「広告を見て つづける」のボタンにのせる、猫の耳がついたテレビ"""
+    c = Canvas(128, 128, 1.4, 0)
+
+    def soft(points, round_):
+        img = np.zeros(c.x.shape, np.uint8)
+        cv2.fillPoly(img, [np.int32([((x + 64) * c.k, (y + 64) * c.k) for x, y in points])], 255, cv2.LINE_AA)
+        return np.clip((c.blur(img.astype(np.float32) / 255, round_) - .5) * 9 + .5, 0, 1)
+    ears = np.maximum(soft(((-54, 4), (-46, -58), (-6, -20)), 4), soft(((54, 4), (46, -58), (6, -20)), 4))
+    shell = np.maximum(ears, c.cut(c.box(0, 14, 116, 88, 30)))
+    c.shadow(shell, 3, 3, .3, (40, 70, 110))
+    c.puff(shell, CREAM, 18, .5)
+    screen = c.cut(c.box(0, 14, 86, 60, 18))
+    c.puff(screen, STRAWBERRY, 16, .7)
+    play = soft(((-14, -6), (-14, 34), (22, 14)), 3.4)
+    c.shadow(play, 2, 1.5, .4, (150, 30, 60))
+    c.over((255, 252, 244), play)
+    c.save("Movie")
+
+
 def lock():
     """まだ開いていないタブにつける、ぷっくりした錠前"""
     c = Canvas(128, 128, 1., 0)
@@ -409,6 +429,7 @@ OTHERS = {
     "HeartOff": lambda: heart("HeartOff", MILK, (196, 168, 148), .3),
     "Check": check,
     "Lock": lock,
+    "Movie": movie,
     "Palm": palm,
     "Stamp": stamp,
     "Awning": awning,

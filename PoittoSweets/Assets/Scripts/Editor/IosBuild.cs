@@ -25,14 +25,25 @@ public static class IosBuild
         int i = Array.IndexOf(args, "-iosOut");
         string path = i >= 0 ? args[i + 1] : "Builds/iOS";
         bool autoplay = Array.IndexOf(args, "-autoplay") >= 0; // 耐久テスト用（AutoPlay.cs）
+        bool adtrial = Array.IndexOf(args, "-adtrial") >= 0;   // 広告の確認用（AdTrial.cs）
+        // シミュレーター用（-iosSimulator）。設定はプロジェクトに残さない
+        iOSSdkVersion sdk = PlayerSettings.iOS.sdkVersion;
+        AppleMobileArchitectureSimulator chip = PlayerSettings.iOS.simulatorSdkArchitecture;
+        if (Array.IndexOf(args, "-iosSimulator") >= 0)
+        {
+            PlayerSettings.iOS.sdkVersion = iOSSdkVersion.SimulatorSDK;
+            PlayerSettings.iOS.simulatorSdkArchitecture = AppleMobileArchitectureSimulator.ARM64;
+        }
         BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
             scenes = new[] { "Assets/Scenes/Game.unity" },
             locationPathName = path,
             target = BuildTarget.iOS,
             targetGroup = BuildTargetGroup.iOS,
-            extraScriptingDefines = autoplay ? new[] { "POITTO_AUTOPLAY" } : null,
+            extraScriptingDefines = autoplay ? new[] { "POITTO_AUTOPLAY" } : adtrial ? new[] { "POITTO_ADTRIAL" } : null,
         });
+        PlayerSettings.iOS.sdkVersion = sdk;
+        PlayerSettings.iOS.simulatorSdkArchitecture = chip;
         Debug.Log($"[IosBuild] {report.summary.result} エラー={report.summary.totalErrors} → {path}");
         if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
     }
