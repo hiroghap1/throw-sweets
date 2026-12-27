@@ -1,7 +1,8 @@
-"""カウンターの仕掛けの絵。ぷるぷるのプリン（ぶつけると小さくなる）と、ゼンマイのねずみ（左右に走る）。
+"""カウンターの仕掛けの絵。ぷるぷるのプリン（ぶつけると小さくなる）、ゼンマイのねずみ（左右に走る）、はちみつ（お菓子が止まる）と、そこにいるハチ。
 
-実行: python3 ArtSource/scripts/generate_obstacle_sprites.py [Pudding] [Mouse]
-出力: PoittoSweets/Assets/Textures/Sweets/Pudding.png, Mouse.png   1024x1024、2x2 の表情（ふつう / 瞬き / びっくり / ギュッ）
+実行: python3 ArtSource/scripts/generate_obstacle_sprites.py [Pudding] [Mouse] [Bee] [Honey]
+出力: PoittoSweets/Assets/Textures/Sweets/Pudding.png, Mouse.png, Bee.png   1024x1024、2x2 の表情（ふつう / 瞬き / びっくり / ギュッ）
+      PoittoSweets/Assets/Textures/Sweets/Honey.png   512x512。カウンターに寝かせて貼る水たまり（真上から見た絵）
 形を数式で定義してレイマーチで陰影を付け（カップケーキ・箱・猫と同じ方法）、顔はお菓子と同じ描き方で重ねる。
 """
 import sys
@@ -108,6 +109,66 @@ def mouse_color(part, p, N, view, key):
         [(.16, 18), (.10, 12), (.6, 40), (.75, 44), (.30, 26), (.25, 24), (.4, 40), (.1, 12)]
 
 
+# ---- ハチ ----
+def bee(p):
+    """0 = からだ, 1 = 羽, 2 = 触角, 3 = 触角の先, 4 = 足"""
+    x, y, z = p
+    m = np.stack([np.abs(x), y, z])
+    body = smin(ell(p, (0, .98, 0), (.78, .66, .68)), ell(p, (0, .46, -.04), (.62, .43, .54)), .20)
+    c, s_ = np.cos(.55), np.sin(.55)                                            # 羽は外へひらく
+    wx, wy = (m[0] - .98) * c - (y - 1.42) * s_, (m[0] - .98) * s_ + (y - 1.42) * c
+    wing = ell(np.stack([wx, wy, z + .30]), (0, 0, 0), (.50, .31, .075))
+    feeler = np.minimum(capsule(m, (.20, 1.55, .05), (.30, 1.82, .10), .035), capsule(m, (.30, 1.82, .10), (.44, 1.95, .14), .035))
+    tip = np.sqrt((m[0] - .47) ** 2 + (y - 1.98) ** 2 + (z - .15) ** 2) - .095
+    foot = ell(m, (.24, .07, .22), (.13, .10, .13))
+    return np.stack([body, wing, feeler, tip, foot])
+
+
+def bee_color(part, p, N, view, key):
+    x, y, z = p
+    col = lambda q: np.float32(q)[:, None]
+    k = np.clip((y - .1) / 1.4, 0, 1)
+    fur = col([70, 190, 255]) * (1 - k) + col([110, 218, 255]) * k
+    wave = y + .10 * x * x                                                      # しま模様は、おなかに 2 本。まるみに沿って曲げる
+    band = np.maximum(np.exp(-((wave - .50) / .085) ** 6), np.exp(-((wave - .20) / .075) ** 6))
+    fur = fur * (1 - band) + col([52, 78, 122]) * band
+    return [fur, col([255, 246, 236]), col([58, 82, 124]), col([90, 150, 250]), col([58, 82, 124])], [(.18, 18), (.55, 26), (.2, 20), (.6, 40), (.2, 20)]
+
+
+# ---- はちみつの水たまり ----
+def honey():
+    """真上から見た水たまり。ふちが丸くもり上がった、とろりとした液体。画面では縦が半分ほどにつぶれて見える"""
+    n = 1024
+    v, u = np.mgrid[0:n, 0:n].astype(np.float32)
+    x, y = (u - n / 2) / (n / 2), (n / 2 - v) / (n / 2)
+    th = np.arctan2(y, x)
+    edge = .74 + .055 * np.cos(3 * th + .6) + .045 * np.cos(5 * th + 2.0) + .022 * np.cos(8 * th + .9)
+    d = np.hypot(x, y) - edge
+    for cx, cy, r in ((-.86, -.42, .085), (.80, .60, .070), (.90, -.34, .045)):   # はねた しずく
+        d = np.minimum(d, np.hypot(x - cx, y - cy) - r)
+    a = np.clip(.5 - d * n / 2 / 2.5, 0, 1)
+    inside = np.clip(-d, 0, None)
+    h = np.sqrt(np.clip(1 - (1 - np.clip(inside / .17, 0, 1)) ** 2, 0, 1)) * .17   # ふちだけ丸い、平らな液体
+    h = cv2.GaussianBlur(h, (0, 0), 7) + .012 * np.sin(5 * x + 3 * y) * np.clip(inside / .3, 0, 1)
+    gy, gx = np.gradient(h, 2 / n)
+    N = np.stack([-gx, gy, np.ones_like(h)])
+    N /= np.linalg.norm(N, axis=0)
+    unit = lambda q: np.array(q, float) / np.linalg.norm(q)
+    light = lambda q: (N * unit(q)[:, None, None]).sum(0)
+    deep = np.clip(inside / .42, 0, 1)[..., None]
+    rgb = np.float32([44, 150, 246]) * (1 - deep) + np.float32([92, 206, 255]) * deep      # まん中ほど明るい黄色
+    rgb = rgb * (.80 + .30 * np.clip(light([.4, .7, .7]), 0, 1))[..., None]
+    rim = np.exp(-(inside / .022) ** 2)[..., None]
+    rgb = rgb * (1 - .45 * rim) + np.float32([20, 98, 206]) * .45 * rim
+    glow = np.clip(-light([.4, .7, 0]), 0, 1)[..., None]                                   # 光が抜けて、手前のふちが明るい
+    rgb = rgb + (np.float32([150, 236, 255]) - rgb) * np.clip(glow * 1.3, 0, .8)
+    gloss = np.clip(light([.42, .72, .62]), 0, 1) ** 60 + .8 * np.exp(-(((x + .24) / .22) ** 2 + ((y - .36) / .075) ** 2) ** 2) + .7 * np.exp(-(((x + .52) / .055) ** 2 + ((y - .22) / .05) ** 2) ** 2)
+    rgb = rgb + (255 - rgb) * np.clip(gloss, 0, .92)[..., None]
+    out = np.dstack([np.clip(rgb, 0, 255), a * 245])
+    cv2.imwrite(str(OUT / "Honey.png"), cv2.resize(out, (512, 512), interpolation=cv2.INTER_AREA).astype(np.uint8))
+    print("[sprites] Honey")
+
+
 def render(scene, color, scale, pales):
     w, h = W * SS, H * SS
     v, u = np.mgrid[0:h, 0:w].astype(np.float32)
@@ -164,7 +225,7 @@ def whiskers(img, at, scale):
 
 
 def make(name):
-    scene, color, scale, pales = {"Pudding": (pudding, pudding_color, 420, (2,)), "Mouse": (mouse, mouse_color, 360, (0, 7))}[name]
+    scene, color, scale, pales = {"Pudding": (pudding, pudding_color, 420, (2,)), "Mouse": (mouse, mouse_color, 360, (0, 7)), "Bee": (bee, bee_color, 325, (0, 1))}[name]
     img, mask = render(scene, color, scale, pales)
 
     def at(x, y, z):
@@ -173,6 +234,10 @@ def make(name):
         front = lambda x, y: (*at(x, y, np.sqrt(max(0, (1 - .25 * y / 1.12) ** 2 - x * x))),)
         spec = dict(eyes=[(*front(-.32, .50), 50, 59), (*front(.32, .50), 50, 59)], mouth=(*front(0, .37), 48, 30),
                     cheeks=[(*front(-.54, .33), 42, 27), (*front(.54, .33), 42, 27)], quad=1.9, width=1.12, cell=512)
+    elif name == "Bee":
+        front = lambda x, y: (*at(x, y, .68 * np.sqrt(max(0, 1 - (x / .78) ** 2 - ((y - .98) / .66) ** 2))),)
+        spec = dict(eyes=[(*front(-.29, 1.06), 48, 57), (*front(.29, 1.06), 48, 57)], mouth=(*front(0, .84), 38, 24),
+                    cheeks=[(*front(-.48, .86), 35, 23), (*front(.48, .86), 35, 23)], quad=2.0, width=1.86, cell=512, center=W / 2)
     else:
         front = lambda x, y: (*at(x, y, .80 * np.sqrt(max(0, 1 - (x / .92) ** 2 - ((y - .78) / .72) ** 2))),)
         spec = dict(eyes=[(*front(-.33, .94), 52, 62), (*front(.33, .94), 52, 62)], mouth=(*front(0, .60), 42, 26),
@@ -187,5 +252,5 @@ def make(name):
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ("Pudding", "Mouse"):
-        make(name)
+    for name in sys.argv[1:] or ("Pudding", "Mouse", "Bee", "Honey"):
+        honey() if name == "Honey" else make(name)

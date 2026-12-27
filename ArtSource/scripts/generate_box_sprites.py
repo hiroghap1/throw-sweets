@@ -137,7 +137,7 @@ def fill_window(img, art):
 
 if __name__ == "__main__":
     shells = [render(False), render(True)]
-    for path in sorted(OUT.glob("T*.png"))[4:10]:                              # 中身に使うのは T5〜T10
+    for path in sorted(OUT.glob("T*.png"))[3:10]:                              # 中身に使うのは T4〜T10
         art = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
         cells = []
         for img, mask in shells:

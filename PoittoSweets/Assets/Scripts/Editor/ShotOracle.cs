@@ -40,6 +40,7 @@ public static class ShotOracle
     private static PhysicsScene physics;
     private static readonly Dictionary<int, Stack<Ball>> pool = new();
     private static readonly List<Block> blocks = new();
+    private static readonly List<(Vector3 at, Ball held)> pools = new(); // はちみつと、止めているお菓子
     private static SweetData[] tiers;
 
     private static float Worth(int tier) => Mathf.Pow(2f, tier - 1) * tier;
@@ -154,6 +155,13 @@ public static class ShotOracle
             blocks.Add(new Block { go = go, source = o, radius = o.Radius, left = o is Pudding p ? p.Left : o is GiftBox g ? g.Locks : 0 });
         }
 
+        pools.Clear();
+        int launched = 0; // balls は、SweetController.All の飛んだものと同じ順番
+        var owner = new Dictionary<SweetController, Ball>();
+        foreach (var s in SweetController.All)
+            if (s.Launched && !s.isMerging) owner[s] = balls[launched++];
+        foreach (var h in Honey.All) pools.Add((h.transform.position, h.Held != null && owner.TryGetValue(h.Held, out var on) ? on : null));
+
         input.SetAim(aim, lift);
         Vector3 at = input.transform.position + Vector3.up * data.radius;
         at.x = input.Aim * (input.launchHalfWidth - data.radius);
@@ -181,6 +189,14 @@ public static class ShotOracle
             }
             foreach (var k in blocks)
                 if (k.source is ToyMouse m) k.go.GetComponent<Rigidbody>().MovePosition(m.At(t));
+            for (int i = 0; i < pools.Count; i++)
+            {
+                var (center, held) = pools[i];
+                if (held != null && (!balls.Contains(held) || !Honey.Keeps(center, held.pos, held.data.tier))) held = null;
+                held ??= balls.FirstOrDefault(b => Honey.Catches(center, b.pos, b.data.radius * b.scale, b.data.tier));
+                if (held != null) held.rb.linearVelocity = Honey.Pull(center, held.pos, held.rb.linearVelocity, Step);
+                pools[i] = (center, held);
+            }
             physics.Simulate(Step);
             foreach (var b in balls) b.pos = b.rb.position;
 

@@ -75,6 +75,7 @@ public class StageFlow : MonoBehaviour
     public GiftBox boxPrefab;
     public Pudding puddingPrefab;
     public ToyMouse mousePrefab;
+    public Honey honeyPrefab;
 
     [Tooltip("いまクリアすればもらえる星")]
     public Image[] liveStars;
@@ -181,6 +182,7 @@ public class StageFlow : MonoBehaviour
         foreach (var (tier, locks, x, z) in Stage.boxes)
             Instantiate(boxPrefab).Setup(MergeSystem.Instance.tiers[tier - 1], locks, x, z);
         foreach (var (size, x, z) in Stage.puddings) Instantiate(puddingPrefab).Setup(size, x, z);
+        for (int i = 0; i < Stage.honey.Length; i++) Instantiate(honeyPrefab).Setup(Stage.honey[i].x, Stage.honey[i].z, i);
         for (int i = 0; i < Stage.mice.Length; i++) Instantiate(mousePrefab).Setup(Stage.mice[i].speed, Stage.mice[i].z, i);
         for (int i = 0; i < slots.Length; i++)
         {

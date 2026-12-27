@@ -204,6 +204,11 @@ public class InputHandler : MonoBehaviour
             p += vel * dt;
             if (!slide && vel.y < 0f && p.y <= SurfaceY(p.z) + r) break;
             if (p.z > 8.05f - r || Touches(p, r)) break;
+            if (slide && Honey.Free(new Vector3(p.x, SurfaceY(p.z) + r, p.z), r, spawner.Current != null ? spawner.Current.data.tier : 1) is { } honey) // はちみつのまん中で止まる
+            {
+                p = new Vector3(honey.transform.position.x, p.y, honey.transform.position.z);
+                break;
+            }
         }
 
         var end = new Vector3(p.x, SurfaceY(p.z) + hover, p.z);

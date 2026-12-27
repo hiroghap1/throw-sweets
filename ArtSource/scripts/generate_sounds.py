@@ -17,6 +17,7 @@
   Jelly.wav        プリンにぶつかる   : 「ぷるんっ」。高さはド（C5）
   JellyGone.wav    プリンが消える     : 「ぷるんっ、きらり」
   Squeak.wav       ねずみにぶつかる   : 「チュチュッ」
+  Honey.wav        はちみつに止まる   : 「ぺとっ」
   Page.wav         お話のページ       : 紙を「ぱらっ」
   Suzu.wav         首のすず           : 「ちりん、ちりん」
   Ding.wav         オーブン           : 「チーン」
@@ -313,6 +314,16 @@ def squeak():
     return room(mix([(0, chirp(.075, 1250, 2100, .8)), (.095, chirp(.12, 1400, 2500, 1.))]), .10)
 
 
+def honey():
+    """はちみつに止まる「ぺとっ」。低い「ぺ」が沈んで、とろりと少しもどる。最後に小さくきらり"""
+    t = t_(.34)
+    f = note(64) * (1 - .34 * (1 - np.exp(-t * 26)) + .10 * np.exp(-((t - .17) / .05) ** 2))
+    phase = 2 * np.pi * np.cumsum(f) / SR
+    x = (np.sin(phase) + .30 * np.sin(2 * phase)) * (np.exp(-t * 17) + .34 * np.exp(-((t - .17) / .045) ** 2))
+    lip = band(rng.standard_normal(len(t)), 500, 2200) * np.exp(-t * 90)
+    return room(mix([(0, (x + .26 * lip / np.abs(lip).max()) * np.minimum(t / .003, 1)), (.15, bell(note(91), .5, .10))]), .08)
+
+
 def page():
     """紙をめくる「ぱらっ」"""
     t = t_(.24)
@@ -407,3 +418,4 @@ if __name__ == "__main__":
     save("Growl", growl(), .42)
     save("Shooting", shooting(), .34)
     save("Rain", rain(), .30, loop=True)
+    save("Honey", honey(), .50)   # 乱数の順番が変わらないよう、新しい音は最後に足す（前の音がそのまま残る）
