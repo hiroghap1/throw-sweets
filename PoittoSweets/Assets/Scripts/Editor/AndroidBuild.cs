@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
@@ -29,6 +30,7 @@ public static class AndroidBuild
         string path = i >= 0 ? args[i + 1] : "Builds/PoittoSweets.apk";
         bool autoplay = Array.IndexOf(args, "-autoplay") >= 0; // 耐久テスト用（AutoPlay.cs）
         bool adtrial = Array.IndexOf(args, "-adtrial") >= 0;   // 広告の確認用（AdTrial.cs）
+        bool liveads = Array.IndexOf(args, "-liveads") >= 0;   // 本番の広告。公開用の版だけに付ける（Ads.cs）
         EditorUserBuildSettings.buildAppBundle = path.EndsWith(".aab", StringComparison.OrdinalIgnoreCase);
         int v = Array.IndexOf(args, "-versionCode");
         if (v >= 0) PlayerSettings.Android.bundleVersionCode = int.Parse(args[v + 1]);
@@ -50,14 +52,14 @@ public static class AndroidBuild
             locationPathName = path,
             target = BuildTarget.Android,
             targetGroup = BuildTargetGroup.Android,
-            extraScriptingDefines = autoplay ? new[] { "POITTO_AUTOPLAY" } : adtrial ? new[] { "POITTO_ADTRIAL" } : null,
+            extraScriptingDefines = new[] { autoplay ? "POITTO_AUTOPLAY" : null, adtrial ? "POITTO_ADTRIAL" : null, liveads ? "POITTO_LIVEADS" : null }.Where(d => d != null).ToArray(),
         });
         if (release)
         {
             PlayerSettings.Android.useCustomKeystore = false;
             PlayerSettings.Android.keystoreName = PlayerSettings.Android.keyaliasName = PlayerSettings.Android.keystorePass = PlayerSettings.Android.keyaliasPass = "";
         }
-        Debug.Log($"[AndroidBuild] {report.summary.result} エラー={report.summary.totalErrors} {report.summary.totalSize / 1048576f:0}MB 番号={PlayerSettings.Android.bundleVersionCode} 公開用の署名={release} → {path}");
+        Debug.Log($"[AndroidBuild] {report.summary.result} エラー={report.summary.totalErrors} {report.summary.totalSize / 1048576f:0}MB 番号={PlayerSettings.Android.bundleVersionCode} 公開用の署名={release} 広告={(liveads ? "本番" : "テスト用")} → {path}");
         if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
     }
 }

@@ -313,7 +313,9 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 - [x] 広告（`Ads.cs`、Google AdMob のリワード広告。2026-12-28 からテスト用の広告で）: 使うのは「もうちょっと！」だけ。無料の 3 回を使い切った日に、最後まで見ると続けられる。勝手に出る広告（バナーや全画面）は入れない
   - 広告の読みこみは、その日の無料分を使い切るまで始めない（`Ads.Prepare`）。ただし、部品そのものはアプリを開いただけで自分の設定ファイルを作る（iPhone の実機で確認）ので、プライバシーの答えは「いつも入っている」ものとして書く。広告が用意できていなければ、何も聞かずにいつもの結果へ。途中で閉じたら、わけを伝えて、次の広告が届くともう一度えらべる。広告の側の都合で出せなかったときは、見たのと同じに続ける
   - 内容は「だれが見てもよい」（G）だけにしぼってある。音楽と効果音を両方切っている人には、広告も音なし
-  - いまの ID は全部 Google のテスト用。**本番の広告にするとき**: ① AdMob で作った広告ユニットの ID 2 つを `Ads.UnitId` に、② アプリの ID 2 つを `Assets/GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset` に入れる。③ 対象は 13 歳以上なので、子ども向けの扱い（`AgeRestrictedTreatment`）は付けない。`MaxAdContentRating` をいまの G から PG などに広げるかを決める。④ ヨーロッパなどでも配るなら、同意の画面（UMP）が要る。⑤ iPhone で追跡の許可（ATT）を聞くかどうかを決める（聞かなければ、個人に合わせない広告になる）。⑥ プライバシーポリシーと、ストアの「広告を含む」「広告 ID」「データの安全性」の答えを直す。**本番の ID のまま自分で広告を押したり見続けたりしない**（AdMob が止められる。自分の端末はテスト端末に登録する）
+  - **本番の広告が出るのは、Android の書き出しに `-liveads` を付けた版だけ**（`POITTO_LIVEADS`）。付けなければ Google のテスト用の広告。ログの `[AndroidBuild]` に「広告=本番」か「広告=テスト用」と出る。Android の ID（アプリと `continue_android`）は 2026-12-28 に入れて、仮想端末で広告が出ることを確認ずみ（仮想端末は自動でテスト扱い）。iPhone の本番の ID は、まだ作っていない（Apple の登録のあと。`Ads.cs` と `GoogleMobileAdsSettings.asset` に入れる）
+  - **本番の版で、自分たちの広告を押したり見続けたりしない**（AdMob が止められる）。実機で確かめるときは、AdMob の「設定 → テスト デバイス」に端末を登録してから
+  - 広告の内容は G（だれが見てもよい）のまま広げない。アプリのレーティングが「全年齢」なので、それより上の広告を出すと Google Play の決まりに反する。対象は 13 歳以上なので、子ども向けの扱い（`AgeRestrictedTreatment`）は付けない。ヨーロッパなどでも配るなら、同意の画面（UMP）が要る。iPhone で追跡の許可（ATT）を聞くかどうかも、出すときに決める
   - プラグインは `Packages/manifest.json` の `com.google.ads.mobile`（配布元は OpenUPM。Google の説明書どおり）。Android はビルドのときに Gradle の設定（`Assets/Plugins/Android/`）が自動で書きかわり、iPhone は Xcode が Swift パッケージとして取りに行くので、どちらもはじめのビルドにはネットが要る
   - 本物のテスト広告での確認は、ビルドに `-adtrial` を付ける（`AdTrial.cs`。1 投で失敗して広告のボタンを自分で押す。無音。経過はログの `[AdTrial]` と `[Ads]`）。iPhone のシミュレーター用は `IosBuild.Export` に `-iosSimulator` も付ける
   - 気をつけること: `MobileAds.SetApplicationMuted` は、Android では準備が終わる前に呼ぶとエラーになる（いまは見せる直前に呼ぶ）。iPhone の CocoaPods は使わない（`ProjectSettings/GvhProjectSettings.xml` で止めてある。消すと空の Pods が組みこまれて、Xcode でリンクできなくなる）

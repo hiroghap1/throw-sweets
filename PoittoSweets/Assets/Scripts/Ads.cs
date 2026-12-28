@@ -11,8 +11,9 @@ using GoogleMobileAds.Api;
 /// <summary>
 /// 最後まで見ると、ごほうびがもらえる広告（Google AdMob のリワード広告）。使うのは「もうちょっと！」（Encore）だけ。
 /// 広告の読みこみは、Prepare を呼ぶまで（＝その日の おたすけハートを使い切るまで）始めない。
-/// いまは Google が公開しているテスト用の広告だけを出す（収益にならない）。本番に切り替えるときは、下の UnitId と、
-/// Assets/GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset の 2 つのアプリ ID を、AdMob で作ったものに差しかえる。
+/// ふだんのビルドは、Google が公開しているテスト用の広告だけを出す（収益にならない）。本番の広告を出すのは、書き出しに -liveads を付けた公開用の版だけ
+/// （POITTO_LIVEADS）。自分たちで本番の広告を押したり見続けたりすると AdMob が止められるので、確認にはテスト用の版を使う。
+/// アプリの ID は Assets/GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset。iPhone の本番の ID は、まだ作っていない。
 /// Unity エディタと自動テスト、耐久テスト用のアプリでは、本物の広告は呼ばずに Fake で代わりをする。
 /// </summary>
 public static class Ads
@@ -28,8 +29,12 @@ public static class Ads
     public static bool Showing { get; private set; }
 
 #if REAL_ADS
-#if UNITY_ANDROID
+#if UNITY_ANDROID && POITTO_LIVEADS
+    private const string UnitId = "ca-app-pub-9220254409806262/5311743131"; // 本番（AdMob の continue_android）
+#elif UNITY_ANDROID
     private const string UnitId = "ca-app-pub-3940256099942544/5224354917"; // Google のテスト用
+#elif POITTO_LIVEADS
+#error iPhone の本番の広告ユニットは、まだ作っていない
 #else
     private const string UnitId = "ca-app-pub-3940256099942544/1712485313"; // Google のテスト用
 #endif
@@ -57,7 +62,7 @@ public static class Ads
             if (!started)
             {
                 started = true;
-                MobileAds.SetRequestConfiguration(new RequestConfiguration { MaxAdContentRating = MaxAdContentRating.G }); // だれが見てもよい広告だけ
+                MobileAds.SetRequestConfiguration(new RequestConfiguration { MaxAdContentRating = MaxAdContentRating.G }); // だれが見てもよい広告だけ。アプリのレーティング（全年齢）より上の広告は、Google Play の決まりで出せない
                 MobileAds.SetiOSAppPauseOnBackground(true); // iPhone でも、広告のあいだはゲームと音を止める（Android は自動で止まる）
                 MobileAds.Initialize(_ => Debug.Log("[Ads] 準備完了"));
             }
