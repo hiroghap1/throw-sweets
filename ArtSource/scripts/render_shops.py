@@ -1258,7 +1258,326 @@ def snow(t):
     area((1.9, 1.0, 2.8), (.8, 4.5, .8), 2.0, ("EEF8FF", "FFDCC8", "C4D4FF")[t], (32, 30, 34)[t])
 
 
-SHOPS = {"Sea": sea, "Sakura": sakura, "Castle": castle, "Forest": forest, "Snow": snow}
+# ---- ショコラ工房 -------------------------------------------------------------
+
+CHOCO, MILK, ROSE, DEEP = "6E3B26", "9A5C3C", "F48BA0", "4E2718"
+
+
+def glossy(color=CHOCO):
+    """つやつやのチョコ"""
+    return mat(color, .16, 1.)
+
+
+def heart_shape(r, n=56, soft=3):
+    """ハートの輪郭（中心はまん中あたり）。r = 幅の半分。先とくぼみは、まわりとならして丸くする"""
+    pts = []
+    for i in range(n):
+        a = i / n * math.tau
+        pts.append((r * math.sin(a) ** 3, r * (13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a)) / 16 + r * .10))
+    run = [0]
+    for i in range(n):                                                           # 等間隔に並べ直す
+        run.append(run[-1] + math.dist(pts[i], pts[(i + 1) % n]))
+    even, j = [], 0
+    for i in range(n):
+        v = run[-1] * i / n
+        while run[j + 1] < v:
+            j += 1
+        k = (v - run[j]) / max(run[j + 1] - run[j], 1e-6)
+        even.append(tuple(pts[j][q] * (1 - k) + pts[(j + 1) % n][q] * k for q in (0, 1)))
+    for _ in range(soft):
+        even = [tuple((even[i - 1][q] + even[i][q] * 2 + even[(i + 1) % n][q]) / 4 for q in (0, 1)) for i in range(n)]
+    return even[::-1]
+
+
+def heart(p, r, m, thick=None, bevel=None):
+    """ぷっくりしたハート（xz 平面）。thick = 平らな厚み、bevel = ふくらみ"""
+    t, puffy = r * .15 if thick is None else thick / 2, r * .32 if bevel is None else bevel
+    out, vs, fs, rows = heart_shape(r), [], [], []
+    n = len(out)
+    for side in (-1, 1):
+        for i in range(9):
+            a = i / 8 * math.pi / 2
+            k, y = math.sin(a), side * (t + puffy * math.cos(a))
+            rows.append([(x * k, y, z * k + r * .02 * (1 - k)) for x, z in out])
+    rows = rows[:9] + rows[9:][::-1]
+    for row in rows:
+        vs += row
+    for j in range(len(rows) - 1):
+        for i in range(n):
+            fs.append((j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i))
+    me = bpy.data.meshes.new("h")
+    me.from_pydata(vs, [], fs)
+    return add(me, m, p)
+
+
+def wall_with_heart(x0, x1, z0, z1, y, center, r, m):
+    """ハートの形に穴のあいた壁"""
+    c = bpy.data.curves.new("w", "CURVE")
+    c.dimensions, c.fill_mode, c.extrude = "2D", "BOTH", .06
+    for pts in ([(x0, z0), (x1, z0), (x1, z1), (x0, z1)], [(center[0] + a, center[1] + b) for a, b in heart_shape(r)]):
+        s = c.splines.new("POLY")
+        s.points.add(len(pts) - 1)
+        for q, (x, z) in zip(s.points, pts):
+            q.co = (x, z, 0, 1)
+        s.use_cyclic_u = True
+    return add(c, m, (0, y, 0), (math.pi / 2, 0, 0))
+
+
+def blocks(x0, x1, z0, z1, y, cols, rows, color=CHOCO, gap=.012, depth=.05):
+    """板チョコのマス"""
+    w, h = (x1 - x0) / cols, (z1 - z0) / rows
+    box(((x0 + x1) / 2, y + .01, (z0 + z1) / 2), (x1 - x0, .04, z1 - z0), glossy(DEEP if color == CHOCO else color), .006)
+    for i in range(cols):
+        for j in range(rows):
+            box((x0 + w * (i + .5), y - depth * .3, z0 + h * (j + .5)), (w - gap, depth, h - gap), glossy(color), min(w, h) * .16)
+
+
+def choco_bar(loc, s, paper=ROSE, color=CHOCO, lean=-.22):
+    """包み紙から顔を出した板チョコ。棚に立てかける"""
+    x, y, z = loc
+    e = bpy.data.objects.new("e", None)
+    bpy.context.scene.collection.objects.link(e)
+    first = set(bpy.context.scene.collection.objects)
+    w, h = .52 * s, 1. * s
+    blocks(-w / 2, w / 2, h * .42, h, 0, 3, 3, color, .02 * s, .10 * s)
+    foil = mat("FFE9B8", .3, .4, metal=.5)
+    box((0, -.005 * s, h * .43), (w * 1.05, .125 * s, .10 * s), foil, .02 * s)
+    box((0, -.01 * s, h * .21), (w * 1.09, .14 * s, h * .42), mat(paper, .5, .3), .03 * s)
+    heart((0, -.085 * s, h * .22), .115 * s, mat("FFFFFF", .5, .3), .01 * s, .02 * s)
+    for o in set(bpy.context.scene.collection.objects) - first:
+        o.parent = e
+    e.location, e.rotation_euler = (x, y, z), (lean, 0, 0)
+
+
+def truffle(loc, s, color=CHOCO, line="FFD3DA"):
+    """紙カップに入った、まるいチョコ"""
+    x, y, z = loc
+    lathe([(0, 0), (.36, 0), (.46, .30), (.42, .30), (0, .10)], mat("FFF1E2", .8), loc, scale=s, ripple=.05, waves=16, steps=80)
+    ball((x, y, z + .42 * s), .40 * s, glossy(color), (1, 1, .86))
+    for k in (-.5, 0, .5):
+        pts = [Vector((x + math.sin(a) * .40 * s * math.cos(k * .8), y - .10 * s + k * .30 * s, z + .43 * s + math.cos(a) * .355 * s * math.cos(k * .8))) for a in (i / 8 * 2.2 - 1.1 for i in range(9))]
+        tube(pts, .030 * s, mat(line, .4, .3))
+
+
+def heart_box(loc, s, color=ROSE, turn=0.):
+    """ふたを立てかけた、ハートの箱"""
+    x, y, z = loc
+    heart((x, y + .12 * s, z + .44 * s), .46 * s, mat(color, .4, .4), .07 * s, .035 * s)
+    heart((x, y + .06 * s, z + .44 * s), .37 * s, mat("FFFFFF", .5, .3), .01 * s, .02 * s)
+    heart((x, y + .04 * s, z + .44 * s), .26 * s, mat(color, .4, .4), .01 * s, .02 * s)
+    for i in range(3):
+        truffle((x + (i - 1) * .30 * s, y - .20 * s, z), .30 * s, (CHOCO, MILK, "FFF0DC")[i], ("FFD3DA", "FFFFFF", ROSE)[i])
+
+
+def fountain(loc, s, t):
+    """チョコの泉。3 段の皿から、幕のように流れ落ちる"""
+    x, y, z = loc
+    metal, choc = mat("F6D79A", .22, .4, metal=.7), mat(CHOCO, .10, 1., bump=.04, scale=9)
+    cylinder((x, y, z), .40 * s, .10 * s, metal, .03 * s)
+    lathe([(0, .10), (.62, .10), (.80, .20), (.84, .34), (.78, .34), (.74, .24), (0, .24)], metal, loc, scale=s, steps=72)
+    cylinder((x, y, z + .20 * s), .755 * s, .09 * s, choc, .02 * s)
+    cylinder((x, y, z + .2 * s), .10 * s, 1.75 * s, metal, .01)
+    tiers = ((.60, .98), (.42, 1.52), (.24, 1.98))
+    for i, (r, h) in enumerate(tiers):
+        lathe([(0, h - .20), (r * .30, h - .19), (r * .75, h - .11), (r, h + .02), (r * 1.02, h + .05), (r * .94, h + .05), (0, h - .02)], metal, loc, scale=s, steps=72)
+        cylinder((x, y, z + (h + .02) * s), r * .93 * s, .035 * s, choc, .01 * s)
+        low = .28 if i == 0 else tiers[i - 1][1] + .05
+        count = 13 - i * 3
+        for k in range(count):                                                   # 皿のふちから、すじになって下の段まで落ちる
+            a = (k + (i % 2) * .5) / count * math.tau
+            thick = math.tau * r / count * (.20, .27, .17, .24)[k * 5 % 4]
+            pts = [Vector((x + math.cos(a) * q * s, y + math.sin(a) * q * s, z + v * s)) for q, v in ((r * .80, h + .06), (r * .98, h + .075), (r * 1.06, h + .03), (r * 1.08, h - .10), (r * 1.09, (h + low) / 2), (r * 1.10, low))]
+            tube(pts, thick * s, choc)
+            ball(pts[-1], thick * 1.7 * s, choc, (1, 1, .4), detail=2)
+            ball(pts[1], thick * 1.5 * s, choc, (1, 1, .5), detail=2)
+    cylinder((x, y, z + 1.95 * s), .045 * s, .22 * s, metal, .01)
+    heart((x, y, z + 2.32 * s), .15 * s, mat("F2C76A", .22, .4, metal=.6))
+
+
+def drips(x0, x1, z, y, t, seed=0, long=.62):
+    """天井からとろりとたれるチョコ。まとまりごとに長さを変え、つなぎ目は丸くえぐる"""
+    g = random.Random(seed)
+    m = mat(CHOCO, .12, 1.)
+    vs, fs, n = [], [], int((x1 - x0) / .012)
+    peaks, x = [], x0 - .1
+    while x < x1 + .2:
+        w = g.uniform(.085, .15)
+        peaks.append((x + w, w, long * g.choice((.28, .45, .62, .80, 1.)) * g.uniform(.85, 1.1)))
+        x += w * 2 + .035
+    low = lambda x: max([.10] + [.10 + (L - w * .9) + w * .9 * math.sqrt(max(0, 1 - ((x - c) / w) ** 2)) if abs(x - c) < w * .985 else .10 + max(0, .05 - abs(abs(x - c) - w)) for c, w, L in peaks])
+    rows = 14
+    for i in range(n + 1):
+        x = x0 + (x1 - x0) * i / n
+        L = low(x)
+        near = min(peaks, key=lambda p: abs(p[0] - x))
+        round_ = math.sqrt(max(0, 1 - min(1, abs(x - near[0]) / near[1]) ** 2))
+        for j in range(rows + 1):
+            k = j / rows
+            belly = .030 + .055 * round_ * (.55 + .75 * k ** 2) * math.sqrt(max(0, 1 - max(0, (k - .80) / .20) ** 2)) - (0 if k < 1 else .03)
+            vs.append((x, y - belly, z + .35 - (L + .35) * k))
+            if i and j:
+                a = i * (rows + 1) + j
+                fs.append((a - rows - 2, a - 1, a, a - rows - 1))
+    me = bpy.data.meshes.new("drip")
+    me.from_pydata(vs, [], fs)
+    add(me, m)
+
+
+def chocolat(t):
+    cream, gold = "FFF6EC", mat("F2C76A", .28, .3, metal=.5)
+    world(*(("86CBF4", "FFF1F2", 1.), ("A184CE", "FFC2B4", .85), ("1A1C56", "5A4C9C", .60))[t])
+    # 窓の外: 丘と、ハートの形の木
+    box((0, 64, -.55), (300, 116, .1), mat(("B9E2A0", "DDB08E", "4C5C92")[t], .95), 0)
+    for x, d, r in ((180, 80, 15), (270, 92, 15), (360, 84, 15)):
+        q = P(x, 140, d)
+        ball((q.x, d, -4), r, mat(("C6E8AC", "E2B898", "56669E")[t], .95), (1.6, 1, .60), detail=4)
+    cloud = mat(("FFFFFF", "FFDCD2", "7A7CC0")[t], .9, glow=(.35, .25, .05)[t])
+    for x, y, d, r in ((236, 52, 80, 4.4), (322, 40, 90, 5), (296, 82, 90, 3.6))[:1 if t == NIGHT else 3]:
+        puff(P(x, y, d), r, cloud, 9, .5, seed=int(x), spread=1.5)
+    for x, y, d, r, c in ((226, 112, 20, .95, 0), (330, 108, 19, 1.0, 1), (306, 120, 27, 1.0, 2), (250, 121, 30, 1.0, 1)):
+        q = P(x, y, d)
+        tube([(q.x, d, -.6), (q.x, d, q.z)], .09, mat("A97850", .9), smooth=False)
+        heart((q.x, d, q.z + r * .4), r, mat((("F8A2B6", "FF8AA2", "FFC0CC"), ("E07F92", "D06C86", "E79AA4"), ("A87CC0", "B884C0", "9478C4"))[t][c], .95, sheen=.5, bump=.5, scale=5, glow=(0, .06, .30)[t]), r * .4, r * .22)
+    if t == EVENING:
+        ball(P(306, 98, 170), 6, mat("FFDDA0", glow=5), detail=4)
+    if t == NIGHT:
+        stars(60, 150, 200, 360, 10, 120)
+        ball(P(302, 74, 140), 3.8, mat("FFF3CE", glow=6), detail=4)
+
+    # 店: 市松の床、ピンクの壁、板チョコの腰板
+    for j in range(12):
+        for i in range(17):
+            box(((i - 8) * .40, 1.6 + j * .40, -.03), (.394, .394, .06), mat("FBE6D6" if (i + j) % 2 else "C98C68", .22, .5), .010)
+    wall = mat("FFD5DC", .8)
+    c = P(274, 95, 6.2)
+    win = .69
+    wall_with_heart(-3.4, 3.4, .9, 3.6, 6.2, (c.x, c.z), win, wall)
+    for i in range(23):                                                          # うすいたてじま
+        x = -3.4 + (i + .5) * .30
+        if abs(x - c.x) > win + .10 and i % 2:
+            box((x, 6.13, 2.2), (.15, .012, 2.7), mat("FFE4E8", .8), 0)
+    ring = [Vector((c.x + a, 6.10, c.z + b)) for a, b in heart_shape(win * 1.03, 72)]
+    tube(ring + ring[:1], .062, mat(cream, .3, .5), smooth=False)
+    ring = [Vector((c.x + a, 6.05, c.z + b)) for a, b in heart_shape(win * 1.10, 72)]
+    for i in range(0, 72, 3):
+        ball(ring[i], .030, mat(CHOCO, .15, 1.), detail=2)
+    box((c.x, 6.16, c.z - .02), (.035, .05, win * 1.75), mat(cream, .3, .5), .01)
+    box((c.x, 6.16, c.z + .14), (win * 1.86, .05, .035), mat(cream, .3, .5), .01)
+    blocks(-3.4, 3.4, .0, .96, 6.10, 22, 3)
+    box((0, 6.08, .99), (6.8, .14, .07), mat(cream, .35, .4), .02)
+    # 左の壁
+    a, b = P(-10, 0, 5.7).x, P(160, 0, 5.7).x
+    box(((a + b) / 2, 5.75, 2.2), (b - a, .06, 2.7), mat("FFCBD4", .8), .01)
+    for i in range(0, 9, 2):
+        box((a + (b - a) * (i + .5) / 9, 5.715, 2.2), ((b - a) / 9, .012, 2.7), mat("FFDCE1", .8), 0)
+    blocks(a, b, .0, .96, 5.70, 7, 3)
+    p = P(163, 0, 5.62)
+    cylinder((p.x, 5.62, 0), .052, 3.4, mat(cream, .3, .5), .01)
+
+    # 奥の台
+    c0, c1 = P(150, 0, 5.2).x, P(372, 0, 5.2).x
+    box(((c0 + c1) / 2, 5.2, .43), (c1 - c0, .50, .86), mat("E98FA2", .5), .015)
+    n = 5
+    for i in range(n):
+        x = c0 + (c1 - c0) * (i + .5) / n
+        box((x, 4.94, .43), ((c1 - c0) / n * .84, .03, .70), mat("F7B3C0", .5), .012)
+        heart((x, 4.915, .45), .12, mat(cream, .4, .4), .01, .02)
+    box(((c0 + c1) / 2, 5.18, .885), (c1 - c0 + .06, .60, .055), mat(cream, .25, .5), .018)
+    top = .913
+    plate = mat("FFFFFF", .2, .6)
+    p = P(190, 0, 5.1)
+    z = stand((p.x, 5.1, top), .20, .16, gold)
+    cake((p.x, 5.1, z), .32, MILK, CHOCO, "E8323C", .42)
+    p = P(346, 0, 5.1)
+    z = stand((p.x, 5.1, top), .20, .10, plate)
+    for ring_, (r, k) in enumerate(((.13, 7), (.075, 4), (.0, 1))):                # トリュフの塔
+        for i in range(k):
+            v = i / k * math.tau + ring_
+            truffle((p.x + math.cos(v) * r, 5.1 + math.sin(v) * r, z + ring_ * .085), .125, (CHOCO, "FFF0DC", MILK)[(i + ring_) % 3], ("FFD3DA", ROSE, "FFFFFF")[(i + ring_) % 3])
+
+    # ショーケース
+    def fill(row, q, i):
+        if row == 1:
+            cupcake(q, .115, *((MILK, "FFD9DF", "E8323C"), (ROSE, MILK, CHOCO), ("FFF3DC", MILK, "F2C76A"))[i % 3])
+        elif i % 3 == 0:
+            truffle(q, .15, (CHOCO, MILK)[i // 3 % 2])
+        elif i % 3 == 1:
+            cake(q, .145, (MILK, CREAM)[i // 3 % 2], (CHOCO, "E98FA2")[i // 3 % 2], "E8323C", .5)
+        else:
+            macaron(q, .14, (MILK, "F7A8BC")[i // 3 % 2], (CREAM, CHOCO)[i // 3 % 2])
+    display_case(P(-20, 0, 4.4).x, P(160, 0, 4.4).x, 4.4, .55, "7A4530", "F2C76A", "9A5C3C", fill, (1.6, 4, 8)[t])
+    heart_box((P(66, 0, 4.42).x, 4.42, 1.2), .40)
+    for x, s, col in ((100, .30, "E8505F"), (122, .26, "FFF3E4")):
+        choco_bar((P(x, 0, 4.46).x, 4.44, 1.2), s, col)
+    p = P(146, 0, 4.42)
+    z = stand((p.x, 4.42, 1.198), .12, .08, plate)
+    truffle((p.x, 4.42, z), .20, CHOCO)
+
+    # 左の壁: 板チョコの棚と、かんばん
+    for y in (118, 74):
+        p = P(95, y, 5.42)
+        box(p, (.66, .22, .04), mat(cream, .4, .3), .012)
+        for j in range(4):
+            q = p + Vector((-.235 + j * .157, .02, .02))
+            choco_bar(q, .24, (ROSE, "FFF3E4", "E8505F", "BFE3CE")[(j + y // 40) % 4], (CHOCO, MILK, CHOCO, "FFF0DC")[(j * 3 + y // 40) % 4])
+    p = P(145, 88, 5.0)
+    heart(p + Vector((0, .02, 0)), .37, glossy(), .05, .03)
+    heart(p + Vector((0, -.03, 0)), .315, mat("FFDDE3", .5, .3), .02, .015)
+    text("ショコラ", p + Vector((0, -.065, .105)), .125, mat(CHOCO, .5), .001, FONT + FONTFILE)
+    text("工房", p + Vector((0, -.065, -.045)), .140, mat(CHOCO, .5), .001, FONT + FONTFILE)
+    for x in (-.17, .17):
+        tube([p + Vector((x, -.005, .26)), p + Vector((x, -.005, 1.2))], .008, mat("F2C76A", .4), smooth=False)
+
+    # 天井からたれるチョコと、ハートのランプ、つるしたハート
+    z = P(0, 8, 5.0).z
+    drips(P(-10, 0, 5.0).x, P(566, 0, 5.0).x, z, 5.0, t, 5, .26)
+    for x, y, d in ((214, 92, 4.8), (398, 96, 4.6)):
+        p = P(x, y, d)
+        tube([p + Vector((0, 0, .10)), p + Vector((0, 0, 2))], .008, mat(cream, .8), smooth=False)
+        heart(p, .125, mat("FFC2A8", .3, .4, glow=(1.0, 5, 9)[t]), .05, .035)
+        point(p - Vector((0, .24, .10)), "FFC49A", (1, 9, 16)[t])
+    for x, y, d, r, col in ((188, 70, 4.7, .065, ROSE), (238, 54, 4.9, .060, "FFFFFF"), (318, 50, 4.9, .065, ROSE), (360, 74, 4.7, .070, "FFFFFF"), (428, 58, 4.6, .060, ROSE), (520, 62, 4.3, .070, "FFFFFF")):
+        p = P(x, y, d)
+        tube([p, p + Vector((0, 0, 1.6))], .003, mat("FFFFFF", .8), smooth=False)
+        heart(p, r, mat(col, .3, .6, glow=(.08, .08, .06)[t]), .02, .02)
+
+    # 右: 赤いカーテン、チョコの泉、いちごとマシュマロ
+    curtain(P(386, 0, 5.6).x, P(420, 0, 5.6).x, .02, 3.2, 5.6, mat("F08A9C", .85, sheen=.4), 4, .045, (1.05, -1))
+    for x, y in ((470, 118), (470, 74)):                                         # 右の壁の棚
+        p = P(x, y, 5.95)
+        box(p, (1.10, .22, .04), mat(cream, .4, .3), .012)
+        for j in range(6):
+            q = p + Vector((-.44 + j * .176, 0, .02))
+            if j % 3 == 1:
+                heart((q.x, q.y, q.z + .10), .085, mat((ROSE, "E8505F")[j // 3 % 2], .4, .5), .06, .02)
+            else:
+                choco_bar(q, .25, ("FFF3E4", ROSE, "BFE3CE", "E8505F")[(j + y // 40) % 4], (CHOCO, MILK)[j % 2])
+    p = P(466, 0, 4.25)
+    round_table((p.x, 4.25, 0), .52, .70, cream, "E98FA2")
+    for i in range(20):                                                          # テーブルのふちのレース
+        v = i / 20 * math.tau
+        ball((p.x + math.cos(v) * .505, 4.25 + math.sin(v) * .505, .672), .085, mat("FFD3DA", .8), (1, 1, .55), detail=2)
+    fountain((p.x, 4.25, .70), .46, t)
+    q = P(534, 0, 3.6)
+    round_table((q.x, 3.7, 0), .30, .74, "FFF6EC", CHOCO)
+    z = stand((q.x + .04, 3.70, .74), .20, .05, plate)
+    for i in range(6):                                                           # くしにさした、いちごとマシュマロ
+        v = i / 6 * math.tau
+        w = Vector((q.x + .04 + math.cos(v) * .11, 3.70 + math.sin(v) * .11, z))
+        if i % 2:
+            berry(w, .058)
+        else:
+            cylinder(w, .046, .075, mat(("FFFFFF", "FFD5DE")[i // 2 % 2], .8), .02)
+        tube([w + Vector((0, 0, .08)), w + Vector((math.cos(v) * .03, math.sin(v) * .03, .24))], .006, mat("E2B27C", .6), smooth=False)
+    stool((P(424, 0, 3.4).x, 3.4, 0), .17, .50, ROSE, MILK)
+    stool((P(88, 0, 3.3).x, 3.3, 0), .18, .56, "FFD3DA", MILK)
+
+    sun(((-.35, .55, -.75), (.50, -.80, -.42), (.4, .5, -.8))[t], ("FFF8EE", "FFB37E", "A4B8FF")[t], (2.8, 2.8, .75)[t], 5)
+    area((-1.5, .6, 3.4), (0, 4.5, .9), 2.6, ("FFF6EC", "FFE0CC", "FFE0BC")[t], (74, 66, 68)[t])
+    area((1.9, 1.0, 2.8), (.8, 4.5, .8), 2.0, ("FFF1EE", "FFDCC8", "E4CCFF")[t], (40, 34, 38)[t])
+
+
+SHOPS = {"Sea": sea, "Sakura": sakura, "Castle": castle, "Forest": forest, "Snow": snow, "Choco": chocolat}
 EXPOSURE = {("Sea", DAY): -.22, ("Castle", DAY): -.28, ("Forest", DAY): -.10, ("Snow", DAY): -.25}                            # 白っぽくなりすぎる昼を少し落とす
 FONTFILE = next(f for f in os.listdir(FONT) if f.lower().endswith((".ttf", ".otf")))
 

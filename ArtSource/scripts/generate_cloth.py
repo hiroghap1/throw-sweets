@@ -34,6 +34,8 @@ CLOTHS = {
     "ForestNight": ((196, 216, 214), (112, 154, 158), (244, 248, 246), (246, 250, 240), "honeycomb"),
     "Snow": ((204, 232, 246), (128, 186, 220), (255, 255, 255), (255, 250, 248), "snow"),
     "SnowNight": ((166, 184, 228), (104, 126, 196), (242, 246, 255), (244, 246, 255), "snow"),
+    "Choco": ((255, 229, 229), (172, 108, 82), (255, 252, 246), (255, 240, 226), "hearts"),
+    "ChocoNight": ((222, 196, 216), (134, 88, 104), (250, 242, 248), (250, 232, 236), "hearts"),
 }
 
 
@@ -172,6 +174,27 @@ def draw(name, length, start):
         rgb = mix(rgb, (240, 112, 124), smooth(berry) * .92)
         for px, py, sw, sh in ((-.062, -.020, .034, .015), (.062, -.020, .034, .015)):   # ひいらぎの葉
             rgb = mix(rgb, (112, 186, 154), smooth((np.hypot((ex - px) / sw, (ey - py) / sh) - 1) * sh) * .9)
+    elif kind == "hearts":                                                        # チョコのハートと、小さなピンクのハート
+        t = np.linspace(0, 2 * np.pi, 720, endpoint=False)                        # 輪郭を、中心からの向きごとの長さにしておく
+        hx, hy = np.sin(t) ** 3, -(13 * np.cos(t) - 5 * np.cos(2 * t) - 2 * np.cos(3 * t) - np.cos(4 * t)) / 16
+        ang, rad = np.arctan2(hy, hx), np.hypot(hx, hy)
+        order = np.argsort(ang)
+        ring = np.interp(np.linspace(-np.pi, np.pi, 720, endpoint=False), ang[order], rad[order], period=2 * np.pi)
+        ring = np.convolve(np.r_[ring[-24:], ring, ring[:24]], np.hanning(29) / np.hanning(29).sum(), "same")[24:-24]   # とがったところを丸く
+
+        def love(dx, dy, r):
+            dy = dy / 1.22                                                        # 斜めから見るとつぶれるので、少し縦長に
+            a = np.arctan2(dy, dx)
+            return np.hypot(dx, dy) - r * np.interp(a.ravel(), np.linspace(-np.pi, np.pi, 721), np.r_[ring, ring[0]]).reshape(a.shape)
+        dx, dy = grid(x, s - .19, TILE / 6)
+        big = love(dx, dy, .128)
+        rgb = mix(rgb, dark, smooth(big) * (.66 if "Night" in name else .64))
+        shine = np.hypot((dx + .050) / 1.0, (dy + .062) / 1.3) - .017             # つや
+        rgb = mix(rgb, (255, 246, 240), smooth(shine) * .60)
+        ex, ey = grid(x + TILE / 6, s - .19, TILE / 6)
+        rgb = mix(rgb, (246, 150, 168), smooth(love(ex, ey, .070)) * .80)
+        for px, py in ((-.115, 0), (.115, 0), (0, -.135), (0, .135)):               # まわりの小さな水玉
+            rgb = mix(rgb, (246, 170, 184), smooth(np.hypot(ex - px, (ey - py) / 1.3) - .012) * .70)
     else:
         y = s + TILE / 12                                                          # 奥の端で、星が半分に切れないように
         dx, dy = grid(x, y, TILE / 6)

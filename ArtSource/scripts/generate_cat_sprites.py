@@ -1,4 +1,4 @@
-"""お客さんの猫（ミルク・キャラメル・クッキー、それぞれ 6 表情）を描き起こす。
+"""お客さんの猫（ミルク・キャラメル・クッキー・子猫のココア、それぞれ 6 表情）を描き起こす。
 
 実行: python3 ArtSource/scripts/generate_cat_sprites.py [確認用の名前]   （約 3 分）
 出力: PoittoSweets/Assets/Textures/Cats/Cat_<名前>.png 1536x1024, 3x2 セル
@@ -128,6 +128,11 @@ def extra(p, pose, kind):
     if kind == "Caramel":                                                        # 首輪と鈴
         ring = np.hypot(np.hypot(p[0] / 1.08, p[2] - .02) - .455, (p[1] - .67) * .9) - .070
         return ring, ell(p, (0, .585, .62), (.135, .135, .125))
+    if kind == "Cocoa":                                                          # もこもこのマフラー。はしは左へたらす
+        a = np.arctan2(p[2], p[0])
+        ring = np.hypot(np.hypot(p[0] / 1.12, p[2] - .03) - .455, (p[1] - .70) * .80) - .112 - .010 * np.cos(a * 22 + p[1] * 14)
+        end = cone(p, (-.24, .62, .58), (-.33, .30, .70), .088, .118, 1.7) - .007 * np.cos(p[1] * 60)
+        return smin(ring, end, .03), none
     return bow(p, (0, .66, .70), .86), none                                      # 蝶ネクタイ
 
 
@@ -197,6 +202,10 @@ def coat_head(kind, q):
             wid = .050 * np.clip((ax - .84) / .13, 0, 1)
             s = np.maximum(s, step(wid - np.abs(y - cy - (ax - .87) * .15), -.014, .014) * step(wid, 0, .02))
         return mix(mix(col([104, 186, 255]), col([52, 128, 236]), s), WHITE, muzzle)
+    if kind == "Cocoa":                                                          # ミルクチョコ色。おでこと耳はビターで、口もとと眉は白い
+        dark = np.maximum(step(y, 1.98, 2.20), step(z, .1, .4) * step(1 - np.sqrt((x / (.10 + .16 * np.clip((y - 1.62) / .5, 0, 1))) ** 2 + ((y - 2.02) / .42) ** 2), -.05, .12))
+        brow = step(1 - np.sqrt(((ax - .40) / .085) ** 2 + ((y - 1.60) / .055) ** 2), -.10, .20) * step(z, .3, .5)
+        return mix(mix(col([94, 140, 202]), col([54, 84, 138]), dark), WHITE, np.maximum(muzzle, brow))
     split = step(1.36 + .46 * np.clip(1 - ax / .27, 0, 1) - .10 * step(ax, .3, 1.0) - y, -.03, .03) * step(z, -.1, .15)
     return mix(col([172, 144, 126]), WHITE, np.maximum(muzzle, split))
 
@@ -214,6 +223,9 @@ def coat_body(kind, p, hand):
     if kind == "Caramel":
         s = step(x, .68, .74) * step(np.cos(np.arctan2(y - .55, x - .56) * 8 + 1.2), .25, .55) * step(z, .25, .1)
         return mix(mix(col([104, 186, 255]), col([52, 128, 236]), s), WHITE, patch)
+    if kind == "Cocoa":
+        end = step(x, .84, .90) * step(y, .50, .60)                              # しっぽの先と、手足の先
+        return mix(mix(col([94, 140, 202]), col([54, 84, 138]), end), WHITE, np.maximum.reduce([belly * step(z, .2, .3), foot, paw]))
     return mix(col([172, 144, 126]), WHITE, patch)
 
 
@@ -227,7 +239,7 @@ def pads(p):
     return step(k, -.04, .10) * step(z, .66, .72)
 
 
-ACCENT = {"Paw": (0, 0, 0), "Milk": (142, 112, 250), "Caramel": (136, 186, 92), "Cookie": (84, 198, 255)}   # リボン・首輪（BGR）
+ACCENT = {"Paw": (0, 0, 0), "Milk": (142, 112, 250), "Caramel": (136, 186, 92), "Cookie": (84, 198, 255), "Cocoa": (150, 128, 246)}   # リボン・首輪（BGR）
 
 
 def tangent(F, N):
@@ -373,7 +385,7 @@ def shade(kind, pose):
 
 
 K = 4                                                                            # 顔を描くときの倍率
-IRIS = {"Milk": ((196, 118, 52), (255, 206, 140)), "Caramel": ((30, 92, 176), (110, 190, 255)), "Cookie": ((84, 120, 40), (170, 220, 130))}   # 目の下側の色と、照り
+IRIS = {"Milk": ((196, 118, 52), (255, 206, 140)), "Caramel": ((30, 92, 176), (110, 190, 255)), "Cookie": ((84, 120, 40), (170, 220, 130)), "Cocoa": ((150, 70, 110), (246, 176, 214))}   # 目の下側の色と、照り
 
 
 def face(img, mood, kind, pose):
@@ -429,6 +441,8 @@ def face(img, mood, kind, pose):
         x = s * ex
         if mood in ("wait", "sad", "want"):
             rx, ry = {"wait": (.190, .222), "sad": (.182, .204), "want": (.212, .244)}[mood]
+            if kind == "Cocoa":                                                  # 子猫は目が大きい
+                rx, ry = rx * 1.08, ry * 1.08
             eye(x, ey, rx, ry)
             if kind == "Milk":
                 line([(x + s * rx * .80, ey + ry * .62), (x + s * (rx * 1.20), ey + ry * .84)], .026)  # まつげ
@@ -492,19 +506,20 @@ MOODS = ("wait", "blink", "happy", "eat", "sad", "want")
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for name in sys.argv[1:] or ("Milk", "Caramel", "Cookie", "Paw"):
+    for name in sys.argv[1:] or ("Milk", "Caramel", "Cookie", "Cocoa", "Paw"):
         if name == "Paw":
             SCALE, CENTER, HAIR, H = 1120, (.41, -2.31), .42, 3300              # 画面の下から伸びてくるので、腕を長く
             img, mask, _ = shade("Paw", POSES["wait"])
             cv2.imwrite(str(ROOT / "PoittoSweets" / "Assets" / "UI" / "Paw.png"), cell(img, mask, (CELL, CELL * 3)))
             print("[cats] Paw")
             continue
-        shells = {k: shade(name, v) for k, v in POSES.items()}
+        poses = {k: {**v, "ear": (v["ear"][0] * .97, v["ear"][1] - (.10 if v["ear"][1] > 2.1 else 0))} for k, v in POSES.items()} if name == "Cocoa" else POSES   # 子猫は耳が小さい
+        shells = {k: shade(name, v) for k, v in poses.items()}
         c = []
         for m in MOODS:
             pose = "wait" if m == "blink" else m
             img, mask, front = shells[pose]
-            drawn = face(img, m, name, POSES[pose])
+            drawn = face(img, m, name, poses[pose])
             c.append(cell(drawn * (1 - front[..., None]) + img * front[..., None], mask))
         cv2.imwrite(str(OUT / f"Cat_{name}.png"), np.vstack([np.hstack(c[:3]), np.hstack(c[3:])]))
         print("[cats]", name)

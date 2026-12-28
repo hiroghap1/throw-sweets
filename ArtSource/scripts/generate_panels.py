@@ -456,6 +456,7 @@ OTHERS = {
     "AwningCastle": lambda: awning("../../Resources/Shops/AwningCastle", ((200, 176, 244), (164, 134, 226))),
     "AwningForest": lambda: awning("../../Resources/Shops/AwningForest", ((255, 218, 118), (250, 190, 74))),
     "AwningSnow": lambda: awning("../../Resources/Shops/AwningSnow", ((158, 220, 200), (104, 188, 164))),
+    "AwningChoco": lambda: awning("../../Resources/Shops/AwningChoco", ((172, 112, 84), (126, 74, 52))),
     "BubbleTail": lambda: puffs("BubbleTail", ((16, -22, 21), (-16, 16, 14)), 80, 90, CREAM),
     "WishTail": lambda: puffs("WishTail", ((14, -8, 15), (-16, 8, 9)), 60, 50, ROSE),
 }
