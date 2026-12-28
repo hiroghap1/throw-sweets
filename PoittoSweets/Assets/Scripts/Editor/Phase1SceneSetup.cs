@@ -1470,7 +1470,7 @@ public static class Phase1SceneSetup
             if (last)
             {
                 for (int k = 0; k < 3; k++) CreateItemIcon(content, (Items.Kind)k, new Vector2(-186 + k * 112, -4), 104);
-                CreateText(content, "All", StampCard.All.Replace(' ', '\n'), 36, mid, new Vector2(196, 0), new Vector2(190, 110), HudBrown).textWrappingMode = TextWrappingModes.NoWrap;
+                CreateText(content, "All", StampCard.All, 36, mid, new Vector2(196, 0), new Vector2(190, 110), HudBrown).textWrappingMode = TextWrappingModes.NoWrap;
             }
             else
             {
