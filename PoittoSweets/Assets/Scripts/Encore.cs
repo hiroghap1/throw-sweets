@@ -2,20 +2,23 @@ using System.Collections;
 using System.Linq;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 /// <summary>
-/// ステージと日替わりで失敗したときの「もうちょっと！」。1 回の挑戦につき 1 度、1 日 PerDay 回まで続きを遊べる。
+/// ステージ・日替わり・おねだりで失敗したときの「もうちょっと！」。1 回の挑戦につき 1 度、おたすけハートを 1 つ使って続きを遊べる。
+/// ハートは 1 日 PerDay こで、どの遊びでも共通（HelpHearts がタイトルなどで見せる）。
 /// 投げる数がなくなったら、あと Extra 回。手前にあふれたら、猫が手前をかたづける（残りが少なければ Extra 回まで足す）。
-/// 得点を競うエンドレスとおねだりには出さない。
+/// おねだりで ごきげんが 0 になったら、ごきげんを 1 つもどす。得点を競うエンドレスには出さない。
 /// その日の分を使い切ったあとは、広告（Ads）を最後まで見ると続けられる。見せられる広告がないときは、何も聞かずに終わる。
 /// </summary>
 public class Encore : MonoBehaviour
 {
     public const int Extra = 5, PerDay = 3;
-    public const string Almost = "もうちょっと！", AskThrows = "あと 5回 なげるにゃ？", AskTidy = "てまえを かたづけて\nつづけるにゃ？", Left3 = "きょうは あと {0}回";
-    public const string AdThrows = "広告を みると\nあと 5回 なげられるにゃ！", AdTidy = "広告を みると\nてまえを かたづけるにゃ！", AdButton = "広告を見て つづける", AdWait = "じゅんびちゅう…",
-        AdMore = "さいごまで みると\nつづけられるにゃ！", AdNone = "ごめんにゃ…\nいまは 広告が ないにゃ", AdFree = "あしたは また {0}回 むりょう";
-    public static string AllWords => Almost + AskThrows + AskTidy + Left3 + AdThrows + AdTidy + AdButton + AdWait + AdMore + AdNone + AdFree;
+    public const string Almost = "もうちょっと！", AskThrows = "あと 5回 なげるにゃ？", AskTidy = "てまえを かたづけて\nつづけるにゃ？", AskHeart = "もういちど おねがいにゃ！\nつづけるにゃ？", UseOne = "ハートを 1こ つかうにゃ",
+        Missing = "あと これだけ！", Served = "とどけた お菓子", Record = "しんきろく！", ToRecord = "あと {0}こで しんきろく！";
+    public const string AdThrows = "広告を みると\nあと 5回 なげられるにゃ！", AdTidy = "広告を みると\nてまえを かたづけるにゃ！", AdHeart = "広告を みると\nおねだりが つづくにゃ！", AdButton = "広告を見て つづける", AdWait = "じゅんびちゅう…",
+        AdMore = "さいごまで みると\nつづけられるにゃ！", AdNone = "ごめんにゃ…\nいまは 広告が ないにゃ", AdFree = "あした {0}こに もどるにゃ";
+    public static string AllWords => Almost + AskThrows + AskTidy + AskHeart + UseOne + Missing + Served + Record + ToRecord + "こ" + AdThrows + AdTidy + AdHeart + AdButton + AdWait + AdMore + AdNone + AdFree;
 
     public StageFlow flow;
     public SweetSpawner spawner;
@@ -30,6 +33,11 @@ public class Encore : MonoBehaviour
     public CanvasGroup adFade;
     [Tooltip("まだ届けていない注文")]
     public StageFlow.Slot[] slots;
+    [Tooltip("囲みの見出しと、おねだりで届けた数、その下のひとこと")]
+    public TextMeshProUGUI boxTitle, served, note;
+    [Tooltip("おたすけハート")]
+    public Image[] hearts;
+    public Sprite heartOn, heartOff;
 
     /// <summary>自動テストでは、調べるときだけ出す</summary>
     public static bool Announce;
@@ -42,17 +50,21 @@ public class Encore : MonoBehaviour
 
     private bool used, over, going, byAd;
 
+    private static bool Partner => StageFlow.Current == StageFlow.Partner;
+    private static bool Usable => StageFlow.Stage != null || Partner;
+    private static int Coat => Partner ? PartnerMode.Cat : StageFlow.Stage.cat;
+
     private void Awake() => panel.SetActive(false);
 
     private void Start()
     {
-        if (StageFlow.Stage != null && Left == 0) Ads.Prepare();
+        if (Usable && Left == 0) Ads.Prepare();
     }
 
     /// <summary>失敗する直前に呼ぶ。true なら、続けるかどうかを聞くので、まだ終わらせない。overflow = 手前にあふれた</summary>
     public bool Offer(bool overflow)
     {
-        if (used || StageFlow.Stage == null || !(Announce || !Application.isBatchMode)) return false;
+        if (used || !Usable || !(Announce || !Application.isBatchMode)) return false;
         byAd = Left == 0;
         if (byAd && !Ads.Ready) return false;
         used = Busy = true;
@@ -63,15 +75,25 @@ public class Encore : MonoBehaviour
 
     private IEnumerator Ask()
     {
-        flow.cat.Set(StageFlow.Stage.cat, CatView.Mood.Sad);
+        flow.cat.Set(Coat, CatView.Mood.Sad);
         yield return new WaitForSeconds(0.6f); // 何が起きたか、見てから
         title.text = over ? Words.Overflow : Almost;
-        ask.text = byAd ? over ? AdTidy : AdThrows : over ? AskTidy : AskThrows;
-        left.text = byAd ? string.Format(AdFree, PerDay) : string.Format(Left3, Left);
+        ask.text = byAd ? over ? AdTidy : Partner ? AdHeart : AdThrows : over ? AskTidy : Partner ? AskHeart : AskThrows;
+        left.text = byAd ? string.Format(AdFree, PerDay) : UseOne;
+        HelpHearts.Show(hearts, Left, heartOn, heartOff);
         freeButton.SetActive(!byAd);
         adButton.SetActive(byAd);
         ShowAdButton(AdButton, true);
-        var orders = flow.Missing().ToArray();
+        boxTitle.text = Partner ? Served : Missing;
+        served.gameObject.SetActive(Partner);
+        note.gameObject.SetActive(Partner);
+        if (Partner)
+        {
+            int n = PartnerMode.Instance.Served, best = PartnerMode.Instance.BestBefore;
+            served.text = $"{n}こ";
+            note.text = n > best ? Record : best - n < 5 ? string.Format(ToRecord, best - n + 1) : PartnerMode.Note(PartnerMode.Bond(PartnerMode.Cat));
+        }
+        var orders = Partner ? new (int tier, int count)[0] : flow.Missing().ToArray();
         for (int i = 0; i < slots.Length; i++)
         {
             slots[i].root.gameObject.SetActive(i < orders.Length);
@@ -82,7 +104,7 @@ public class Encore : MonoBehaviour
         }
         flow.cat.gameObject.SetActive(false); // 同じ猫を 2 ひき見せない
         panel.SetActive(true);
-        cat.Set(StageFlow.Stage.cat, CatView.Mood.Want);
+        cat.Set(Coat, CatView.Mood.Want);
         cat.Hop();
         SoundPlayer.Meow();
         yield return StageFlow.PopIn(card);
@@ -90,13 +112,30 @@ public class Encore : MonoBehaviour
 
     public void Accept()
     {
-        if (!panel.activeSelf || byAd) return;
+        if (!panel.activeSelf || byAd || going) return;
         int n = PerDay - Left + 1;
         Progress.Save("encore_day", DailyMenu.Today);
         Progress.Save("encore_used", n);
         if (Left == 0) Ads.Prepare(); // 次の挑戦のために
         StopAllCoroutines();
-        StartCoroutine(Continue());
+        card.localScale = Vector3.one; // 出てくる途中で押したとき
+        StartCoroutine(Spend(hearts[Left]));
+    }
+
+    // ハートが 1 つ、はじけて消えてから続きへ
+    private IEnumerator Spend(Image heart)
+    {
+        going = true;
+        heart.sprite = heartOff;
+        SoundPlayer.Star();
+        UiFx.Instance.Burst(UiFx.Instance.FromUi(heart.rectTransform), 12, 460f, 48f);
+        for (float t = 0f; t < 0.4f; t += Time.deltaTime)
+        {
+            heart.transform.localScale = Vector3.one * (1f + 0.5f * Mathf.Sin(Mathf.Clamp01(t / 0.25f) * Mathf.PI));
+            yield return null;
+        }
+        heart.transform.localScale = Vector3.one;
+        yield return Continue();
     }
 
     /// <summary>「広告を見て つづける」</summary>
@@ -147,11 +186,12 @@ public class Encore : MonoBehaviour
     {
         going = true;
         Hide();
-        flow.cat.Set(StageFlow.Stage.cat, CatView.Mood.Happy);
+        flow.cat.Set(Coat, CatView.Mood.Happy);
         flow.cat.Hop();
         SoundPlayer.Meow();
         if (over) yield return flow.items.Tidy(GameManager.Instance.lineZ + 1f);
-        yield return flow.AddThrows(over ? Extra - flow.ThrowsLeft : Extra);
+        if (Partner) yield return PartnerMode.Instance.Revive(over);
+        else yield return flow.AddThrows(over ? Extra - flow.ThrowsLeft : Extra);
         going = Busy = false;
         if (GameManager.Instance.IsGameOver) yield break;
         if (flow.cat.mood == CatView.Mood.Happy) flow.cat.mood = CatView.Mood.Wait;

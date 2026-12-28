@@ -1309,6 +1309,7 @@ public static class Phase1SceneSetup
         title.awningBase = title.awningArt.sprite;
 
         title.sweet = CreateRaw(title.panel, "TossedSweet", Vector2.zero, 190);
+        title.help = (RectTransform)CreateHelp(title.panel, new Vector2(0.5f, 1f), Vector2.zero).transform;
         RectTransform cover = Layer(title.panel, "Cover");
         title.cover = cover.gameObject.AddComponent<Image>();
         title.cover.color = TitleView.LaunchColor;
@@ -1410,6 +1411,7 @@ public static class Phase1SceneSetup
             AddButton(row, picker.Pick, i);
             return line;
         }).ToArray();
+        CreateHelp(picker.card, new Vector2(0.5f, 1f), new Vector2(262, 80));
         picker.bestText = CreateText(inner, "Best", "", 36, mid, new Vector2(-150, -576), new Vector2(400, 60), HudBrown);
         FitText(picker.bestText, 24, 36);
         Image stories = CreateSmallButton(inner, "StoryShelfButton", Stories.Short, "Blue", new Vector2(212, -576), new Vector2(286, 104), 46, null);
@@ -1627,6 +1629,32 @@ public static class Phase1SceneSetup
     // 仲良しのハートを横に並べる
     private static Image[] CreateHearts(Transform parent, Vector2 center, float step, float size) => Enumerable.Range(0, PartnerMode.BondHearts)
         .Select(i => CreateImage(parent, $"Heart{i}", PanelPath("HeartOff"), new Vector2(0.5f, 0.5f), center + Vector2.right * ((i - (PartnerMode.BondHearts - 1) * 0.5f) * step), Vector2.one * size, Image.Type.Simple)).ToArray();
+
+    // おたすけハートの札。押すと、使いみちの吹き出しが下に開く
+    private static HelpHearts CreateHelp(Transform parent, Vector2 anchor, Vector2 pos)
+    {
+        var mid = new Vector2(0.5f, 0.5f);
+        Image body = CreatePuff(parent, "HelpButton", "Help", anchor, pos, new Vector2(292, 112));
+        body.rectTransform.pivot = mid;
+        Button button = MakeButton(body);
+        var help = body.gameObject.AddComponent<HelpHearts>();
+        help.on = LoadPanel("HelpOn");
+        help.off = LoadPanel("HelpOff");
+        help.hearts = CreateHelpHearts(body.transform, new Vector2(0, -1), 80, 80);
+        Image tag = CreatePuff(body.transform, "Tag", "ButtonPink", new Vector2(0.5f, 1f), new Vector2(0, 20), new Vector2(148, 42));
+        CreateText(tag.transform, "Text", HelpHearts.Title, 26, mid, new Vector2(0, 2), new Vector2(140, 38), HudCream).textWrappingMode = TextWrappingModes.NoWrap;
+        Image bubble = CreatePuff(body.transform, "Bubble", "TileHoney", mid, Vector2.zero, new Vector2(560, 186));
+        help.bubble = bubble.rectTransform;
+        help.bubble.pivot = Vector2.one;
+        help.bubble.anchoredPosition = new Vector2(30, -66); // 右のパネルの × にかからないように
+        help.text = CreateText(bubble.transform, "Text", HelpHearts.About, 36, mid, new Vector2(0, 0), new Vector2(520, 160), HudBrown);
+        FitText(help.text, 26, 36);
+        UnityEditor.Events.UnityEventTools.AddPersistentListener(button.onClick, help.Explain);
+        return help;
+    }
+
+    private static Image[] CreateHelpHearts(Transform parent, Vector2 center, float step, float size) => Enumerable.Range(0, Encore.PerDay)
+        .Select(i => CreateImage(parent, $"Help{i}", PanelPath("HelpOn"), new Vector2(0.5f, 0.5f), center + Vector2.right * ((i - (Encore.PerDay - 1) * 0.5f) * step), Vector2.one * size, Image.Type.Simple)).ToArray();
 
     // 途中で文字が変わるボタン。長いことばは縮めて入れる
     private static TextMeshProUGUI ButtonLabel(Image button)
@@ -2078,7 +2106,10 @@ public static class Phase1SceneSetup
         encore.ask = CreateText(inner, "Ask", Encore.AskTidy, 50, mid, new Vector2(0, 352), new Vector2(620, 140), HudBrown);
         FitText(encore.ask, 34, 50);
         Image box = CreatePuff(inner, "Box", "TileRose", mid, new Vector2(0, 124), new Vector2(604, 290));
-        CreateText(box.transform, "Title", "あと これだけ！", 38, mid, new Vector2(0, 100), new Vector2(560, 56), HudBrown);
+        encore.boxTitle = CreateText(box.transform, "Title", Encore.Missing, 38, mid, new Vector2(0, 100), new Vector2(560, 56), HudBrown);
+        encore.served = CreateText(box.transform, "Served", "12こ", 112, mid, new Vector2(0, 4), new Vector2(560, 130), HudCream, scoreFont);
+        encore.note = CreateText(box.transform, "Note", string.Format(Encore.ToRecord, 3), 38, mid, new Vector2(0, -96), new Vector2(560, 56), HudPink);
+        FitText(encore.note, 28, 38);
         encore.slots = Enumerable.Range(0, 2).Select(i =>
         {
             RectTransform root = CreateRect(box.transform, $"Slot{i}", mid, new Vector2(0, -28), new Vector2(280, 180));
@@ -2098,7 +2129,11 @@ public static class Phase1SceneSetup
         watch.colors = tint;
         encore.adButton = movie.gameObject;
         encore.adFade = movie.gameObject.AddComponent<CanvasGroup>();
-        encore.left = CreateText(inner, "Left", string.Format(Encore.Left3, Encore.PerDay), 34, mid, new Vector2(0, -224), new Vector2(600, 48), HudPink);
+        encore.heartOn = LoadPanel("HelpOn");
+        encore.heartOff = LoadPanel("HelpOff");
+        encore.hearts = CreateHelpHearts(inner, new Vector2(-206, -228), 66, 66);
+        encore.left = CreateText(inner, "Left", Encore.UseOne, 36, mid, new Vector2(108, -228), new Vector2(384, 50), HudPink);
+        FitText(encore.left, 26, 36);
         AddButton(CreateMenuButton(inner, "EncoreEndButton", Words.Finish, -336, "Caramel", labelFont), encore.Decline);
         veil.gameObject.SetActive(false);
     }
@@ -2144,7 +2179,7 @@ public static class Phase1SceneSetup
 
     // 画面に出す日本語。ここに無い文字は表示できないので、文言を増やしたら足す
     private static string JapaneseText => FixedText + string.Concat(Items.Info.Select(i => i.name + i.text)).Replace("\n", "") + string.Concat(Stages.CatNames) + string.Concat(Stages.All.Select(s => s.wish + Stages.TipText(s.tip))).Replace("\n", "")
-        + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + Zukan.Title + Zukan.Unknown + Zukan.Found + Zukan.Complete + Zukan.New + (PartnerMode.AllWords + DailyMenu.AllWords + StampCard.AllWords + Shops.AllWords + Stories.AllWords + Words.All + Encore.AllWords).Replace("\n", "") + string.Concat(LoadTiers().Select(t => t.displayName)) + Ascii;
+        + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + Zukan.Title + Zukan.Unknown + Zukan.Found + Zukan.Complete + Zukan.New + (PartnerMode.AllWords + DailyMenu.AllWords + StampCard.AllWords + Shops.AllWords + Stories.AllWords + Words.All + Encore.AllWords + HelpHearts.AllWords).Replace("\n", "") + string.Concat(LoadTiers().Select(t => t.displayName)) + Ascii;
     private static readonly string Ascii = string.Concat(Enumerable.Range(0x20, 0x5F).Select(c => (char)c)) + "×＋→";
     private const string EndlessGoal = "大きなケーキで\nパーティー！";
     private const string FixedText = "いちばん 大きな お菓子あと これだけ！しんきろく！回大きなケーキでパティおなか すいたにゃ…少ない数でクリアすると 星アップ！いいね！すごい！さいこう！てんさい！投以内投でクリア！パーフェクト！あと投へらすと つもう一度チャレンジ！あとつで プレゼント！プレゼントだにゃ！0123456789";
@@ -2176,9 +2211,10 @@ public static class Phase1SceneSetup
         title.rectTransform.anchoredPosition += Vector2.right * 50; // 左の音のボタンから離す
         title.fontSizeMax = 92;
         flow.selectPanel = veil.gameObject;
-        for (int c = 0; c < 3; c++) CreateCat(inner.parent, $"Cat{c}", c, new Vector2(0.5f, 1f), new Vector2((c - 1) * 280, -8), 230, pet: true);
+        for (int c = 0; c < 3; c++) CreateCat(inner.parent, $"Cat{c}", c, new Vector2(0.5f, 1f), new Vector2(-342 + c * 184, -8), 230, pet: true);
         CreateSoundToggle(inner.parent, "SelectMusic", SoundToggle.Kind.Music, new Vector2(0f, 1f), new Vector2(40, -48), 116);
         CreateSoundToggle(inner.parent, "SelectSound", SoundToggle.Kind.Effects, new Vector2(0f, 1f), new Vector2(158, -48), 116);
+        CreateHelp(inner.parent, new Vector2(0.5f, 1f), new Vector2(284, 80)); // 猫たちのとなり。吹き出しが音のボタンにかぶさるように、後から作る
         Vector2 top = new(0.5f, 1f), mid = new(0.5f, 0.5f), bottom = new(0.5f, 0f);
 
         int pages = Stages.PageStars.Length;

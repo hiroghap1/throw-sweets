@@ -10,7 +10,7 @@ using GoogleMobileAds.Api;
 
 /// <summary>
 /// 最後まで見ると、ごほうびがもらえる広告（Google AdMob のリワード広告）。使うのは「もうちょっと！」（Encore）だけ。
-/// 通信も準備も、Prepare を呼ぶまで（＝その日の無料の 3 回を使い切るまで）始めない。
+/// 広告の読みこみは、Prepare を呼ぶまで（＝その日の おたすけハートを使い切るまで）始めない。
 /// いまは Google が公開しているテスト用の広告だけを出す（収益にならない）。本番に切り替えるときは、下の UnitId と、
 /// Assets/GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset の 2 つのアプリ ID を、AdMob で作ったものに差しかえる。
 /// Unity エディタと自動テスト、耐久テスト用のアプリでは、本物の広告は呼ばずに Fake で代わりをする。

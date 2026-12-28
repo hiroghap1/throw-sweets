@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// パートナーモード「ねこの おねだり」。えらんだ相方の猫が、ほしいお菓子を 1 つずつ言う。
-/// 待ってくれる数の中で作って届けると、すぐ次のおねだり。間に合わないと、ごきげん（ハート）が 1 つ減り、無くなるとおしまい。
+/// 待ってくれる数の中で作って届けると、すぐ次のおねだり。間に合わないと、ごきげん（ハート）が 1 つ減り、無くなるとおしまい（「もうちょっと！」で 1 度だけ続けられる）。
 /// 猫ごとに、好きなお菓子と得意わざがちがう。届けた数だけ仲良くなり、仲良しの段が上がるとプレゼントがもらえる。
 /// 数字は BalanceSim の -simPartner で測って決める。
 /// </summary>
@@ -186,7 +186,7 @@ public class PartnerMode : MonoBehaviour
 
     private void Update()
     {
-        if (StageFlow.Current != StageFlow.Partner || !Asking || GameManager.Instance.IsGameOver) return;
+        if (StageFlow.Current != StageFlow.Partner || !Asking || flow.encore.Busy || GameManager.Instance.IsGameOver) return;
         // もうカウンターにあるもの（投げて置いたものも）が、ほしいお菓子なら、もっていく
         if (Time.time - askedAt > 0.9f)
         {
@@ -241,7 +241,35 @@ public class PartnerMode : MonoBehaviour
             spawner.GiveNext(rainbow, flow.cat);
             yield return Wait(1.3f);
         }
+        yield return Answered();
         if (!GameManager.Instance.IsGameOver) Ask();
+    }
+
+    // 「もうちょっと！」を聞いている間は、次へ進まない
+    private IEnumerator Answered()
+    {
+        while (flow.encore.Busy && !GameManager.Instance.IsGameOver) yield return null;
+    }
+
+    /// <summary>「もうちょっと！」で続ける。ごきげんが 0 になったときは 1 つもどして次のおねだりへ、あふれたとき（over）は、同じおねだりを待ち直す</summary>
+    public IEnumerator Revive(bool over)
+    {
+        lastAction = Time.time;
+        if (over)
+        {
+            if (!Asking) yield break;
+            Patience = given;
+            flow.ShowThrowsLeft(Patience);
+            yield return StageFlow.PopIn((RectTransform)flow.throwsCard.transform);
+            yield break;
+        }
+        Hearts = 1;
+        ShowHearts();
+        RectTransform back = flow.liveStars[0].rectTransform;
+        SoundPlayer.Star();
+        UiFx.Instance.Burst(UiFx.Instance.FromUi(back), 10, 420f, 44f);
+        yield return StageFlow.PopIn(back);
+        yield return Wait(0.4f);
     }
 
     private IEnumerator Miss()
@@ -257,9 +285,15 @@ public class PartnerMode : MonoBehaviour
         StartCoroutine(StageFlow.PopIn(lost));
         talk.Speak(Sad, 1.5f);
         yield return Wait(1.5f);
+        yield return Answered(); // ちょうど手前にあふれて、続けるかどうかを聞いているところかもしれない
         if (GameManager.Instance.IsGameOver) yield break;
-        if (Hearts == 0) GameManager.Instance.End(false, Over);
-        else Ask();
+        if (Hearts == 0 && !flow.encore.Offer(false))
+        {
+            GameManager.Instance.End(false, Over);
+            yield break;
+        }
+        yield return Answered();
+        if (!GameManager.Instance.IsGameOver) Ask();
     }
 
     private static IEnumerator Wait(float seconds)

@@ -36,6 +36,7 @@ CARDS = {
     "Next": (200, 245, 14, (0, 70, 162, 157)),
     "Throws": (200, 212, 14, (0, 56, 162, 138)),
     "Item": (136, 136, 12, (0, 16, 104, 104)),
+    "Help": (292, 112, 13, (0, 18, 254, 76)),
 }
 
 CREAM = ((255, 254, 248), (255, 236, 214))
@@ -293,8 +294,8 @@ def star(name, colors, edge, gloss):
     c.save(name)
 
 
-def heart(name, colors, edge, gloss):
-    """ごきげんと、仲良しのハート"""
+def heart(name, colors, edge, gloss, paw=None):
+    """ごきげんと、仲良しのハート。paw = 肉球の色（おたすけハート）"""
     c = Canvas(192, 192, 1., 0)
 
     def shape(size):
@@ -308,6 +309,14 @@ def heart(name, colors, edge, gloss):
     c.puff(shape(77), colors, 32, gloss)
     if gloss > .5:
         c.shine(np.hypot((c.x + 36) / 1.4, c.y + 36) - 7, .85, 1.5)
+    if paw:
+        x, y = c.x / .60, (c.y + 4) / .60
+        pad = np.minimum.reduce([np.hypot(x / 1.10, y - 26) - 31, np.hypot(x + 21, y - 42) - 20, np.hypot(x - 21, y - 42) - 20])
+        toes = np.minimum.reduce([np.hypot((x - a) / .82, y - b) - r for a, b, r in ((-52, -6, 18), (-21, -39, 20), (21, -39, 20), (52, -6, 18))])
+        m = np.clip((c.blur((np.minimum(pad, toes) < 0).astype(np.float32), 2.) - .5) * 7 + .5, 0, 1)
+        if gloss > .5:
+            c.shadow(m, 2, 2, .35, (150, 20, 60))
+        c.over(paw, m)
     c.save(name)
 
 
@@ -427,6 +436,8 @@ OTHERS = {
     "StarOff": lambda: star("StarOff", MILK, (196, 168, 148), .3),
     "HeartOn": lambda: heart("HeartOn", ((255, 150, 168), (240, 78, 108)), (150, 46, 66), .9),
     "HeartOff": lambda: heart("HeartOff", MILK, (196, 168, 148), .3),
+    "HelpOn": lambda: heart("HelpOn", ((255, 146, 160), (238, 66, 100)), (150, 46, 66), .9, (255, 248, 238)),
+    "HelpOff": lambda: heart("HelpOff", MILK, (196, 168, 148), .3, (206, 182, 164)),
     "Check": check,
     "Lock": lock,
     "Movie": movie,

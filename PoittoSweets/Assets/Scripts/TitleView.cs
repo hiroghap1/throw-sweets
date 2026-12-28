@@ -52,6 +52,9 @@ public class TitleView : MonoBehaviour
     /// <summary>タイトルに戻ったら、相方を選ぶ画面を開く</summary>
     public static bool ChoosePartner;
 
+    [Tooltip("おたすけハートの札。日よけの下、右の端")]
+    public RectTransform help;
+
     public GameObject howToPanel;
     public RectTransform howToCard;
     [Tooltip("「やってみる」。遊んでいる途中に開いたときは出さない")]
@@ -79,6 +82,7 @@ public class TitleView : MonoBehaviour
             daily.gameObject.SetActive(false);
             stampButton.SetActive(false);
             shopButton.SetActive(false);
+            help.gameObject.SetActive(false);
             startButton.anchoredPosition = new Vector2(0f, startButton.anchoredPosition.y);
             howToButton.anchoredPosition = new Vector2(-107f, howToButton.anchoredPosition.y);
             zukanButton.anchoredPosition = new Vector2(107f, zukanButton.anchoredPosition.y);
@@ -220,6 +224,8 @@ public class TitleView : MonoBehaviour
         float hem = Mathf.Max((size.y * 0.5f - berry) * 0.52f, Mathf.Min(notch + 40f, size.y * 0.5f - berry - 20f));
         awning.anchoredPosition = new Vector2(0f, Mathf.LerpUnclamped(awning.rect.height, awning.rect.height - 30f - hem, UiFx.Overshoot(open)));
         awning.localScale = new Vector3(Mathf.Max(1f, size.x / 1150f), 1f, 1f);
+        help.anchoredPosition = new Vector2(Mathf.Min(size.x * 0.5f, 540f) - 22f - help.rect.width * 0.5f, awning.anchoredPosition.y - awning.rect.height + 30f - 44f - help.rect.height * 0.5f);
+        help.localScale = Vector3.one * (picker.panel.activeSelf ? 0f : 1f); // 相方選びにも同じ札があるので、2 つ見せない
         float bottom = Hand.y + 95f;
         float room = Mathf.Max(330f, plate + 34f - bottom - 260f); // タブレットなど縦が短い画面では、ロゴを縮めて猫の場所を残す
         float width = Mathf.Min(size.x * 0.95f, 960f, room / LogoAspect), height = width * LogoAspect;

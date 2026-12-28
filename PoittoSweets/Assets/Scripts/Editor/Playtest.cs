@@ -77,7 +77,15 @@ public static class Playtest
             {
                 DontDestroyOnLoad(gameObject);
                 yield return CheckEncore(dir);
+                yield return CheckHelp(dir);
                 yield return CheckWords(dir);
+                EditorApplication.Exit(0);
+                yield break;
+            }
+            if (Arg("-playtestOnly") == "help")
+            {
+                DontDestroyOnLoad(gameObject);
+                yield return CheckHelp(dir);
                 EditorApplication.Exit(0);
                 yield break;
             }
@@ -244,6 +252,7 @@ public static class Playtest
             yield return CheckShops(dir);
             yield return CheckStories(dir);
             yield return CheckEncore(dir);
+            yield return CheckHelp(dir);
             yield return CheckZukan(dir); // 記録を書きかえるので最後に
             EditorApplication.Exit(0);
         }
@@ -329,6 +338,162 @@ public static class Playtest
             yield return Shot(Path.Combine(dir, "word_clear.png"), 1080, 1920);
         }
 
+        // おたすけハート: 画面ごとの札と、おねだりの「もうちょっと！」
+        private static IEnumerator CheckHelp(string dir)
+        {
+            DailyMenu.Forced = 1091;
+            void SetLeft(int left)
+            {
+                Progress.Save("encore_day", 1091);
+                Progress.Save("encore_used", Encore.PerDay - left);
+            }
+            static int Lit(HelpHearts h) => h.hearts.Count(i => i.sprite == h.on);
+            static HelpHearts Here() => FindObjectsByType<HelpHearts>(FindObjectsSortMode.None).First(h => h.transform.lossyScale.x > 0f);
+            IEnumerator Shots(string name)
+            {
+                yield return Shot(Path.Combine(dir, $"help_{name}.png"), 1080, 1920);
+                yield return Shot(Path.Combine(dir, $"help_{name}_iphone.png"), 1179, 2556);
+                yield return Shot(Path.Combine(dir, $"help_{name}_ipad.png"), 1536, 2048);
+                yield return Frames(3); // 縦横比が大きく変わった直後は、並べ直すのに数コマかかる
+                yield return Shot(Path.Combine(dir, $"help_{name}_ipad.png"), 1536, 2048);
+            }
+            Progress.Save("howto_done", 0);
+            for (int i = 1; i <= Stages.All.Length; i++) Progress.Save($"stars_{i}", 0);
+            StageFlow.Instance.ToTitle();
+            yield return Frames(100);
+            Debug.Log($"[Playtest] おたすけ: はじめての人のタイトルには出さない={!FindFirstObjectByType<TitleView>().help.gameObject.activeSelf}");
+            Progress.Save("howto_done", 1);
+            Progress.Save("stamp_day", 1091); // スタンプカードと、たまった星のプレゼントが開かないように
+            Progress.Save("star_total", 0);
+            Progress.Save("gifts", 0);
+            foreach (int left in new[] { 3, 1, 0 })
+            {
+                SetLeft(left);
+                StageFlow.Instance.ToTitle();
+                yield return Frames(100);
+                string at = $"タイトル={Lit(Here())}";
+                if (left != 1) yield return Shots($"title{left}");
+                yield return Click("HelpButton");
+                yield return Frames(30);
+                at += $" 吹き出し={Here().bubble.gameObject.activeSelf}（{Here().text.text.Replace("\n", " ")}）";
+                if (left != 1) yield return Shots($"title{left}_talk");
+                yield return Click("HelpButton");
+                yield return Frames(3);
+                at += $" 閉じた={!Here().bubble.gameObject.activeSelf}";
+                yield return Click("TitlePartnerButton");
+                yield return Frames(40);
+                at += $" / 相方選び={Lit(Here())} 札は1つ={FindObjectsByType<HelpHearts>(FindObjectsSortMode.None).Count(h => h.transform.lossyScale.x > 0f) == 1}";
+                yield return Shots($"pick{left}");
+                yield return Click("PartnerClose");
+                yield return Frames(3);
+                StageFlow.Instance.ToSelect();
+                yield return Frames(50);
+                at += $" / 選択={Lit(Here())}";
+                yield return Shots($"select{left}");
+                yield return Click("HelpButton");
+                yield return Frames(30);
+                if (left == 3) yield return Shots("select_talk");
+                Debug.Log($"[Playtest] おたすけ: 残り {left} → {at}");
+                if (left == 0)
+                {
+                    DailyMenu.Forced++;
+                    yield return Frames(3);
+                    Debug.Log($"[Playtest] おたすけ: 開いたまま あしたになった={Lit(Here())}（3）");
+                    DailyMenu.Forced--;
+                }
+            }
+
+            // おねだり: ごきげんが 0 → 続ける → ごきげんが 1 もどって次へ → もう一度 0 になると終わる
+            Encore.Announce = true;
+            StageFlow flow = null;
+            PartnerMode mode = null;
+            IEnumerator Begin()
+            {
+                StageFlow.Instance.PlayPartner(1);
+                yield return Frames(50);
+                flow = StageFlow.Instance;
+                mode = PartnerMode.Instance;
+            }
+            IEnumerator MissAll()
+            {
+                for (int n = 0; n < 4 && mode.Hearts > 0; n++)
+                {
+                    int hearts = mode.Hearts;
+                    while (mode.Patience > 0) flow.OnThrown();
+                    for (int f = 0; f < 600 && mode.Hearts == hearts; f++) yield return null;
+                    for (int f = 0; f < 600 && !mode.Asking && !flow.encore.panel.activeSelf && !flow.resultPanel.activeSelf; f++) yield return null;
+                }
+                yield return Frames(40);
+            }
+            SetLeft(3);
+            Progress.Save("partner_best", 3);
+            yield return Begin();
+            int servedAt = mode.Served;
+            yield return Pair(mode.Want - 1, 0f, 4.4f);
+            for (int f = 0; f < 600 && !(mode.Asking && mode.Served > servedAt); f++) yield return null;
+            yield return MissAll();
+            Debug.Log($"[Playtest] おたすけ おねだり: 0 になる→聞かれる={flow.encore.panel.activeSelf} 終わっていない={!GameManager.Instance.IsGameOver} {flow.encore.title.text} / {flow.encore.ask.text.Replace("\n", " ")} / {flow.encore.boxTitle.text} {flow.encore.served.text} {flow.encore.note.text} / {flow.encore.left.text}");
+            yield return Shots("partner");
+            yield return Click("EncoreButton");
+            yield return Click("EncoreButton"); // 2 度押しても、使うのは 1 つ
+            for (int f = 0; f < 600 && flow.encore.Busy; f++) yield return null;
+            yield return Frames(20);
+            yield return Shot(Path.Combine(dir, "help_partner_go.png"), 1080, 1920);
+            var hand = FindFirstObjectByType<SweetSpawner>();
+            Debug.Log($"[Playtest] おたすけ おねだり: 続けた ごきげん={mode.Hearts}（1） おねだり中={mode.Asking} 待つ数={mode.Patience} 手元にある={hand.Current != null} 手元は1つ={SweetController.All.Count(s => !s.Launched) == 1} 残り={Encore.Left}（2） 届けた数={mode.Served}（1）");
+            yield return MissAll();
+            for (int f = 0; f < 300 && !flow.resultPanel.activeSelf; f++) yield return null;
+            Debug.Log($"[Playtest] おたすけ おねだり: 2 度めは聞かれない={!flow.encore.panel.activeSelf} 結果={flow.resultPanel.activeSelf} 残り={Encore.Left}（2）");
+
+            // あふれた: 手前をかたづけて、同じおねだりを待ち直す
+            yield return Begin();
+            int want = mode.Want, given = mode.Patience;
+            flow.OnThrown();
+            flow.OnThrown();
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 at = new(i * 0.6f - 0.9f, InputHandler.SurfaceY(-1.9f) + 0.3f, -1.9f);
+                var stuck = Instantiate(MergeSystem.Instance.tiers[i + 4].prefab, at, Quaternion.identity);
+                stuck.GetComponent<Rigidbody>().isKinematic = true;
+                stuck.GetComponent<SweetController>().OnLaunched();
+            }
+            for (int f = 0; f < 600 && !flow.encore.panel.activeSelf; f++) yield return null;
+            yield return Frames(30);
+            yield return Shot(Path.Combine(dir, "help_partner_over.png"), 1080, 1920);
+            Debug.Log($"[Playtest] おたすけ おねだり: あふれた→聞かれる={flow.encore.panel.activeSelf} {flow.encore.title.text} / {flow.encore.ask.text.Replace("\n", " ")}");
+            yield return Click("EncoreButton");
+            for (int f = 0; f < 600 && flow.encore.Busy; f++) yield return null;
+            yield return Frames(200);
+            Debug.Log($"[Playtest] おたすけ おねだり: かたづけた 同じおねだり={mode.Want == want} 待つ数={mode.Patience}（{given}） ごきげん={mode.Hearts}（3） まだ続いている={!GameManager.Instance.IsGameOver} 残り={Encore.Left}（1）");
+
+            // おわる → いつもの結果。使い切った日は広告
+            yield return Begin();
+            yield return MissAll();
+            yield return Click("EncoreEndButton");
+            for (int f = 0; f < 300 && !flow.resultPanel.activeSelf; f++) yield return null;
+            Closed("おねだりの もうちょっと → 結果（おわる）", !flow.encore.panel.activeSelf && flow.resultPanel.activeSelf && Encore.Left == 1);
+            SetLeft(0);
+            Ads.Fake = Ads.Outcome.Earned;
+            yield return Begin();
+            yield return MissAll();
+            yield return Shots("partner_ad");
+            Debug.Log($"[Playtest] おたすけ おねだり: 使い切った日は広告={flow.encore.adButton.activeSelf} {flow.encore.ask.text.Replace("\n", " ")} / {flow.encore.left.text}");
+            yield return Click("EncoreAdButton");
+            for (int f = 0; f < 60 * 30 && flow.encore.Busy; f++) yield return null;
+            yield return Frames(20);
+            Debug.Log($"[Playtest] おたすけ おねだり: 広告のあと ごきげん={mode.Hearts}（1） おねだり中={mode.Asking} 手元にある={FindFirstObjectByType<SweetSpawner>().Current != null}");
+            Ads.Fake = null;
+            yield return Begin();
+            yield return MissAll();
+            for (int f = 0; f < 300 && !flow.resultPanel.activeSelf; f++) yield return null;
+            Debug.Log($"[Playtest] おたすけ おねだり: 広告がない日は、そのまま結果={!flow.encore.panel.activeSelf && flow.resultPanel.activeSelf}");
+            SetLeft(3);
+            StageFlow.Instance.Play(StageFlow.Endless);
+            yield return Frames(40);
+            Debug.Log($"[Playtest] おたすけ: エンドレスでは聞かない={!StageFlow.Instance.encore.Offer(true)}");
+            Encore.Announce = false;
+        }
+
         // 「もうちょっと！」: 投げる数がなくなる・手前にあふれる → 続ける / おわる。1 回の挑戦に 1 度、1 日 3 回まで
         private static IEnumerator CheckEncore(string dir)
         {
@@ -376,7 +541,9 @@ public static class Playtest
             yield return Shot(Path.Combine(dir, "encore_iphone.png"), 1179, 2556);
             yield return Shot(Path.Combine(dir, "encore_ipad.png"), 1536, 2048);
             yield return Click("EncoreButton");
-            yield return Frames(20);
+            yield return Frames(8);
+            yield return Shot(Path.Combine(dir, "encore_spend.png"), 1080, 1920);
+            yield return Frames(36);
             yield return Shot(Path.Combine(dir, "encore_add.png"), 1080, 1920);
             for (int f = 0; f < 300 && flow.encore.Busy; f++) yield return null;
             yield return Frames(5);
@@ -405,7 +572,7 @@ public static class Playtest
             Debug.Log($"[Playtest] もうちょっと: あふれた→聞かれる={flow.encore.panel.activeSelf} 残り={flow.ThrowsLeft} {flow.encore.title.text} / {flow.encore.ask.text.Replace("\n", " ")}");
             yield return Shot(Path.Combine(dir, "encore_over.png"), 1080, 1920);
             yield return Click("EncoreButton");
-            yield return Frames(14);
+            yield return Frames(38);
             yield return Shot(Path.Combine(dir, "encore_tidy.png"), 1080, 1920);
             for (int f = 0; f < 600 && flow.encore.Busy; f++) yield return null;
             yield return Frames(240);
