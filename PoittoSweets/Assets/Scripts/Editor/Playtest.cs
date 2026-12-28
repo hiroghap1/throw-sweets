@@ -96,6 +96,13 @@ public static class Playtest
                 EditorApplication.Exit(0);
                 yield break;
             }
+            if (Arg("-playtestOnly") == "review")
+            {
+                DontDestroyOnLoad(gameObject);
+                yield return CheckReview();
+                EditorApplication.Exit(0);
+                yield break;
+            }
             if (Arg("-playtestOnly") == "stories")
             {
                 DontDestroyOnLoad(gameObject);
@@ -262,6 +269,7 @@ public static class Playtest
             yield return CheckHelp(dir);
             yield return CheckAbout(dir);
             yield return CheckZukan(dir); // 記録を書きかえるので最後に
+            yield return CheckReview();   // これも記録を書きかえる
             EditorApplication.Exit(0);
         }
 
@@ -381,6 +389,73 @@ public static class Playtest
             yield return Shot(Path.Combine(dir, "about_title_ipad.png"), 1536, 2048);
             About.TestUrl = null;
             About.Browse = Application.OpenURL;
+        }
+
+        // 評価のお願い: 条件がそろったときだけ、お祝いのあとに 1 回。お店のお知らせと重なるとき、準備が間に合わないとき、間があいていないときは頼まない
+        private static IEnumerator CheckReview()
+        {
+            ReviewAsk.Testing = true;
+            DailyMenu.Forced = 1000;
+            Progress.Save("howto_done", 1);
+            void Reset(int cleared, int visits, int count, int day)
+            {
+                for (int i = 1; i <= Stages.All.Length; i++) Progress.Save($"stars_{i}", i <= cleared ? 1 : 0);
+                Progress.Save("stamps", visits);
+                Progress.Save("review_count", count);
+                Progress.Save("review_day", day);
+                Progress.Save("star_total", 0);
+                Progress.Save("gifts", 0);
+            }
+            IEnumerator Clear(string name, int expected, int stage = 4, bool clear = true, bool slow = false, int used = 0, bool shop = false)
+            {
+                Shops.Announce = shop;
+                if (shop) Progress.Save("shop_seen", 0);
+                ReviewAsk.Fake = !slow;
+                Progress.Save("star_total", 0); // プレゼントの箱が開かないように
+                if (stage == StageFlow.Daily) DailyMenu.Begin();
+                int before = ReviewAsk.Asked;
+                StageFlow.Instance.Play(stage);
+                yield return Frames(40);
+                yield return Click("StartButton");
+                yield return Frames(20);
+                for (int i = 0; i < used; i++) StageFlow.Instance.OnThrown();
+                GameManager.Instance.End(clear, clear ? Words.Clear : Words.OutOfThrows);
+                int at = -1;
+                bool full = false;
+                for (int f = 0; f < 60 * 9; f++)
+                {
+                    yield return null;
+                    if (at >= 0 || ReviewAsk.Asked == before) continue;
+                    at = f;
+                    full = StageFlow.Instance.resultPanel.activeSelf && StageFlow.Instance.resultStars.All(s => s.sprite == StageFlow.Instance.starOn);
+                }
+                int asked = ReviewAsk.Asked - before;
+                Debug.Log($"[Playtest] 評価のお願い {name}: 頼んだ={asked} 正しい={asked == expected}{(asked > 0 ? $" 結果の画面で星がそろってから={full}" : "")} 記録={Progress.Load("review_count")}回 {Progress.Load("review_day")}日");
+            }
+            Reset(10, 2, 0, 0);
+            yield return Clear("条件がそろった", 1);
+            yield return Clear("同じ日にもう一度", 0);
+            Reset(10, 2, 1, 1000 - ReviewAsk.Gap + 1);
+            yield return Clear("間があと 1 日", 0);
+            Reset(10, 2, 1, 1000 - ReviewAsk.Gap);
+            yield return Clear("間があいた", 1);
+            Reset(10, 2, ReviewAsk.Most, 0);
+            yield return Clear("回数の上限", 0);
+            Reset(8, 2, 0, 0);
+            yield return Clear("ステージがまだ少ない", 0);
+            Reset(10, 1, 0, 0);
+            yield return Clear("はじめての日", 0);
+            Reset(10, 2, 0, 0);
+            yield return Clear("星 2 つ以下", 0, used: Stages.All[3].star3 + 1);
+            yield return Clear("失敗した", 0, clear: false);
+            yield return Clear("準備が間に合わない", 0, slow: true);
+            yield return Clear("日替わり", 0, stage: StageFlow.Daily);
+            Reset(13, 2, 0, 0); // 星 3 つを足すと 15。海辺のカフェが開く
+            yield return Clear("お店のお知らせと重なる", 0, shop: true);
+            Shops.Announce = false;
+            yield return Clear("そのあとの次の機会", 1);
+            ReviewAsk.Testing = Shops.Announce = false;
+            ReviewAsk.Fake = true;
         }
 
         private static IEnumerator CheckHelp(string dir)

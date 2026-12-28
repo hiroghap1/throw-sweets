@@ -484,6 +484,9 @@ public class StageFlow : MonoBehaviour
         bool record = Freeplay && score > best;
         if (Current == Endless) Progress.SaveBest(score);
 
+        bool review = cleared && !daily && stars == 3 && ReviewAsk.Due;
+        if (review) ReviewAsk.Prepare();
+
         if (Stage != null && !cleared) cat.Set(Stage.cat, CatView.Mood.Sad);
         yield return new WaitForSeconds(cleared ? 2.3f : 0.8f); // 猫が食べるところ、または越えたところを見せてから
         bool party = cleared && Stage.party;
@@ -539,9 +542,10 @@ public class StageFlow : MonoBehaviour
         if (!daily)
         {
             yield return items.Fill(resultGauge, stars);
-            if (!Shops.News) yield break;
+            if (!Shops.News && !review) yield break;
             yield return new WaitForSeconds(0.5f);
-            shops.Open();
+            if (Shops.News) shops.Open(); // お知らせが重なるときは、評価のお願いは次の機会にする
+            else ReviewAsk.Ask();
         }
         else if (gift)
         {

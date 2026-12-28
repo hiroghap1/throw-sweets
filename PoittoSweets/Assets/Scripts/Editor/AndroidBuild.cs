@@ -30,6 +30,7 @@ public static class AndroidBuild
         string path = i >= 0 ? args[i + 1] : "Builds/PoittoSweets.apk";
         bool autoplay = Array.IndexOf(args, "-autoplay") >= 0; // 耐久テスト用（AutoPlay.cs）
         bool adtrial = Array.IndexOf(args, "-adtrial") >= 0;   // 広告の確認用（AdTrial.cs）
+        bool reviewtrial = Array.IndexOf(args, "-reviewtrial") >= 0; // 評価のお願いの確認用。Google の代役を使う（ReviewAsk.cs）
         bool liveads = Array.IndexOf(args, "-liveads") >= 0;   // 本番の広告。公開用のバージョンだけに付ける（Ads.cs）
         EditorUserBuildSettings.buildAppBundle = path.EndsWith(".aab", StringComparison.OrdinalIgnoreCase);
         int v = Array.IndexOf(args, "-versionCode");
@@ -52,7 +53,7 @@ public static class AndroidBuild
             locationPathName = path,
             target = BuildTarget.Android,
             targetGroup = BuildTargetGroup.Android,
-            extraScriptingDefines = new[] { autoplay ? "POITTO_AUTOPLAY" : null, adtrial ? "POITTO_ADTRIAL" : null, liveads ? "POITTO_LIVEADS" : null }.Where(d => d != null).ToArray(),
+            extraScriptingDefines = new[] { autoplay ? "POITTO_AUTOPLAY" : null, adtrial ? "POITTO_ADTRIAL" : null, reviewtrial ? "POITTO_REVIEWTRIAL" : null, liveads ? "POITTO_LIVEADS" : null }.Where(d => d != null).ToArray(),
         });
         if (release)
         {
