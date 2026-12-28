@@ -10,11 +10,11 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2] / "PoittoSweets" / "Assets"
 FONT = str(ROOT / "UI/Fonts/MPLUSRounded1c-ExtraBold.ttf")
-SCENES = ("Street", "Kitchen", "KitchenEvening", "KitchenNight", "HillCloud", "HillRainbow", "HillEvening", "HillNight", "Party")
+SCENES = ("Street", "Kitchen", "KitchenEvening", "KitchenNight", "HillCloud", "HillRainbow", "HillEvening", "HillNight", "Party", "KitchenHeart")
 SIZE = (1068, 900)                                                                # HUD の 712 × 600 の 1.5 倍
 THUMB = (420, 296)
 # 猫の色を場面の明るさに合わせる（StoryBook.cs の Tint と同じ）
-TINT = {"Street": (.86, .86, 1), "KitchenNight": (.80, .80, .98), "HillNight": (.84, .88, 1), "KitchenEvening": (1, .93, .90), "HillEvening": (1, .92, .87)}
+TINT = {"Street": (.86, .86, 1), "KitchenNight": (.80, .80, .98), "HillNight": (.84, .88, 1), "KitchenEvening": (1, .93, .90), "KitchenHeart": (1, .94, .92), "HillEvening": (1, .92, .87)}
 WAIT, BLINK, HAPPY, EAT, SAD, WANT = range(6)
 CATS = ("Milk", "Caramel", "Cookie")
 # 本だなの写真: 場面、[(猫, 表情, x, 大きさ)]、[(お菓子などの絵, 使う範囲, x, 大きさ, 高さの倍率)]。並びは Stories.All と同じ
@@ -30,6 +30,7 @@ COVERS = (
     ("KitchenEvening", [(2, WANT, .50, .56)], []),
     ("HillNight", [(2, BLINK, .50, .48)], []),
     ("Party", [(0, HAPPY, .22, .46), (2, HAPPY, .78, .46), (1, HAPPY, .50, .50)], []),
+    ("KitchenHeart", [(0, WANT, .22, .46), (2, WANT, .78, .46), (1, HAPPY, .50, .50)], []),
 )
 
 

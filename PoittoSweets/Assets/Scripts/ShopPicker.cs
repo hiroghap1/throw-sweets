@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -12,7 +13,7 @@ public class ShopPicker : MonoBehaviour
     {
         public RectTransform root;
         public Image art, picture;
-        [Tooltip("まだ開いていないときの、かぎと「あと ★n」")]
+        [Tooltip("まだ開いていないときの、かぎと「あと ★n」（チョコの箱で開くお店は、そのことば）")]
         public RectTransform locked;
         public TextMeshProUGUI need;
         [Tooltip("「いま ここ」/「いく」")]
@@ -33,6 +34,9 @@ public class ShopPicker : MonoBehaviour
 
     private const int Near = 5; // 残りの星がこの数になったら、札で知らせる
 
+    [Tooltip("お店が 6 つのときと、チョコの箱のお店も並ぶときの、1 段めの高さと段の間隔")]
+    public Vector2 wide = new(434f, 312f), tight = new(446f, 281f);
+
     private bool leaving;
 
     private void Awake()
@@ -43,32 +47,39 @@ public class ShopPicker : MonoBehaviour
 
     private void ShowMark()
     {
-        bool fresh = Shops.Newest > Shops.Seen, near = Shops.ToNext is > 0 and <= Near;
+        bool fresh = Shops.AnyNew, near = Shops.ToNext is > 0 and <= Near;
         mark.SetActive(fresh || near);
         markText.text = fresh ? "NEW" : $"{Shops.Left}{Shops.ToNext}";
     }
 
     public void Open()
     {
-        int seen = Shops.Seen, newest = Shops.Newest;
+        int[] news = Enumerable.Range(0, cards.Length).Where(Shops.IsNew).ToArray();
+        bool special = Enumerable.Range(0, cards.Length).Any(i => Shops.All[i].box && Shops.IsVisible(i));
         leaving = false;
         for (int i = 0; i < cards.Length; i++)
         {
-            Show(i, i <= seen || !Shops.IsOpen(i) ? Shops.IsOpen(i) : false);
+            cards[i].root.gameObject.SetActive(Shops.IsVisible(i));
+            if (!Shops.All[i].box) // 特別なお店が並ぶ間は、段をつめる
+                cards[i].root.anchoredPosition = new Vector2(cards[i].root.anchoredPosition.x, (special ? tight.x : wide.x) - i / 2 * (special ? tight.y : wide.y));
+            Show(i, Shops.IsOpen(i) && !news.Contains(i));
             cards[i].root.localScale = Vector3.one;
             cards[i].root.localRotation = Quaternion.identity;
         }
         total.text = Progress.TotalStars.ToString();
         note.text = Shops.Pick;
-        cat.Set(newest % Stages.CatNames.Length, CatView.Mood.Happy);
+        cat.Set(Shops.Newest % Stages.CatNames.Length, CatView.Mood.Happy);
         panel.SetActive(true);
         cat.Hop();
         SoundPlayer.Meow();
         StartCoroutine(StageFlow.PopIn(card));
-        if (newest <= seen) return;
-        Shops.Seen = newest; // 途中で閉じられてもよいように、先に記録する
+        note.rectTransform.anchoredPosition = new Vector2(0f, special ? -478f : -410f);
+        total.transform.parent.localPosition = new Vector3(0f, special ? -554f : -514f);
+        total.transform.parent.localScale = Vector3.one * (special ? 0.8f : 1f);
+        if (news.Length == 0) return;
+        Shops.SetSeen(); // 途中で閉じられてもよいように、先に記録する
         ShowMark();
-        StartCoroutine(Unlock(seen + 1, newest));
+        StartCoroutine(Unlock(news));
     }
 
     public void Close()
@@ -84,7 +95,7 @@ public class ShopPicker : MonoBehaviour
         bool here = i == Shops.Current;
         c.locked.gameObject.SetActive(!open);
         c.locked.localScale = Vector3.one;
-        c.need.text = Mathf.Max(0, Shops.All[i].stars - Progress.TotalStars).ToString();
+        if (c.need != null) c.need.text = Mathf.Max(0, Shops.All[i].stars - Progress.TotalStars).ToString();
         c.picture.color = open ? Color.white : new Color(0.62f, 0.55f, 0.58f);
         c.tagRoot.SetActive(open);
         c.tag.sprite = here ? tagHere : tagGo;
@@ -93,11 +104,11 @@ public class ShopPicker : MonoBehaviour
     }
 
     // かぎがゆれて外れ、絵が明るくなる
-    private IEnumerator Unlock(int first, int last)
+    private IEnumerator Unlock(int[] news)
     {
         var fx = UiFx.Instance;
         yield return new WaitForSeconds(0.7f);
-        for (int i = first; i <= last; i++)
+        foreach (int i in news)
         {
             Card c = cards[i];
             for (float t = 0f; t < 0.5f; t += Time.deltaTime)
@@ -128,7 +139,7 @@ public class ShopPicker : MonoBehaviour
         if (!Shops.IsOpen(index))
         {
             UiSound.Play(UiSound.Kind.Nope);
-            note.text = string.Format(Shops.More, Shops.All[index].stars - Progress.TotalStars);
+            note.text = Shops.All[index].box ? Valentine.ShopMore : string.Format(Shops.More, Shops.All[index].stars - Progress.TotalStars);
             StartCoroutine(StageFlow.Shake(c.root));
             return;
         }

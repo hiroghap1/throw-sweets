@@ -16,6 +16,8 @@ public class StoryShelf : MonoBehaviour
         public GameObject locked;
         public TextMeshProUGUI need;
         public GameObject fresh;
+        [Tooltip("3 びきのお話だけ: 並べ方を変えるときに動かすもの")]
+        public RectTransform art, name, heading;
     }
 
     public GameObject panel;
@@ -28,7 +30,7 @@ public class StoryShelf : MonoBehaviour
     public GameObject mark;
     public PartnerPicker picker;
 
-    private static int Last => Stories.All.Length - 1;
+    private const int Last = Stories.Final;
 
     private void Awake()
     {
@@ -45,6 +47,7 @@ public class StoryShelf : MonoBehaviour
     public void Open()
     {
         for (int i = 0; i < cards.Length; i++) Show(i);
+        Arrange();
         note.text = Stories.Pick;
         for (int i = 0; i < cats.Length; i++) cats[i].Set(i, CatView.Mood.Happy);
         picker.card.gameObject.SetActive(false); // 後ろのカードが透けて見えないように
@@ -53,6 +56,32 @@ public class StoryShelf : MonoBehaviour
         SoundPlayer.Meow();
         StartCoroutine(StageFlow.PopIn(card));
         if (Stories.IsNew(Last)) StartCoroutine(Reveal());
+    }
+
+    /// <summary>下の段の幅と、2 つ並べるときの間</summary>
+    public const float Wide = 706f, Gap = 14f;
+
+    // 下の段は、ふだんは最後のお話だけ。チョコの箱のお話もあるときは、半分ずつにする
+    private void Arrange()
+    {
+        bool two = Stories.IsVisible(Stories.Secret);
+        cards[Stories.Secret].root.gameObject.SetActive(two);
+        foreach (int i in new[] { Stories.Final, Stories.Secret })
+        {
+            Card c = cards[i];
+            float width = two ? (Wide - Gap) * 0.5f : Wide, side = i == Stories.Final ? -1f : 1f;
+            c.root.sizeDelta = new Vector2(width, c.root.sizeDelta.y);
+            c.root.anchoredPosition = new Vector2(two ? side * (width + Gap) * 0.5f : 0f, c.root.anchoredPosition.y);
+            c.art.sizeDelta = new Vector2(width + 48f, c.art.sizeDelta.y);
+            var picture = c.picture.rectTransform;
+            var locked = (RectTransform)c.locked.transform;
+            picture.anchoredPosition = locked.anchoredPosition = two ? new Vector2(0f, 26f) : new Vector2(-222f, 0f);
+            picture.sizeDelta = two ? new Vector2(166f, 117f) : new Vector2(227f, 160f);
+            c.name.anchoredPosition = two ? new Vector2(0f, -60f) : new Vector2(118f, 26f);
+            c.name.sizeDelta = new Vector2(two ? width - 40f : 420f, 64f);
+            c.heading.gameObject.SetActive(!two);
+            ((RectTransform)c.fresh.transform).anchoredPosition = new Vector2(width * 0.5f - 47f, 86f);
+        }
     }
 
     public void Close()
@@ -107,7 +136,7 @@ public class StoryShelf : MonoBehaviour
             return;
         }
         UiSound.Play(UiSound.Kind.Nope);
-        note.text = index == Last ? Stories.Locked : string.Format(Stories.More, Stories.ToOpen(index));
+        note.text = index == Last ? Stories.Locked : index == Stories.Secret ? Stories.FromBox : string.Format(Stories.More, Stories.ToOpen(index));
         StartCoroutine(StageFlow.Shake(cards[index].root));
     }
 }

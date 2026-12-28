@@ -17,6 +17,8 @@
   Jelly.wav        プリンにぶつかる   : 「ぷるんっ」。高さはド（C5）
   JellyGone.wav    プリンが消える     : 「ぷるんっ、きらり」
   Squeak.wav       ねずみにぶつかる   : 「チュチュッ」
+  Choco.wav        ハートのチョコがたまる : 「ぽわっ」
+  ChocoIn.wav      箱に 1 粒入る     : 「ことっ、きらり」
   Honey.wav        はちみつに止まる   : 「ぺとっ」
   Spin.wav         お皿に乗る         : オルゴールが「ころろん」
   Page.wav         お話のページ       : 紙を「ぱらっ」
@@ -273,6 +275,20 @@ def stamp():
     return room(mix([(0, (soft + .42 * slap / np.abs(slap).max()) * np.minimum(t / .002, 1)), (.13, lift)]), .10)
 
 
+def choco():
+    """ハートのチョコがたまる「ぽわっ」。木琴とベルを小さく重ねる。Unity の側で ド・ミ・ソ・ド に上げる"""
+    return room(mix([(0, pop(note(84), .20, .34, .04, 20, .8)), (.02, marimba(note(84), .4, .45)), (.05, bell(note(96), .5, .16))]), .14)
+
+
+def choco_in():
+    """紙カップに 1 粒入る「ことっ、かさっ」。あとから小さなきらめき"""
+    t = t_(.20)
+    tap = np.sin(2 * np.pi * np.cumsum(420 + 260 * np.exp(-t * 60)) / SR) * np.exp(-t * 30) * np.minimum(t / .002, 1)
+    t = t_(.12)
+    paper = band(rng.standard_normal(len(t)), 2600, 7000) * np.exp(-((t - .03) / .024) ** 2)
+    return room(mix([(0, tap), (.012, .20 * paper / np.abs(paper).max()), (.05, bell(note(84), .7, .40)), (.10, bell(note(91), .7, .26))]), .16)
+
+
 def star():
     return room(mix([(0, bell(note(86), .6, .9)), (.05, bell(note(93), .7, .5))]), .2)
 
@@ -428,3 +444,5 @@ if __name__ == "__main__":
     save("Rain", rain(), .30, loop=True)
     save("Honey", honey(), .50)   # 乱数の順番が変わらないよう、新しい音は最後に足す（前の音がそのまま残る）
     save("Spin", spin(), .46)
+    save("Choco", choco(), .44)
+    save("ChocoIn", choco_in(), .60)

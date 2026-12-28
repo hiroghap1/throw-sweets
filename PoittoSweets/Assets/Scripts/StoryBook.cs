@@ -23,7 +23,9 @@ public class StoryBook : MonoBehaviour
     public CatView[] cats;
     public RectTransform propSeat;
     public RawImage prop;
-    public Texture2D mouse, plate;
+    public Texture2D mouse, plate, choco, box;
+    [Tooltip("窓の外から顔を出す子猫。親は、窓の形に切り取るわく")]
+    public CatView visitor;
     [Tooltip("あかりが消えているときの、暗いおおい")]
     public Image veil;
     [Tooltip("雨つぶ")]
@@ -36,6 +38,7 @@ public class StoryBook : MonoBehaviour
     public GameObject nameRoot;
     public Image nameTag;
     public Sprite[] nameTags;
+    public Sprite cocoaTag;
     public TextMeshProUGUI nameText, text;
     public Image[] dots;
     public RectTransform arrow;
@@ -57,6 +60,9 @@ public class StoryBook : MonoBehaviour
     private float pageTime, letters;
     private int shownProp;
     private bool landed;
+    private float peek; // 0 = かくれている 〜 1 = 顔を出している
+    /// <summary>子猫が顔を出している（自動テスト用）</summary>
+    public bool Peeking => peek > 0.9f && visitor.gameObject.activeInHierarchy;
     private Coroutine acting;
     private GameObject behind; // 読んでいる間かくしておく、後ろのカード
 
@@ -73,6 +79,10 @@ public class StoryBook : MonoBehaviour
         picture.texture = Stories.Picture(story);
         Color tint = Tint(story.scene);
         foreach (CatView c in cats) c.art.color = tint;
+        visitor.art.color = tint;
+        visitor.transform.parent.gameObject.SetActive(Array.Exists(story.pages, p => p.peek));
+        peek = 0f;
+        Peek();
         prop.color = tint;
         for (int i = 0; i < 4; i++) on[i] = false;
         for (int i = 0; i < dots.Length; i++)
@@ -89,7 +99,7 @@ public class StoryBook : MonoBehaviour
         shootingStar.gameObject.SetActive(false);
         veil.color = Color.clear;
         if (story.pages[0].dark) veil.color = Dark;
-        RectTransform under = shelf.panel.activeSelf ? shelf.card : StageFlow.Instance.resultPanel.activeSelf ? StageFlow.Instance.resultCard : null;
+        RectTransform under = shelf.panel.activeSelf ? shelf.card : ChocoBox.Instance.panel.activeSelf ? ChocoBox.Instance.card : StageFlow.Instance.resultPanel.activeSelf ? StageFlow.Instance.resultCard : null;
         behind = under != null ? under.gameObject : null;
         if (behind != null) behind.SetActive(false);
         panel.SetActive(true);
@@ -105,6 +115,7 @@ public class StoryBook : MonoBehaviour
         "KitchenNight" => new Color(0.80f, 0.80f, 0.98f),
         "HillNight" => new Color(0.84f, 0.88f, 1f),
         "KitchenEvening" => new Color(1f, 0.93f, 0.90f),
+        "KitchenHeart" => new Color(1f, 0.94f, 0.92f),
         "HillEvening" => new Color(1f, 0.92f, 0.87f),
         _ => Color.white,
     };
@@ -138,7 +149,7 @@ public class StoryBook : MonoBehaviour
         panel.SetActive(false);
         if (behind != null) behind.SetActive(true);
         if (shelf.panel.activeSelf) shelf.Refresh(Index);
-        else if (AtEnd && Stories.Asking && Stories.IsNew(Stories.All.Length - 1)) shelf.Open(); // 最後のお話が開いた
+        else if (AtEnd && Stories.Asking && Stories.IsNew(Stories.Final)) shelf.Open(); // 最後のお話が開いた
     }
 
     private void Turn()
@@ -151,18 +162,19 @@ public class StoryBook : MonoBehaviour
         if (end)
         {
             Stories.SetRead(Index);
-            now = new Stories.Page(Stories.Teller, now.cast, $"<size=120%>{Stories.End}</size>\n{EndNote()}");
+            now = new Stories.Page(Stories.Teller, now.cast, $"<size=120%>{Stories.End}</size>\n{EndNote()}") { peek = story.pages[^1].peek };
         }
         text.text = now.text;
         text.maxVisibleCharacters = 0;
         text.ForceMeshUpdate();
-        bool cat = now.who is >= 0 and < Stories.Everyone, voice = now.who >= 0;
+        bool cat = now.who is >= 0 and not Stories.Everyone, voice = now.who >= 0;
         caption.sprite = voice ? catTile : tellerTile;
         nameRoot.SetActive(cat);
         if (cat)
         {
-            nameTag.sprite = nameTags[now.who];
-            nameText.text = Stages.CatNames[now.who];
+            bool cocoa = now.who == Stories.Cocoa;
+            nameTag.sprite = cocoa ? cocoaTag : nameTags[now.who];
+            nameText.text = cocoa ? Stories.CocoaName : Stages.CatNames[now.who];
         }
         for (int i = 0; i < dots.Length; i++)
         {
@@ -172,10 +184,12 @@ public class StoryBook : MonoBehaviour
         Place();
         if (voice)
         {
-            SoundPlayer.Meow(now.who switch { Stories.Milk => 1.10f, Stories.Caramel => 0.93f, Stories.Cookie => 1.01f, _ => 0f });
+            SoundPlayer.Meow(now.who switch { Stories.Milk => 1.10f, Stories.Caramel => 0.93f, Stories.Cookie => 1.01f, Stories.Cocoa => 1.24f, _ => 0f });
             for (int i = 0; i < cats.Length; i++)
                 if (now.who == i || now.who == Stories.Everyone) cats[i].Hop();
+            if (now.who == Stories.Cocoa) visitor.Hop();
         }
+        if (now.peek) visitor.mood = now.who == Stories.Teller && !end ? CatView.Mood.Wait : now.who == Stories.Cocoa ? CatView.Mood.Want : CatView.Mood.Happy;
         else SoundPlayer.Story(SoundPlayer.StorySound.Page);
         if (acting != null) StopCoroutine(acting);
         acting = StartCoroutine(Perform());
@@ -195,7 +209,8 @@ public class StoryBook : MonoBehaviour
 
     private string EndNote()
     {
-        int last = Stories.All.Length - 1;
+        const int last = Stories.Final;
+        if (Index == Stories.Secret) return Stories.SecretBye;
         if (Index == last) return Stories.Bye;
         if (Stories.IsNew(last)) return Stories.Last;
         bool more = Index + 1 < last && Stories.All[Index + 1].cat == story.cat;
@@ -243,6 +258,10 @@ public class StoryBook : MonoBehaviour
             case Stories.Mouse: prop.texture = mouse; break;
             case Stories.Plate:
                 prop.texture = plate;
+                prop.uvRect = new Rect(0f, 0f, 1f, 1f);
+                break;
+            case Stories.Choco or Stories.Box:
+                prop.texture = id == Stories.Choco ? choco : box;
                 prop.uvRect = new Rect(0f, 0f, 1f, 1f);
                 break;
             case Stories.Rainbow: StageFlow.SetIcon(prop, StageFlow.Instance.items.rainbow); break;
@@ -327,6 +346,11 @@ public class StoryBook : MonoBehaviour
             size[i] = Mathf.Lerp(size[i], wantSize[i], k);
         }
         Move();
+        if (visitor.gameObject.activeInHierarchy)
+        {
+            peek = Mathf.MoveTowards(peek, now.peek ? 1f : 0f, dt / 0.9f);
+            Peek();
+        }
         if (!drops[0].gameObject.activeSelf) return;
         SoundPlayer.Rain();
         foreach (RectTransform d in drops)
@@ -335,6 +359,14 @@ public class StoryBook : MonoBehaviour
             if (at.y < -30f) at = new Vector2(UnityEngine.Random.Range(-330f, 470f), 640f + UnityEngine.Random.Range(0f, 90f));
             d.anchoredPosition = at;
         }
+    }
+
+    // 窓の下から、耳を見せて、少し止まって、顔を出す
+    private void Peek()
+    {
+        float k = peek < 0.35f ? 0.36f * UiFx.Overshoot(peek / 0.35f) : Mathf.Lerp(0.36f, 1f, UiFx.Overshoot(Mathf.Clamp01((peek - 0.6f) / 0.4f)));
+        var rt = (RectTransform)visitor.transform;
+        rt.anchoredPosition = new Vector2(rt.anchoredPosition.x, Mathf.LerpUnclamped(-rt.rect.height, -rt.rect.height * 0.36f, peek <= 0f ? 0f : k));
     }
 
     private void Move()

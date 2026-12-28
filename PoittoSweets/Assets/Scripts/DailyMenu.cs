@@ -32,6 +32,9 @@ public static class DailyMenu
 
     private static readonly DateTime First = new(2024, 1, 1); // 月曜日
 
+    /// <summary>その日が、2024 年 1 月 1 日から何日めか</summary>
+    public static int DayOf(int year, int month, int day) => (new DateTime(year, month, day) - First).Days;
+
     /// <summary>日付のかわりに使う日（自動テスト用。-1 = 使わない）</summary>
     public static int Forced = -1;
     /// <summary>きょうが、2024 年 1 月 1 日から何日めか</summary>

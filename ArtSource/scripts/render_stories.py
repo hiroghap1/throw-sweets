@@ -144,7 +144,8 @@ def street():
 
 # ---- お店の台所 ----------------------------------------------------------------
 
-def kitchen(t):
+def kitchen(t, heart_day=False):
+    """heart_day = バレンタイン: 窓を広くあけて（子猫がのぞく）、ハートの飾りと、チョコ作りの道具を置く"""
     world(*(("8CCBF2", "FFF6E6", .9), ("B79CDC", "FFC79C", .8), ("141A48", "4A4C92", .5))[t])
     d = 5.6
     zt = 2.8
@@ -153,7 +154,7 @@ def kitchen(t):
         for i in range(18):
             box(((i - 8.5) * .42, 1.5 + j * .42 - .5, -.03), (.412, .412, .06), mat("FBEFDD" if (i + j) % 2 else "A9DCC6", .25, .4), .012)
     box((0, 4.5, -.05), (9, 8, .04), mat("E9DCCB", .7), 0)
-    hole = (P(196, 0, d).x, P(352, 0, d).x, 1.30, 2.36)                          # 窓
+    hole = (P(172 if heart_day else 196, 0, d).x, P(376 if heart_day else 352, 0, d).x, 1.30, 2.36)                          # 窓
     wall = mat("FFE6DF", .75)
     box(((-5 + hole[0]) / 2, d + .05, 1.6), (hole[0] + 5, .1, 3.4), wall, 0)
     box(((5 + hole[1]) / 2, d + .05, 1.6), (5 - hole[1], .1, 3.4), wall, 0)
@@ -183,15 +184,17 @@ def kitchen(t):
     mx = (hole[0] + hole[1]) / 2
     for z in (hole[2], hole[3]):
         box((mx, d - .02, z), (hole[1] - hole[0] + .16, .16, .07), white, .015)
-    for x in (hole[0], mx, hole[1]):
+    for x in (hole[0], hole[1]) if heart_day else (hole[0], mx, hole[1]):
         box((x, d - .02, (hole[2] + hole[3]) / 2), (.045 if x == mx else .07, .12, hole[3] - hole[2]), white, .012)
-    box((mx, d - .02, 1.86), (hole[1] - hole[0], .10, .035), white, .01)
+    if not heart_day:
+        box((mx, d - .02, 1.86), (hole[1] - hole[0], .10, .035), white, .01)
     pink = mat("F9AFBE", .85, sheen=.4)
     curtain(hole[0] - .10, hole[0] + .42, hole[2] + .04, hole[3] + .10, d - .12, pink, 4, .03, (1.62, -1))
     curtain(hole[1] - .42, hole[1] + .10, hole[2] + .04, hole[3] + .10, d - .12, pink, 4, .03, (1.62, 1))
     curtain(hole[0] - .12, hole[1] + .12, hole[3] - .16, hole[3] + .12, d - .15, pink, 12, .025)
-    pot((mx + .36, d - .10, hole[2] + .035), .06, .10, mat("FFFFFF", .3, .4))
-    puff((mx + .36, d - .10, hole[2] + .20), .085, mat("7CC07E", .9), 7, .9, 3)
+    if not heart_day:
+        pot((mx + .36, d - .10, hole[2] + .035), .06, .10, mat("FFFFFF", .3, .4))
+        puff((mx + .36, d - .10, hole[2] + .20), .085, mat("7CC07E", .9), 7, .9, 3)
 
     # 台（ミント色の戸だな）
     top = .90
@@ -228,18 +231,22 @@ def kitchen(t):
     # 台の上: ボウル、こむぎこ、たまご、めんぼう
     p = P(142, 0, y - .1)
     lathe([(0, 0), (.09, 0), (.19, .10), (.23, .20), (.215, .20), (.17, .10), (0, .03)], mat("FFC4CF", .25, .6), (p.x, y - .1, top + .008))
-    swirl((p.x, y - .1, top + .14), .17, mat(CREAM, .4, .2))
+    if heart_day:                                                                # とかしたチョコ
+        ball((p.x, y - .1, top + .195), .205, mat("6E3B26", .12, 1.), (1, 1, .42))
+    else:
+        swirl((p.x, y - .1, top + .14), .17, mat(CREAM, .4, .2))
     tube([(p.x + .05, y - .12, top + .20), (p.x + .26, y - .16, top + .46)], .014, mat("D9A066", .5), smooth=False)
     p = P(66, 0, y)
     lathe([(0, 0), (.14, .0), (.16, .10), (.145, .26), (.10, .30), (.13, .36), (.11, .36), (0, .33)], mat("FFF3E0", .9, bump=.3, scale=8), (p.x, y, top + .008), ripple=.05, waves=9)
     ball((p.x, y - .145, top + .16), .05, mat("F48BA6", .6), (1, .2, 1))
     p = P(212, 0, y - .12)
-    for i, (dx, dy) in enumerate(((-.08, 0), (.03, .03), (.0, -.07))):
+    for i, (dx, dy) in () if heart_day else enumerate(((-.08, 0), (.03, .03), (.0, -.07))):
         ball((p.x + dx, y - .12 + dy, top + .055), .046, mat(("FFF4E4", "F6D3B4")[i % 2], .4, .2), (1, 1, 1.25))
-    p = P(266, 0, y - .14)
-    cylinder((p.x - .16, y - .14, top + .05), .042, .32, mat("E2B27C", .5), .012, (0, math.pi / 2, 0))
-    for k in (-1, 1):
-        ball((p.x + k * .20, y - .14, top + .05), .028, mat("C98F5C", .5), (1.5, 1, 1))
+    if not heart_day:
+        p = P(266, 0, y - .14)
+        cylinder((p.x - .16, y - .14, top + .05), .042, .32, mat("E2B27C", .5), .012, (0, math.pi / 2, 0))
+        for k in (-1, 1):
+            ball((p.x + k * .20, y - .14, top + .05), .028, mat("C98F5C", .5), (1.5, 1, 1))
     p = P(472, 0, y - .1)
     z = stand((p.x, y - .1, top + .008), .20, .16, mat("FFFFFF", .2, .6))
     cake((p.x, y - .1, z), .34, CREAM, "F48BA6", "E8323C", .5)
@@ -278,6 +285,19 @@ def kitchen(t):
                 tube([(v, d - .12, 1.40), (v + math.cos(a) * .045, d - .12 + math.sin(a) * .045, 1.33), (v, d - .12, 1.25)], .004, steel)
         else:
             box((v, d - .12, 1.35), (.07, .014, .11), mat("F79CAE", .4, .3), .012)
+    if heart_day:                                                                # ハートの飾りと、型から出したチョコ
+        shops = __import__("render_shops")
+        cord = mat("FFF3E4", .6)
+        for x0, x1, zz in ((-30, 176, 2.455), (372, 580, 2.455)):
+            a, b = P(x0, 0, d - .22), P(x1, 0, d - .22)
+            pt = lambda q: Vector((a.x + (b.x - a.x) * q, d - .22, zz - .085 * 4 * q * (1 - q)))
+            tube([pt(i / 16) for i in range(17)], .007, cord)
+            for i in range(7):
+                q = pt((i + .5) / 7)
+                shops.heart((q.x, q.y - .02, q.z - .085), .082, mat(("F2718B", "FFF3E4", "9A5C3C")[i % 3], .4, .5), .03, .025)
+        for i in range(5):
+            q = P(214 + i * 18, 0, y - .16)
+            shops.heart((q.x, y - .16, top + .058), .062, mat(("6E3B26", "F48BA0", "9A5C3C")[i % 3], .16, 1.), .03, .025)
     # つりさげランプ
     for x in (150, 424):
         q = P(x, 52, 4.6)
@@ -499,7 +519,7 @@ def party():
 
 SCENES = {
     "Street": street,
-    "Kitchen": lambda: kitchen(0), "KitchenEvening": lambda: kitchen(1), "KitchenNight": lambda: kitchen(2),
+    "Kitchen": lambda: kitchen(0), "KitchenEvening": lambda: kitchen(1), "KitchenNight": lambda: kitchen(2), "KitchenHeart": lambda: kitchen(1, True),
     "HillCloud": lambda: hill(CLOUD), "HillRainbow": lambda: hill(RAINBOW), "HillEvening": lambda: hill(DUSK), "HillNight": lambda: hill(STARRY),
     "Party": party,
 }

@@ -362,7 +362,7 @@ public class StageFlow : MonoBehaviour
     public void ShowResult(bool cleared, string title, int score)
     {
         encore.Cancel();
-        StartCoroutine(Result(cleared, title, score));
+        StartCoroutine(Finish(cleared, title, score));
     }
 
     /// <summary>まだ届けていない注文</summary>
@@ -459,6 +459,16 @@ public class StageFlow : MonoBehaviour
         resultScore.transform.localScale = Vector3.one;
     }
 
+    // 結果を見せてから、たまったチョコがあれば箱に入れる
+    private IEnumerator Finish(bool cleared, string title, int score)
+    {
+        yield return Result(cleared, title, score);
+        if (!ChocoBox.Calling) yield break;
+        yield return new WaitForSeconds(0.5f);
+        while (shops.panel.activeSelf || items.giftPanel.activeSelf || PartnerMode.Instance.book.panel.activeSelf) yield return null;
+        ChocoBox.Instance.Open();
+    }
+
     private IEnumerator Result(bool cleared, string title, int score)
     {
         int stars = 0;
@@ -484,7 +494,7 @@ public class StageFlow : MonoBehaviour
         bool record = Freeplay && score > best;
         if (Current == Endless) Progress.SaveBest(score);
 
-        bool review = cleared && !daily && stars == 3 && ReviewAsk.Due;
+        bool review = cleared && !daily && stars == 3 && ReviewAsk.Due && !ChocoBox.Calling;
         if (review) ReviewAsk.Prepare();
 
         if (Stage != null && !cleared) cat.Set(Stage.cat, CatView.Mood.Sad);

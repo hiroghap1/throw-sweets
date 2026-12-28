@@ -8,11 +8,14 @@ using UnityEngine;
 /// </summary>
 public static class Stories
 {
-    /// <summary>話す人: 猫の番号（Stages.CatNames の順）、語り、みんないっしょに</summary>
-    public const int Milk = 0, Caramel = 1, Cookie = 2, Teller = -1, Everyone = 3;
+    /// <summary>話す人: 猫の番号（Stages.CatNames の順）、語り、みんないっしょに、窓の外の子猫</summary>
+    public const int Milk = 0, Caramel = 1, Cookie = 2, Teller = -1, Everyone = 3, Cocoa = 4;
+
+    /// <summary>3 びきのお話がそろうと開く最後のお話と、「チョコの箱」でもらうお話（記録の番号を変えないよう、新しいお話は後ろに足す）</summary>
+    public const int Final = 9, Secret = 10;
 
     /// <summary>場面に出すもの。1〜11 はお菓子のティア</summary>
-    public const int Rainbow = 12, Mouse = 13, Plate = 14;
+    public const int Rainbow = 12, Mouse = 13, Plate = 14, Choco = 15, Box = 16;
 
     /// <summary>出すものの動き</summary>
     public enum Act
@@ -39,6 +42,8 @@ public static class Stories
         public Fx fx;
         /// <summary>あかりが消えている</summary>
         public bool dark;
+        /// <summary>窓の外から、子猫のココアがのぞいている</summary>
+        public bool peek;
 
         public Page(int who, string cast, string text)
         {
@@ -214,25 +219,53 @@ public static class Stories
                 new(Everyone, "0h 1h 2h", "これからもずっと\n一緒にゃ！") { fx = Fx.Lights },
             },
         },
+
+        // ---- バレンタイン: 「チョコの箱」でもらうお話。最後に、茶色い子猫のココアが顔を出す ----
+        new()
+        {
+            cat = Everyone, scene = "KitchenHeart", name = "3匹のないしょ",
+            pages = new Page[]
+            {
+                new(Teller, "0b *", "バレンタインの夕方。\nミルクがこっそり、\nチョコを作っています。") { prop = Choco },
+                new(Milk, "0a *", "ふたりには\nないしょにゃ…！") { prop = Choco },
+                new(Teller, "1w *", "ミルクが帰ると、\nキャラメルがそーっと\nやってきました。") { prop = Choco },
+                new(Caramel, "1e *", "味見は…\n3回だけにゃ") { prop = Choco },
+                new(Teller, "2w *", "その次は、クッキー。\nリボンをきゅっと\n結びます。") { prop = Box, size = 230f },
+                new(Cookie, "2a *", "…誰にも\n見られてないにゃ？") { prop = Box, size = 230f },
+                new(Teller, "0a 1a 2a", "「はい、これ！」\n3匹は同時に\n箱を差し出しました。") { fx = Fx.Hops },
+                new(Everyone, "0h 1h 2h", "みんなも\n作ってたのにゃ！？") { fx = Fx.Love },
+                new(Teller, "0e 1e 2e", "はんぶんこの、\nそのまたはんぶんこ。\n3匹分の味がします。"),
+                new(Teller, "0a 1a 2a", "…おや？\n窓の外から、誰かが\nのぞいています。") { peek = true, fx = Fx.Suzu },
+                new(Cocoa, "0a 1a 2a", "ココアも…\nもらっていいにゃ？") { peek = true },
+                new(Everyone, "0h 1h 2h", "もちろんにゃ！\n一緒に食べるにゃ！") { peek = true, fx = Fx.Love },
+            },
+        },
     };
 
     // ---- 画面のことば ----
     public const string Short = "お話", Pick = "どのお話を読むにゃ？", Left = "あと", End = "おしまい",
         More = "あと{0}個届けると読めるにゃ！", Locked = "ぜんぶのお話を読むと開くにゃ！",
         Next = "続きも読めるにゃ！", Later = "もっと仲良くなると\n続きが読めるにゃ！", Others = "ほかのお話も\n読んでほしいにゃ！",
-        Last = "最後のお話が\n開いたにゃ！", Bye = "また遊びに来てにゃ！", Together = "3匹のお話";
+        Last = "最後のお話が\n開いたにゃ！", Bye = "また遊びに来てにゃ！", Together = "3匹のお話", CocoaName = "ココア", SecretBye = "ココアのお話は\nまた今度にゃ！", FromBox = "チョコの箱でもらえるお話にゃ！";
     public static string Of(int cat) => cat == Everyone ? Together : $"{Stages.CatNames[cat]}のお話";
     /// <summary>その猫の何話めか（1〜）。最後のお話は 0</summary>
     public static int Number(int index) => All[index].cat == Everyone ? 0 : All.Take(index + 1).Count(s => s.cat == All[index].cat);
     public static string Heading(int index) => Number(index) is > 0 and var n ? $"第{n}話" : "特別なお話";
-    public static string AllWords => string.Concat(All.Select(s => s.name + string.Concat(s.pages.Select(p => p.text)))) + Short + Pick + Left + End + More + Locked + Next + Later + Others + Last + Bye + Together + Of(0) + Heading(0) + Heading(All.Length - 1) + "個";
+    public static string AllWords => string.Concat(All.Select(s => s.name + string.Concat(s.pages.Select(p => p.text)))) + Short + Pick + Left + End + More + Locked + Next + Later + Others + Last + Bye + Together + Of(0) + Heading(0) + Heading(Final) + CocoaName + SecretBye + FromBox + "個";
 
     // ---- 記録 ----
     public static bool IsRead(int index) => Progress.Load($"story_{index}") > 0;
     public static void SetRead(int index) => Progress.Save($"story_{index}", 1);
     /// <summary>あと何こ届けると開くか（開いていれば 0 以下）</summary>
     public static int ToOpen(int index) => PartnerMode.Need(All[index].hearts) - PartnerMode.Bond(All[index].cat);
-    public static bool IsOpen(int index) => All[index].cat == Everyone ? All.Select((s, i) => s.cat == Everyone || IsRead(i)).All(b => b) : ToOpen(index) <= 0;
+    public static bool IsOpen(int index) => index switch
+    {
+        Final => All.Select((s, i) => s.cat == Everyone || IsRead(i)).All(b => b),
+        Secret => Valentine.Has(Valentine.Reward.Story),
+        _ => ToOpen(index) <= 0,
+    };
+    /// <summary>本だなに出すか。チョコの箱のお話は、期間のほかは、もらった人にだけ見せる</summary>
+    public static bool IsVisible(int index) => index != Secret || IsOpen(index) || Valentine.On;
     public static bool IsNew(int index) => IsOpen(index) && !IsRead(index);
 
     /// <summary>まだ読んでいないお話がある。自動テストでは、調べるときだけ</summary>

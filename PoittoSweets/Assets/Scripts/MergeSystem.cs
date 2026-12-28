@@ -13,6 +13,9 @@ public class MergeSystem : MonoBehaviour
     /// <summary>この回でパーティーになった回数</summary>
     public int Parties { get; private set; }
 
+    /// <summary>ティアごとの、合成で作った数（計測用）</summary>
+    public static readonly int[] Made = new int[12];
+
     private void Awake() => Instance = this;
 
     public void Merge(SweetController a, SweetController b)
@@ -42,6 +45,8 @@ public class MergeSystem : MonoBehaviour
         if (plate != null) plate.Celebrate(mid);
         Biggest = Mathf.Max(Biggest, next.tier);
         Zukan.OnMet(next, true);
+        Made[next.tier]++;
+        if (ChocoBox.Instance != null) ChocoBox.Instance.Collect(next.tier, mid);
         GiftBox.OnMerged(mid, next.radius);
         if (StageFlow.Instance != null)
         {

@@ -10,8 +10,8 @@ public class MergeEffect : MonoBehaviour
     public ParticleSystem flash;
     [Tooltip("お菓子の後ろで回る光の筋")]
     public ParticleSystem rays;
-    [Tooltip("お店の中をただようもの: うみべの あわ、さくらの 花びら、もりの 葉っぱ、ゆきの 結晶")]
-    public ParticleSystem bubbles, petals, leaves, snows;
+    [Tooltip("お店の中をただようもの: うみべの あわ、さくらの 花びら、もりの 葉っぱ、ゆきの 結晶、ショコラの ハート")]
+    public ParticleSystem bubbles, petals, leaves, snows, hearts;
 
     private static readonly Color[] Palette =
     {
@@ -42,7 +42,9 @@ public class MergeEffect : MonoBehaviour
         if (Time.time > nextTwinkle)
         {
             nextTwinkle = Time.time + Random.Range(0.12f, 0.38f);
-            Drift(Shops.All[Shops.Current].air);
+            Shops.Air air = Shops.All[Shops.Current].air;
+            Drift(air);
+            if (Valentine.On && StageFlow.Current == StageFlow.Title && air != Shops.Air.Heart) Drift(Shops.Air.Heart);
             var at = new Vector3(Random.Range(-3.4f, 3.4f), Random.Range(0.2f, 4.6f), 8.8f);
             Emit(Random.value < 0.6f ? stars : glows, at, Vector3.up * 0.25f, Random.Range(0.8f, 1.5f), Random.Range(0.14f, 0.34f));
         }
@@ -66,6 +68,14 @@ public class MergeEffect : MonoBehaviour
                 velocity = new Vector3(Random.Range(-0.05f, 0.3f), Random.Range(-0.75f, -0.4f), 0f),
                 startLifetime = Random.Range(5f, 7f), startSize = Random.value < 0.35f ? Random.Range(0.24f, 0.34f) : Random.Range(0.10f, 0.18f), startColor = Color.white,
                 rotation = Random.Range(0f, 360f), angularVelocity = Random.Range(-45f, 45f),
+            }, 1);
+        else if (air == Shops.Air.Heart && Random.value < 0.75f)
+            hearts.Emit(new ParticleSystem.EmitParams
+            {
+                position = new Vector3(Random.Range(-4.2f, 3.8f), Random.Range(3.6f, 5.6f), Random.Range(6.5f, 8.8f)),
+                velocity = new Vector3(Random.Range(-0.1f, 0.35f), Random.Range(-0.7f, -0.4f), 0f),
+                startLifetime = Random.Range(5f, 7f), startSize = Random.value < 0.35f ? Random.Range(0.30f, 0.42f) : Random.Range(0.15f, 0.25f), startColor = Color.white,
+                rotation = Random.Range(-26f, 26f), angularVelocity = Random.Range(-16f, 16f),
             }, 1);
         else if (air == Shops.Air.Bubble && Random.value < 0.5f)
             bubbles.Emit(new ParticleSystem.EmitParams

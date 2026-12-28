@@ -44,6 +44,7 @@ public class TitleView : MonoBehaviour
     public PartnerPicker picker;
     public StampCard stamps;
     public ShopPicker shops;
+    public ChocoBox choco;
     public GameObject shopButton;
     [Tooltip("お店ごとの日よけの色。ないお店は、はじめのまま")]
     public Image awningArt;
@@ -138,7 +139,7 @@ public class TitleView : MonoBehaviour
     }
 
     // 何かのパネルを開いている
-    private bool Covered => howToPanel.activeSelf || about.panel.activeSelf || picker.panel.activeSelf || stamps.panel.activeSelf || shops.panel.activeSelf || zukan.panel.activeSelf;
+    private bool Covered => howToPanel.activeSelf || about.panel.activeSelf || picker.panel.activeSelf || stamps.panel.activeSelf || shops.panel.activeSelf || choco.panel.activeSelf || zukan.panel.activeSelf;
 
     // お菓子を 1 つずつ、猫の口へぽいっと投げる
     private IEnumerator Toss()
@@ -151,6 +152,7 @@ public class TitleView : MonoBehaviour
         {
             if (StampCard.Due && !Tutorial.FirstTime && !Covered) stamps.Open(); // 開いたまま日付が変わったときも
             if (Shops.News && !Tutorial.FirstTime && !Covered) shops.Open();
+            if (ChocoBox.Calling && !Covered) choco.Open();
             tier = Other(tier, tiers.Length - 1);
             cat = Other(cat, cats.Length);
             CatView eater = cats[cat];
@@ -231,6 +233,7 @@ public class TitleView : MonoBehaviour
         help.anchoredPosition = new Vector2(Mathf.Min(size.x * 0.5f, 540f) - 22f - help.rect.width * 0.5f, awning.anchoredPosition.y - awning.rect.height + 30f - 44f - help.rect.height * 0.5f);
         help.localScale = Vector3.one * (picker.panel.activeSelf ? 0f : 1f); // 相方選びにも同じ札があるので、2 つ見せない
         infoButton.anchoredPosition = new Vector2(-Mathf.Min(size.x * 0.5f, 540f) + 26f + infoButton.rect.width * 0.5f, help.anchoredPosition.y);
+        choco.button.anchoredPosition = infoButton.anchoredPosition + new Vector2(26f, -(infoButton.rect.height + choco.button.rect.height) * 0.5f - 22f);
         float bottom = Hand.y + 95f;
         float room = Mathf.Max(330f, plate + 34f - bottom - 260f); // タブレットなど縦が短い画面では、ロゴを縮めて猫の場所を残す
         float width = Mathf.Min(size.x * 0.95f, 960f, room / LogoAspect), height = width * LogoAspect;

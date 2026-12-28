@@ -46,6 +46,7 @@ STRAWBERRY = ((250, 132, 146), (226, 74, 100))                                  
 GREEN = ((158, 224, 184), (92, 186, 138))
 CARAMEL = ((255, 210, 144), (236, 158, 84))
 GRAY = ((222, 208, 200), (180, 162, 154))
+COCOA = ((186, 128, 100), (134, 80, 58))                                         # チョコの色
 BLUE = ((160, 214, 244), (92, 168, 224))
 ROSE = ((255, 236, 232), (255, 204, 206))                                        # うすいピンクのクッション
 HONEY = ((255, 242, 212), (252, 214, 158))
@@ -426,6 +427,8 @@ SLICED = {
     "ButtonCaramel": lambda: button("ButtonCaramel", CARAMEL),
     "ButtonGray": lambda: button("ButtonGray", GRAY),
     "ButtonBlue": lambda: button("ButtonBlue", BLUE),
+    "ButtonChoco": lambda: button("ButtonChoco", COCOA),
+    "ButtonMilk": lambda: button("ButtonMilk", MILK),
     "TileRose": lambda: tile("TileRose", ROSE, (255, 255, 255)),
     "TileHoney": lambda: tile("TileHoney", HONEY, (255, 255, 255)),
 }

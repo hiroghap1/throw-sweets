@@ -26,6 +26,8 @@ public class SoundPlayer : MonoBehaviour
     public AudioClip honeyClip;
     public AudioClip spinClip;
     public AudioClip stampClip;
+    [Tooltip("バレンタイン: ハートのチョコがたまる / 箱に 1 粒入る")]
+    public AudioClip chocoClip, chocoInClip;
     [Tooltip("のどを鳴らす音。つなぎ目なくくり返す")]
     public AudioClip purrClip;
     [Tooltip("お話の音。StorySound の順")]
@@ -274,6 +276,26 @@ public class SoundPlayer : MonoBehaviour
         if (instance == null) return;
         Haptics.Impact(0.6f);
         instance.main.PlayOneShot(instance.stampClip, 0.9f);
+    }
+
+    /// <summary>ハートのチョコがたまった。続けて入るたびに、ド・ミ・ソ・ド と上がる</summary>
+    public static void Choco(int order)
+    {
+        if (instance == null) return;
+        Haptics.Impact(0.2f);
+        AudioSource source = instance.bumps[instance.bumpTurn++ % instance.bumps.Length];
+        source.pitch = Mathf.Pow(2f, new[] { 0, 4, 7, 12 }[order % 4] / 12f);
+        source.PlayOneShot(instance.chocoClip, 0.6f);
+    }
+
+    /// <summary>箱の紙カップに、1 粒入った。place = 段の中で何番めか。右へ行くほど高い</summary>
+    public static void ChocoIn(int place)
+    {
+        if (instance == null) return;
+        Haptics.Impact(0.5f);
+        AudioSource source = instance.bumps[instance.bumpTurn++ % instance.bumps.Length];
+        source.pitch = Mathf.Pow(2f, new[] { 0, 4, 7 }[place % 3] / 12f);
+        source.PlayOneShot(instance.chocoInClip, 0.85f);
     }
 
     /// <summary>星がメーターに入る</summary>

@@ -73,7 +73,7 @@ def make_effects(n=128):
 
 
 def drifters(fx):
-    """お店の中をただようもの: 桜の花びらと、海辺のあわ、森の葉っぱ、雪の結晶"""
+    """お店の中をただようもの: 桜の花びらと、海辺のあわ、森の葉っぱ、雪の結晶、ショコラ工房のハート"""
     n = 128
     y, x = (np.mgrid[0:n, 0:n].astype(np.float32) + .5) / n * 2 - 1
     d = np.minimum(np.hypot(x / .52, (y - .12) / .80), 9)                          # 花びら: 細長い丸に、先の切れこみ
@@ -88,6 +88,16 @@ def drifters(fx):
     vein = np.maximum(np.exp(-(x / .035) ** 2), np.exp(-(((np.abs(x) * .8 + y) * 3.2 % 1 - .5) / .09) ** 2) * .5)[..., None]
     leaf = leaf + (np.array([236, 250, 200], np.float32) - leaf) * vein * .75
     cv2.imwrite(str(fx / "Leaf.png"), rgba(leaf, a))
+    t = np.linspace(0, 2 * np.pi, 200)                                           # ハート: ぷっくりした桃色に、左上のつや
+    pts = np.stack([n * 4 * (.5 + np.sin(t) ** 3 * .36), n * 4 * (.47 - (13 * np.cos(t) - 5 * np.cos(2 * t) - 2 * np.cos(3 * t) - np.cos(4 * t)) / 16 * .36)], 1).round().astype(np.int32)
+    big = np.zeros((n * 4, n * 4), np.uint8)
+    cv2.fillPoly(big, [pts], 255)
+    cv2.polylines(big, [pts], True, 255, int(n * .36), cv2.LINE_AA)               # 太い線で角を丸める
+    a = cv2.resize(big, (n, n), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
+    puff = np.clip(cv2.distanceTransform((a > .5).astype(np.uint8), cv2.DIST_L2, 5) / (n * .16), 0, 1)[..., None]
+    pink = np.array([246, 118, 146], np.float32) * (1 - puff) + np.array([255, 170, 188], np.float32) * puff
+    shine = np.exp(-(((x + .34) * .8 + (y + .36) * .6) / .20) ** 2 - ((-(x + .34) * .6 + (y + .36) * .8) / .09) ** 2)[..., None]
+    cv2.imwrite(str(fx / "Heart.png"), rgba(pink + (255 - pink) * shine * .9, a))
     r, th = np.hypot(x, y), np.arctan2(y, x)                                      # 雪の結晶: 6 本の枝を 1 本に重ねて描く
     th = np.abs((th + np.pi / 6) % (np.pi / 3) - np.pi / 6)
     u, v = r * np.cos(th), r * np.sin(th)
