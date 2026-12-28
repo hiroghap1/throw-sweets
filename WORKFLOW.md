@@ -373,20 +373,18 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 Unity の診断データの送信は切ってある（`UnityConnectSettings.asset` の `m_EngineDiagnosticsEnabled` と `submitAnalytics` が 0。番号 6 までは入のまま）。入れるとプライバシーポリシーとデータ セーフティの答えが変わる。
 
 - [x] チュートリアル（初回のみ。ステージ 1 で猫がお手本を見せる。`Tutorial.cs`）
-- [ ] リワード広告 — テスト用の広告までは済み（4.5 の「広告」）。残りは本番の ID・プライバシーポリシーの URL・ストアの答え
+- [ ] リワード広告 — テスト用の広告までは済み（4.5 の「広告」）。残りは本番の ID・ストアの答え
 - [ ] アプリアイコン・スクリーンショット・ストア説明文（下書きは `Store/`。画像は `python3 ArtSource/scripts/generate_store.py 自動テストの画面写真のフォルダ`）
   - [x] アイコン: `python3 ArtSource/scripts/generate_icon.py`（案は 3 つ。`CHOICE` で選ぶ）→ Unity で `AppIcon.Apply`
   - [x] ホーム画面の名前は「ぽいっと！ｽｲｰﾂ」（スイーツは半角カタカナ。全部全角だと iPhone で「スイ…」と切れる。これなら幅の狭い iPhone SE でも入る。Android の標準的なホーム画面では「ぽいっと…」と切れる）。変えるときは ProjectSettings の productName。ストアに載せる名前は別に決められるので、そちらは全角でよい
 - [x] Google Play 用のファイル（.aab）: 環境変数 `POITTO_KEY_DIR` に鍵のフォルダを渡して `AndroidBuild.Export` に `-androidOut …/PoittoSweets.aab -versionCode 番号`。番号は、アップロードするたびに前回より大きくする（2026-12-26 に 2 まで作成）。対応は Android 7（SDK 24）以降。Google Play の自動保護が 24 以上を求めるため。鍵とパスワードはリポジトリの外で保管する。書き出したあとの `Library/Bee` にはパスワードが残るので、人に渡すときは消す
 - [ ] Google Play の内部テスト（Play Console → テストとリリース → テスト → 内部テスト。パッケージ名は `com.stellacreate.poittosweets`）。確認用の版が入った端末では、先にアプリを消してから入れる（署名が違うと上書きできない）
 - [ ] TestFlight（Apple Developer Program への登録が必要）
-- [ ] プライバシーポリシーページの用意（下書きは `Store/privacy.html`。会社名・連絡先・日付を埋めて、会社のサイトに置く）。**アプリの中にも、リンクか本文が要る**（Google の決まり）
-- [ ] アプリの中に「このアプリについて」（プライバシーポリシーへのリンク、フォントのライセンス）
+- [ ] プライバシーポリシー: 会社名と連絡先は記入ずみ。`Store/site/poitto-sweets/` を会社のサイトのいちばん上に置く（https://stella-create.co.jp/poitto-sweets/privacy/）。アプリの中のリンク（`About.PolicyUrl`）は入れてある。**置いたら、開けることを確かめる**
 - [ ] 公開の順番: 本番の広告 ID を入れて Google Play で公開 → AdMob でストアのアプリとつなぐ → 会社のサイトに app-ads.txt → AdMob の審査（ふつう 2〜3 日。そのあいだは広告が出にくいことがある）。**内部テストや限定公開のアプリは AdMob につなげない**ので、広告の審査は公開したあとになる
 - [x] 対象年齢: 13 歳以上（2026-12-28 に決定）。広告は通常のもの。「子どもの興味を引く」と断られたときの手順は `Store/Google_Playの答え方.md`
 - [x] 文章の書き方: ゲーム内もストアも、ふだん使う漢字まじりで、単語ごとに空白を入れない。猫のことばの「〜にゃ」は残す
 - [x] 「このアプリについて」（`About.cs`。タイトルの左上の i）: 版の番号・プライバシーポリシー・フォントと広告の部品の権利表示。ライセンスの全文は `Assets/StreamingAssets/Licenses`
-- [ ] プライバシーポリシーを会社のサイトに置き、URL を `About.PolicyUrl` に入れる（空のあいだはボタンが「準備中」になり、書き出しのときに注意が出る）
 - [ ] 最終テストプレイ（家族・友人など第三者 2 人以上に触ってもらい、チュートリアルなしで投げ方が分かるか確認）
 - [ ] ストア申請
 

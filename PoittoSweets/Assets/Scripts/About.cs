@@ -10,8 +10,8 @@ using UnityEngine.UI;
 /// </summary>
 public class About : MonoBehaviour
 {
-    /// <summary>Store/privacy.html を置いた場所。公開する前に入れる（空のあいだは「準備中」。書き出しのときに注意が出る）</summary>
-    public const string PolicyUrl = "";
+    /// <summary>Store/site/poitto-sweets/privacy/index.html を置く場所（空にすると「準備中」になり、書き出しのときに注意が出る）</summary>
+    public const string PolicyUrl = "https://stella-create.co.jp/poitto-sweets/privacy/";
 
     public const string Title = "このアプリについて", Policy = "プライバシーポリシー", Soon = "プライバシーポリシー（準備中）", Version = "バージョン ",
         Credits = "フォント　M PLUS Rounded 1c\n<size=80%>© 2016 The Rounded M+ Project Authors</size>\n"

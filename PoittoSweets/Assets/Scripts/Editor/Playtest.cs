@@ -360,7 +360,7 @@ public static class Playtest
             var about = FindFirstObjectByType<TitleView>().about;
             string went = null;
             About.Browse = url => went = url;
-            foreach (string url in new[] { "", "https://example.com/privacy.html" })
+            foreach (string url in new[] { "", About.PolicyUrl })
             {
                 About.TestUrl = url;
                 went = null;
