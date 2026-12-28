@@ -383,7 +383,7 @@ Unity の診断データの送信は切ってある（`UnityConnectSettings.asse
 - [ ] Google Play の内部テスト（Play Console → テストとリリース → テスト → 内部テスト。パッケージ名は `com.stellacreate.poittosweets`）。確認用の版が入った端末では、先にアプリを消してから入れる（署名が違うと上書きできない）
 - [ ] TestFlight（Apple Developer Program への登録が必要）
 - [x] プライバシーポリシー: https://stella-create.co.jp/poitto-sweets/privacy/ で公開ずみ（2026-12-28 に確認）。元は `Store/site/poitto-sweets/`、アプリの中のリンクは `About.PolicyUrl`。内容を直したら、サイトのほうも置きかえる
-- [ ] 公開の順番: 本番の広告 ID を入れて Google Play で公開 → AdMob でストアのアプリとつなぐ → 会社のサイトに app-ads.txt → AdMob の審査（ふつう 2〜3 日。そのあいだは広告が出にくいことがある）。**内部テストや限定公開のアプリは AdMob につなげない**ので、広告の審査は公開したあとになる
+- [ ] 公開の順番: 本番の広告 ID を入れて Google Play で公開 → AdMob でストアのアプリとつなぐ → 会社のサイトに app-ads.txt（2026-12-28 に設置ずみ）→ AdMob の審査（ふつう 2〜3 日。そのあいだは広告が出にくいことがある）。**内部テストや限定公開のアプリは AdMob につなげない**ので、広告の審査は公開したあとになる
 - [x] 対象年齢: 13 歳以上（2026-12-28 に決定）。広告は通常のもの。「子どもの興味を引く」と断られたときの手順は `Store/Google_Playの答え方.md`
 - [x] 文章の書き方: ゲーム内もストアも、ふだん使う漢字まじりで、単語ごとに空白を入れない。猫のことばの「〜にゃ」は残す
 - [x] 「このアプリについて」（`About.cs`。タイトルの左上の i）: 版の番号・プライバシーポリシー・フォントと広告の部品の権利表示。ライセンスの全文は `Assets/StreamingAssets/Licenses`
