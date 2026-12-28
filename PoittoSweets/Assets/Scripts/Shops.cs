@@ -70,12 +70,12 @@ public static class Shops
     }
 
     /// <summary>開いているのに、まだ知らせていないお店か</summary>
-    public static bool IsNew(int index) => IsOpen(index) && (All[index].box ? Progress.Load("shop_seen_" + All[index].id) == 0 : index > Seen);
+    public static bool IsNew(int index) => IsOpen(index) && (All[index].box ? Progress.Load("shop_seen_" + All[index].id + Valentine.Record) == 0 : index > Seen);
     public static void SetSeen()
     {
         Seen = Newest;
         foreach (Shop s in All)
-            if (s.box && Valentine.Has(Valentine.Reward.Shop)) Progress.Save("shop_seen_" + s.id, 1);
+            if (s.box && Valentine.Has(Valentine.Reward.Shop)) Progress.Save("shop_seen_" + s.id + Valentine.Record, 1);
     }
     public static bool AnyNew => Enumerable.Range(0, All.Length).Any(IsNew);
 

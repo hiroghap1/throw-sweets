@@ -324,12 +324,19 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 - [x] 猫のお話（絵本）: 1 ぴきに 3 話ずつと、全部読むと開く最後のお話で、合わせて 10 話。おねだりで届けた数が 5・30・80 こ（仲良しのハート 1・3・5 こ）になると開き、その場で読める。あとから読むのは、おねだりの画面の「おはなし」。本文・出てくる猫・しぐさ・演出は `Stories.cs` に 1 ページずつ書いてあり、文を直すだけならここだけでよい。読む画面は `StoryBook.cs`、本だなは `StoryShelf.cs`
   - 場面の絵も Blender で描く（部品はお店と同じ `shop_kit.py`）。`Blender -b -P ArtSource/scripts/render_stories.py -- <出力先> [場面] [大きさ%]` → `python3 ArtSource/scripts/generate_story_pictures.py <出力先>`（場面・本だなの写真・額ぶち・お皿・矢印・ながれ星を書き出す）。猫とお菓子は絵の上に別に置くので、場面には描かない
   - 1 ページは 3 行まで、1 行は全角 15 字くらい。はみ出しは `-playtestOnly stories` が全ページ調べる（画像も `story<番号>_<ページ>.png` に残る）
-  - お話を増やすとき: `Stories.All` に足す（猫ごとに続けて並べ、最後のお話は末尾のまま）。本だなの写真は `generate_story_pictures.py` の `COVERS` に同じ順で 1 件足し、`BuildStories` の並びも合わせる。既読は並びの番号で記録するので、公開後は途中に差しこまない
+  - お話を増やすとき: `Stories.All` に足す（猫ごとに続けて並べ、最後のお話は末尾のまま）。本だなの写真は `generate_story_pictures.py` の `COVERS` に同じ順で 1 件足し、`BuildStories` の並びも合わせる。既読は並びの番号で記録するので、公開後は途中に差しこまない（最後のお話は `Stories.Final`、チョコの箱のお話は `Stories.Secret`）
 - [x] 星で開くお店（パティスリー）: いちごパティスリー（はじめから）→ 海辺のカフェ（星 15）→ 桜の茶屋（35）→ 星空のお城（60）→ 森のはちみつカフェ（85）→ 雪のお菓子屋さん（110）。背景・クロス・タイトルの日よけ・ただようもの（あわ / 花びら / 星 / 葉っぱ / 雪）が変わり、遊びの中身は同じ。一覧は `Shops.cs`、選ぶ画面は `ShopPicker.cs`（タイトルの「おみせ」）。ステージのクリアで届いたら結果の画面で、前から星が足りている人にはタイトルで、かぎが外れるところを見せる
   - 店内の絵は Blender で 3D の模型を組んで描く。部品は `shop_kit.py`、お店は `render_shops.py`。`Blender -b -P ArtSource/scripts/render_shops.py -- <出力先> [店] [時間 0,1,2] [大きさ%]`（40% なら 1 枚 5 秒、100% で約 1 分）→ `python3 ArtSource/scripts/generate_shop_backdrops.py <出力先>`（テーブルと奥のケーキを重ね、選ぶ画面の写真も作る）。クロスは `generate_cloth.py`、日よけは `generate_panels.py AwningSea` など
   - 物の場所は、絵の中の座標（幅 548 の縮小版）と奥行きで決める（`P(x, y, 奥行き)`）。遊んでいる間は上の中央がカードで隠れるので、お店らしさは左右とクロスで出す
   - 絵は `Resources/Shops` に置き、選んだお店の分だけを読みこむ（`ShopTime.LookOf`）。昼・夕方・夜の進み方はどのお店も同じ
-  - お店を増やすとき: `render_shops.py` の `SHOPS`、`generate_shop_backdrops.py` の `TABLE`、`generate_cloth.py` の `CLOTHS`（昼と「〜Night」）、`Shops.All` に 1 件ずつ足す（日よけは `generate_panels.py` の `Awning〜`、無ければ いちご色）。選ぶ画面は 2 列で、最後の 1 つがあまるとまん中に置く。いまの 6 店でパネルがいっぱいなので、7 店目からはページかスクロールが要る。ただようものを足すときは `generate_ground_fx.py`（実行すると `LaunchLine.png` も古い絵で書き出すので、あとで `git checkout` で戻す）。確認は `-playtestOnly shops`
+  - お店を増やすとき: `render_shops.py` の `SHOPS`、`generate_shop_backdrops.py` の `TABLE`、`generate_cloth.py` の `CLOTHS`（昼と「〜Night」）、`Shops.All` に 1 件ずつ足す（日よけは `generate_panels.py` の `Awning〜`、無ければ いちご色）。選ぶ画面は 2 列で、最後の 1 つがあまるとまん中に置く。星で開くお店は 6 つでパネルがいっぱいなので、次からはページかスクロールが要る（箱で開くお店 1 つ分は、下に空けてある）。ただようものを足すときは `generate_ground_fx.py`（実行すると `LaunchLine.png` も古い絵で書き出すので、あとで `git checkout` で戻す）。確認は `-playtestOnly shops`
+- [x] バレンタイン（1.1.0、2027 年 2 月 1 日〜22 日。企画は `企画/1.1.0_バレンタイン.md`）: チョコのお菓子（ティア 3・5・7・9）を作るとハートがたまり、12 粒入りの「チョコの箱」が埋まる。どの遊びでもたまり、1 段（3 粒）ごとに虹色マカロン → お話「3匹のないしょ」→ 猫パンチ → お店「ショコラ工房」。もらったお話とお店は、終わっても残る。1 月 11 日からタイトルでお知らせが出る
+  - 期間・たまる量・ことばは `Valentine.cs`、画面と飛んでいくハートは `ChocoBox.cs`。箱とチョコの絵は `Blender -b -P ArtSource/scripts/render_choco.py`（マスの中心に重ねるだけで合う大きさで書き出す）
+  - たまる量は、`BalanceSim` の「[Choco]」（どの測り方でも出る。100 投あたりにできた数）で決めた。1 日 10 分で 6〜7 日。2027 年だけの日付なので、来年もするときは `Valentine.First / Final`、`DailyMenu.WeekFirst / CatDay` と、記録の名前（`choco_points` など）を新しくする
+  - お店選びは、箱で開くお店（`Shop.box`）が見える間だけ、段をつめて下に横長のカードを出す。本だなの一番下も、同じ間だけ 2 つに分ける
+  - 日替わりは、2 月 8〜14 日が「チョコ週間」、22 日が猫の日の特別な注文（`DailyMenu.Special`）。測るときは `-simDaily -simOnly 29〜36`
+  - 茶色い子猫のココアは、お話に顔を出すだけ（猫の絵の 4 番め。`Stages.CatNames` には入れていない）
+  - 確認は `-playtestOnly choco`。日付は `DailyMenu.Forced` で動かす
 - [x] テーブルクロスとお店の時間（`ShopTime.cs`）: ステージ 1〜10 は昼 + ピンクのチェック、11〜20 は夕方 + ミントの水玉、21〜30 は夜 + 星、31〜40 はまた昼、41〜50 は夕方。エンドレスは 60 投ごとに進み、タイトルと選択画面は本当の時刻に合わせる。絵は `generate_cloth.py`（クロスとリボンの線）と `generate_backdrop_times.py`（`Backdrop.png` から夕方と夜を作る。奥のケーキは明るいまま）。クロスは奥のケーキの下を通ってカウンターの端まで敷く（手前で切ると、そこまでしか飛ばないように見える）。そのため奥のケーキは切り抜き（`BackCake*.png`）をクロスの上に重ねてあり、お菓子が当たると揺れる（`BackCake.cs`。消えはしない）。種類を増やすときは `ShopTimes` / `Cloths`（`Phase1SceneSetup.cs`）に足す。確認は `-playtestOnly time`
 - [x] お菓子図鑑（`Zukan.cs`）: 育つ順に 11 種類 +虹色マカロン。まだ出会っていないものは影（`UISilhouette.shader`）。手元に出る・合体で作る・箱から出ると記録し、自分で作ったときだけ画面の上でも知らせる。タイトルとポーズから開く。前から遊んでいる人は、クリア済みのステージに出てくるお菓子を最初から記録済みにする。確認は `-playtestOnly zukan`
 - [x] 結果の画面: エンドレスは得点が数え上がり、いちばん大きく育ったお菓子（パーティーになったらその回数）を見せ、記録更新なら紙ふぶき。ステージの失敗では、届けられなかった注文を絵で見せる（`StageFlow.FillResultBox` / `CountScore`）。確認は `-playtestOnly result`

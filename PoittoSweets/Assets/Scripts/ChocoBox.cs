@@ -276,7 +276,7 @@ public class ChocoBox : MonoBehaviour
         int hearts = Mathf.Min(worth, 4);
         flying += hearts;
         Vector2 at = UiFx.Instance.FromWorld(world, Camera.main);
-        for (int i = 0; i < hearts; i++) StartCoroutine(FlyHeart(at, i, worth / hearts));
+        for (int i = 0; i < hearts; i++) StartCoroutine(FlyHeart(at, i, worth * (i + 1) / hearts - worth * i / hearts));
     }
 
     private IEnumerator ShowPill()

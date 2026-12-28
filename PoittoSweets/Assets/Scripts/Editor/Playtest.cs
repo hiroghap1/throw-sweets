@@ -1602,9 +1602,9 @@ public static class Playtest
             yield return Shot(Path.Combine(dir, "daily_title_done.png"), 1080, 1920);
 
             // 28 日ぶんと記念日が、すべて始められること
-            for (int d = 0; d < DailyMenu.All.Length + 4; d++)
+            for (int d = 0; d < DailyMenu.All.Length + 10; d++)
             {
-                int[] holidays = { 1090, 1096, 1140, 1148 }; // 12/26 のつぎから: おおみそか前後・お正月・バレンタイン・ねこの日のあたり
+                int[] holidays = { 1090, 1096, 1134, 1135, 1136, 1137, 1138, 1139, 1140, 1148 }; // クリスマスのあと・お正月・チョコ週間の 7 日（最後がバレンタイン）・猫の日
                 DailyMenu.Forced = d < DailyMenu.All.Length ? 1176 + d : holidays[d - DailyMenu.All.Length];
                 StageFlow.Instance.PlayDaily();
                 yield return Frames(45);

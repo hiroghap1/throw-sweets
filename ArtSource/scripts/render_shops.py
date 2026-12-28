@@ -1523,8 +1523,9 @@ def chocolat(t):
     p = P(145, 88, 5.0)
     heart(p + Vector((0, .02, 0)), .37, glossy(), .05, .03)
     heart(p + Vector((0, -.03, 0)), .315, mat("FFDDE3", .5, .3), .02, .015)
-    text("ショコラ", p + Vector((0, -.065, .105)), .125, mat(CHOCO, .5), .001, FONT + FONTFILE)
-    text("工房", p + Vector((0, -.065, -.045)), .140, mat(CHOCO, .5), .001, FONT + FONTFILE)
+    # 上は日よけやカードに隠れるので、名前は下の行に 1 行で
+    heart(p + Vector((0, -.060, .125)), .075, mat(ROSE, .3, .8), .02, .012)
+    text("ショコラ", p + Vector((0, -.065, -.045)), .138, mat(CHOCO, .5), .001, FONT + FONTFILE)
     for x in (-.17, .17):
         tube([p + Vector((x, -.005, .26)), p + Vector((x, -.005, 1.2))], .008, mat("F2C76A", .4), smooth=False)
 

@@ -48,7 +48,11 @@ public static class DailyMenu
     public static string Wish(int day) => SpecialOf(day)?.wish ?? Holiday(day).wish ?? Stage(day).wish;
 
     /// <summary>バレンタインの週（2027 年 2 月 8 日〜 14 日）と、猫の日（22 日）</summary>
+#if POITTO_VALENTINE
+    public static readonly int WeekFirst = DayOf(2026, 12, 29), CatDay = WeekFirst + 7; // 実機でのお試し用
+#else
     public static readonly int WeekFirst = DayOf(2027, 2, 8), CatDay = DayOf(2027, 2, 22);
+#endif
     public const string ChocoWeek = "チョコ週間";
     private static Stages.Stage SpecialOf(int day) => day >= WeekFirst && day < WeekFirst + 7 ? Special[day - WeekFirst] : day == CatDay ? Special[7] : null;
 
@@ -67,25 +71,25 @@ public static class DailyMenu
     /// <summary>バレンタインの週の月曜から日曜（注文は全部チョコのお菓子）と、猫の日（2 個ずつ = にゃんにゃん）</summary>
     public static readonly Stages.Stage[] Special =
     {
-        new() { orders = new[] { (3, 3) }, bag = new[] { 1, 1, 2, 2, 2 }, throws = 30, star3 = 14, star2 = 19,
+        new() { orders = new[] { (3, 3) }, bag = new[] { 1, 1, 2, 2, 2 }, throws = 15, star3 = 8, star2 = 10,
             cat = 0, wish = "チョコ週間の\nはじまりにゃ！\nまずは小さいの！" },
-        new() { orders = new[] { (5, 2) }, bag = new[] { 1, 2, 2, 3, 3 }, throws = 30, star3 = 14, star2 = 19,
+        new() { orders = new[] { (5, 2) }, bag = new[] { 1, 2, 2, 3, 3 }, throws = 23, star3 = 13, star2 = 15,
             boxes = new[] { (5, 1, 0f, 5.4f), (4, 1, -1.2f, 4.2f), (4, 1, 1.2f, 4.2f) }, tip = Stages.Tip.Box,
             cat = 1, wish = "箱の中から\nチョコの匂いが\nするにゃ！" },
-        new() { orders = new[] { (3, 2), (5, 1) }, bag = new[] { 1, 2, 2, 3 }, throws = 30, star3 = 14, star2 = 19,
+        new() { orders = new[] { (3, 2), (5, 1) }, bag = new[] { 1, 2, 2, 3 }, throws = 28, star3 = 14, star2 = 16,
             puddings = new[] { (2, -1.1f, 4.4f), (2, 1.1f, 4.4f) }, tip = Stages.Tip.Pudding,
             cat = 2, wish = "プリンにチョコ！\n合わないわけが\nないにゃ" },
-        new() { orders = new[] { (7, 1) }, bag = new[] { 2, 3, 3, 4, 4, 5 }, throws = 30, star3 = 14, star2 = 19,
+        new() { orders = new[] { (7, 1) }, bag = new[] { 2, 3, 3, 4, 4, 5 }, throws = 24, star3 = 10, star2 = 12,
             cat = 1, wish = "ぐるぐるチョコに\nリボンを\nかけたいにゃ" },
-        new() { orders = new[] { (5, 2) }, bag = new[] { 2, 2, 3, 3, 4 }, throws = 30, star3 = 14, star2 = 19,
+        new() { orders = new[] { (5, 2) }, bag = new[] { 2, 2, 3, 3, 4 }, throws = 18, star3 = 9, star2 = 11,
             mice = new[] { (1.4f, 3.8f) }, tip = Stages.Tip.Mouse,
             cat = 2, wish = "ねずみさんも\nチョコが\nほしいのかにゃ？" },
-        new() { orders = new[] { (5, 1), (7, 1) }, bag = new[] { 0, 3, 3, 4, 4, 5 }, throws = 30, star3 = 14, star2 = 19, tip = Stages.Tip.Rainbow,
+        new() { orders = new[] { (5, 1), (7, 1) }, bag = new[] { 0, 3, 3, 4, 4, 5 }, throws = 18, star3 = 10, star2 = 12, tip = Stages.Tip.Rainbow,
             cat = 0, wish = "明日は\nバレンタイン！\n急いで作るにゃ！" },
-        new() { orders = new[] { (9, 1) }, bag = new[] { 3, 4, 5, 5, 6, 6 }, throws = 30, star3 = 14, star2 = 19,
+        new() { orders = new[] { (9, 1) }, bag = new[] { 3, 4, 5, 5, 6, 6 }, throws = 33, star3 = 10, star2 = 13,
             boxes = new[] { (8, 1, 0f, 6.0f) }, tip = Stages.Tip.Box, party = true,
             cat = 1, wish = "大好きなきみと\nチョコのケーキを\n食べたいにゃ！" },
-        new() { orders = new[] { (5, 2), (6, 2) }, bag = new[] { 2, 3, 3, 4, 4, 5 }, throws = 30, star3 = 14, star2 = 19,
+        new() { orders = new[] { (5, 2), (6, 2) }, bag = new[] { 2, 3, 3, 4, 4, 5 }, throws = 23, star3 = 15, star2 = 17,
             cat = 2, wish = "猫の日にゃ！\n2個ずつで\nにゃん・にゃん！" },
     };
 
