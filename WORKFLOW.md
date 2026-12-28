@@ -380,7 +380,7 @@ Unity の診断データの送信は切ってある（`UnityConnectSettings.asse
 - [x] Google Play 用のファイル（.aab）: 環境変数 `POITTO_KEY_DIR` に鍵のフォルダを渡して `AndroidBuild.Export` に `-androidOut …/PoittoSweets.aab -versionCode 番号`。番号は、アップロードするたびに前回より大きくする（2026-12-26 に 2 まで作成）。対応は Android 7（SDK 24）以降。Google Play の自動保護が 24 以上を求めるため。鍵とパスワードはリポジトリの外で保管する。書き出したあとの `Library/Bee` にはパスワードが残るので、人に渡すときは消す
 - [ ] Google Play の内部テスト（Play Console → テストとリリース → テスト → 内部テスト。パッケージ名は `com.stellacreate.poittosweets`）。確認用の版が入った端末では、先にアプリを消してから入れる（署名が違うと上書きできない）
 - [ ] TestFlight（Apple Developer Program への登録が必要）
-- [ ] プライバシーポリシー: 会社名と連絡先は記入ずみ。`Store/site/poitto-sweets/` を会社のサイトのいちばん上に置く（https://stella-create.co.jp/poitto-sweets/privacy/）。アプリの中のリンク（`About.PolicyUrl`）は入れてある。**置いたら、開けることを確かめる**
+- [x] プライバシーポリシー: https://stella-create.co.jp/poitto-sweets/privacy/ で公開ずみ（2026-12-28 に確認）。元は `Store/site/poitto-sweets/`、アプリの中のリンクは `About.PolicyUrl`。内容を直したら、サイトのほうも置きかえる
 - [ ] 公開の順番: 本番の広告 ID を入れて Google Play で公開 → AdMob でストアのアプリとつなぐ → 会社のサイトに app-ads.txt → AdMob の審査（ふつう 2〜3 日。そのあいだは広告が出にくいことがある）。**内部テストや限定公開のアプリは AdMob につなげない**ので、広告の審査は公開したあとになる
 - [x] 対象年齢: 13 歳以上（2026-12-28 に決定）。広告は通常のもの。「子どもの興味を引く」と断られたときの手順は `Store/Google_Playの答え方.md`
 - [x] 文章の書き方: ゲーム内もストアも、ふだん使う漢字まじりで、単語ごとに空白を入れない。猫のことばの「〜にゃ」は残す
