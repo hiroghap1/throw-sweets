@@ -638,13 +638,13 @@ public static class Playtest
                 yield return Shot(Path.Combine(dir, "ad_closed.png"), 1080, 1920);
                 Ads.Loading = true;
                 yield return Click("EncoreAdButton");
-                for (int f = 0; f < 60 * 5 && Ads.Showing; f++) yield return null;
+                yield return AdOver();
                 Debug.Log($"[Playtest] 広告: 準備ができていないと、押しても何も起きない={!Ads.Showing && flow.encore.panel.activeSelf}");
                 Ads.Loading = false;
                 yield return Click("EncoreAdButton");
                 yield return Frames(5);
                 Ads.Loading = true; // 閉じたあと、次の広告が届くまで
-                for (int f = 0; f < 60 * 5 && Ads.Showing; f++) yield return null;
+                yield return AdOver();
                 yield return Frames(10);
                 Debug.Log($"[Playtest] 広告: 次の広告を待つあいだ 押せない={!flow.encore.adFade.interactable} {flow.encore.adLabel.text}");
                 yield return Shot(Path.Combine(dir, "ad_wait.png"), 1080, 1920);
@@ -2319,6 +2319,12 @@ public static class Playtest
         }
 
         // 画面を出さない実行では Overlay の Canvas が描かれず当たり判定も作られないので、カメラ描画に切り替えて押す
+        // 代わりの広告は実時間で 0.5 秒かかる。コマ数で待つと、Mac が速いときに終わる前に進んでしまう
+        private static IEnumerator AdOver()
+        {
+            for (float until = Time.realtimeSinceStartup + 5f; Ads.Showing && Time.realtimeSinceStartup < until;) yield return null;
+        }
+
         private static IEnumerator Click(string name)
         {
             Camera cam = Camera.main;
