@@ -59,13 +59,15 @@ public class ChocoBox : MonoBehaviour
 
     /// <summary>はじめて遊ぶ人には、まだ見せない（ステージだけを見せる）</summary>
     private static bool Hidden => Tutorial.FirstTime;
-    /// <summary>ひとりでに開いて知らせることがある</summary>
-    public static bool Calling => !Hidden && (Valentine.News || Valentine.Fresh);
+    private static bool Due => !Hidden && (Valentine.News || Valentine.Fresh);
+    /// <summary>ひとりでに開いて知らせることがある。自動テストでは、調べるときだけ</summary>
+    public static bool Calling => Due && (Announce || !Application.isBatchMode);
+    public static bool Announce;
 
     private void ShowButton()
     {
         button.gameObject.SetActive(Valentine.Visible && !Hidden);
-        mark.SetActive(Calling || (Valentine.Soon && Valentine.Seen < 1));
+        mark.SetActive(Due || (Valentine.Soon && Valentine.Seen < 1));
         count.text = Valentine.Soon ? "2/1〜" : $"{Valentine.Shown}/{Valentine.Cells}";
     }
 
@@ -188,6 +190,7 @@ public class ChocoBox : MonoBehaviour
         }
         if (to == Valentine.Cells)
         {
+            left.text = $"{to}/{Valentine.Cells}";
             SoundPlayer.Clear();
             StartCoroutine(fx.Confetti(2.6f));
             foreach (Image c in chocos)
@@ -253,7 +256,8 @@ public class ChocoBox : MonoBehaviour
 
     // ---- 遊んでいる間 ----
     private int flying, shownPoints;
-    private float pillUntil;
+    private float pillUntil, bumped;
+    private bool filled; // 1 マス分たまって、チョコを見せている間
     private Coroutine showing;
 
     /// <summary>お菓子ができた。チョコのお菓子なら、ハートのチョコがたまる</summary>
@@ -280,6 +284,8 @@ public class ChocoBox : MonoBehaviour
         pill.gameObject.SetActive(true);
         pillIcon.sprite = heart;
         Gauge(pillGauge, pillWidth, shownPoints % Valentine.PerCell / (float)Valentine.PerCell);
+        filled = false;
+        pillHeart.localScale = Vector3.one;
         pillUntil = Time.time + 1.6f;
         for (float t = 0f; t < 0.28f; t += Time.deltaTime)
         {
@@ -288,7 +294,7 @@ public class ChocoBox : MonoBehaviour
         }
         while (flying > 0 || Time.time < pillUntil)
         {
-            pill.localScale = Vector3.one * (1f + 0.10f * Mathf.Exp(-(Time.time - (pillUntil - 1.6f)) * 9f)); // 入るたびに、ぷくっとする
+            pill.localScale = Vector3.one * (1f + 0.10f * Mathf.Exp((bumped - Time.time) * 9f)); // 入るたびに、ぷくっとする
             yield return null;
         }
         for (float t = 0f; t < 0.16f; t += Time.deltaTime)
@@ -338,19 +344,27 @@ public class ChocoBox : MonoBehaviour
         flying--;
         int old = shownPoints;
         shownPoints += worth;
-        pillUntil = Time.time + 1.6f;
+        pillUntil = Mathf.Max(pillUntil, Time.time + 1.6f);
+        bumped = Time.time;
         int cell = shownPoints / Valentine.PerCell;
         bool done = cell > old / Valentine.PerCell && cell <= Valentine.Cells;
-        Gauge(pillGauge, pillWidth, done ? 1f : shownPoints % Valentine.PerCell / (float)Valentine.PerCell);
+        if (done || !filled) Gauge(pillGauge, pillWidth, done ? 1f : shownPoints % Valentine.PerCell / (float)Valentine.PerCell);
         SoundPlayer.Choco(order);
         if (!done) yield break;
         // 1 マス分たまった: ハートが、箱に入る 1 粒に変わる
+        filled = true;
         pillIcon.sprite = chocos[cell - 1].sprite;
         pillUntil = Time.time + 2.4f;
         SoundPlayer.Star();
         fx.Burst(fx.FromUi(pillHeart), 18, 560f, 52f);
-        yield return StageFlow.PopIn(pillHeart);
+        for (float t = 0f; t < 0.3f; t += Time.deltaTime)
+        {
+            pillHeart.localScale = Vector3.one * (1.5f * UiFx.Overshoot(t / 0.3f)); // 紙カップまで見えるように、大きめに
+            yield return null;
+        }
         yield return new WaitForSeconds(1.2f);
+        filled = false;
+        pillHeart.localScale = Vector3.one;
         pillIcon.sprite = heart;
         Gauge(pillGauge, pillWidth, Valentine.Full ? 1f : shownPoints % Valentine.PerCell / (float)Valentine.PerCell);
     }

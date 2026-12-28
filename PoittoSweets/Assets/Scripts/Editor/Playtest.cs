@@ -73,6 +73,13 @@ public static class Playtest
                 EditorApplication.Exit(0);
                 yield break;
             }
+            if (Arg("-playtestOnly") == "choco")
+            {
+                DontDestroyOnLoad(gameObject);
+                yield return CheckChoco(dir);
+                EditorApplication.Exit(0);
+                yield break;
+            }
             if (Arg("-playtestOnly") == "encore")
             {
                 DontDestroyOnLoad(gameObject);
@@ -268,9 +275,290 @@ public static class Playtest
             yield return CheckEncore(dir);
             yield return CheckHelp(dir);
             yield return CheckAbout(dir);
+            yield return CheckChoco(dir);
             yield return CheckZukan(dir); // 記録を書きかえるので最後に
             yield return CheckReview();   // これも記録を書きかえる
             EditorApplication.Exit(0);
+        }
+
+        // チョコの箱（バレンタイン）: お知らせ → はじまる → 遊ぶとたまる → 箱に入れる → ごほうび → いっぱいになるとお店 → 期間のあと
+        private static IEnumerator CheckChoco(string dir)
+        {
+            const int soon = 1112; // 2027-01-17
+            int first = Valentine.First, after = Valentine.Final + 1;
+            static void Set(int cells, int shown, int seen)
+            {
+                Valentine.Points = cells * Valentine.PerCell;
+                Valentine.Shown = shown;
+                Valentine.Seen = seen;
+            }
+            static IEnumerator Title(int day, int frames)
+            {
+                DailyMenu.Forced = day;
+                Progress.Save("stamp_day", day); // スタンプカードは出さない
+                StageFlow.Instance.ToTitle();
+                yield return Frames(frames);
+            }
+            static IEnumerator Sizes(string path)
+            {
+                yield return Shot(path + ".png", 1080, 1920);
+                yield return Shot(path + "_iphone.png", 1179, 2556);
+                yield return Shot(path + "_ipad.png", 1536, 2048);
+                yield return Shot(path + "_ipad.png", 1536, 2048);
+            }
+            static IEnumerator Fitted(ChocoBox box) // 文字が枠に収まっているか
+            {
+                foreach (var t in new[] { box.note, box.left, box.count })
+                {
+                    t.ForceMeshUpdate();
+                    if (t.isTextOverflowing || t.fontSize < 28f) Debug.LogError($"[Playtest] チョコの箱の文字がおかしい: {t.name} {t.fontSize:0} {t.text}");
+                }
+                yield return null;
+            }
+            static int N(Items.Kind k) => Items.Count(k);
+            static ChocoBox Box() => ChocoBox.Instance;
+            Debug.Log($"[Playtest] チョコの箱: 期間 {Valentine.First}〜{Valentine.Final}（1127〜1148）");
+            Set(0, 0, 0);
+            Progress.Save("shop", 0);
+            Progress.Save("shop_seen", Shops.Newest);
+            Progress.Save("shop_seen_Choco", 0);
+            Progress.Save($"story_{Stories.Secret}", 0);
+            Progress.Save("howto_done", 0);
+            ChocoBox.Announce = Shops.Announce = true;
+
+            // はじめての人・お知らせの前・お知らせ
+            yield return Title(first, 200);
+            Debug.Log($"[Playtest] チョコの箱: はじめての人には出さない={!Box().button.gameObject.activeSelf && !Box().panel.activeSelf}");
+            Progress.Save("howto_done", 1);
+            yield return Title(first - Valentine.NoticeDays - 1, 60);
+            bool none = !Box().button.gameObject.activeSelf;
+            yield return Title(soon, 200);
+            Debug.Log($"[Playtest] チョコの箱: 前の日は出ない={none} お知らせのボタン={Box().button.gameObject.activeSelf} {Box().count.text} 印={Box().mark.activeSelf} 勝手に開かない={!Box().panel.activeSelf}");
+            yield return Sizes(Path.Combine(dir, "choco_soon"));
+            yield return Click("TitleChocoButton");
+            yield return Frames(40);
+            yield return Fitted(Box());
+            yield return Shot(Path.Combine(dir, "choco_teaser.png"), 1080, 1920);
+            Debug.Log($"[Playtest] チョコの箱: はじまる前のことば={Box().note.text.Replace("\n", "")}");
+            Box().Collect(3, Vector3.zero);
+            yield return Click("ChocoClose");
+            yield return Frames(3);
+            Closed("チョコの箱 → タイトル", !Box().panel.activeSelf && StageFlow.Current == StageFlow.Title && !Box().mark.activeSelf);
+            Debug.Log($"[Playtest] チョコの箱: はじまる前はたまらない={Valentine.Points == 0}");
+
+            // はじまった日: 一度だけ、自分で開く
+            yield return Title(first, 0);
+            for (int f = 0; f < 600 && !(Box() != null && Box().panel.activeSelf); f++) yield return null;
+            yield return Frames(40);
+            yield return Fitted(Box());
+            yield return Sizes(Path.Combine(dir, "choco_first"));
+            Debug.Log($"[Playtest] チョコの箱: はじまると自分で開く={Box().panel.activeSelf} ことば={Box().note.text.Replace("\n", "")}");
+            yield return Click("Prize3");
+            yield return Frames(30);
+            bool locked = Box().panel.activeSelf && !StageFlow.Instance.shops.panel.activeSelf;
+            yield return Click("ChocoOkButton");
+            yield return Frames(300);
+            Debug.Log($"[Playtest] チョコの箱: まだのごほうびは開かない={locked} もう勝手に開かない={!Box().panel.activeSelf} 札={Box().count.text}");
+            yield return Shot(Path.Combine(dir, "choco_title.png"), 1080, 1920);
+
+            // 遊ぶとたまる。1 マス分たまると、札のハートがチョコに変わる
+            StageFlow.Instance.Play(5);
+            yield return Frames(40);
+            yield return Click("StartButton");
+            yield return Frames(20);
+            yield return Pair(2);
+            for (int n = 0; n < 5; n++)
+            {
+                yield return Frames(n == 0 ? 24 : 14);
+                yield return Shot(Path.Combine(dir, $"choco_fly{n}.png"), 1080, 1920);
+            }
+            int one = Valentine.Points;
+            yield return Frames(200);
+            bool gone = !Box().pill.gameObject.activeSelf;
+            yield return Pair(3); // いちごカップケーキ: たまらない
+            yield return Frames(80);
+            bool berry = Valentine.Points == one && !Box().pill.gameObject.activeSelf;
+            Valentine.Points = Valentine.PerCell - 1;
+            yield return Pair(4);
+            for (int n = 0; n < 5; n++)
+            {
+                yield return Frames(n == 0 ? 50 : 16);
+                yield return Shot(Path.Combine(dir, $"choco_cell{n}.png"), 1179, 2556);
+                if (Box().pill.localScale.x > 1.3f) Debug.LogError($"[Playtest] チョコの札が大きすぎる: {Box().pill.localScale.x}");
+            }
+            yield return Frames(260);
+            Debug.Log($"[Playtest] チョコの箱: チョコシューで +{one} 札が消えた={gone} いちごではたまらない={berry} いま={Valentine.Points} 埋まる={Valentine.Filled} 札が消えた={!Box().pill.gameObject.activeSelf}");
+
+            // ほかの遊びでも、札がじゃまにならないか。まとめてたまると、2 マス続けてでも進む
+            foreach (var (mode, name) in new[] { (StageFlow.Endless, "endless"), (StageFlow.Daily, "daily"), (StageFlow.Partner, "partner"), (5, "stage") })
+            {
+                if (mode == StageFlow.Partner) StageFlow.Instance.PlayPartner(1); else if (mode == StageFlow.Daily) StageFlow.Instance.PlayDaily(); else StageFlow.Instance.Play(mode);
+                yield return Frames(60);
+                if (GameObject.Find("StartButton") != null) yield return Click("StartButton");
+                yield return Frames(20);
+                int had = Valentine.Points;
+                Box().Collect(9, new Vector3(0f, 0.5f, 4f));
+                yield return Frames(46);
+                yield return Shot(Path.Combine(dir, $"choco_pill_{name}.png"), 1080, 1920);
+                if (Box().pill.localScale.x > 1.3f) Debug.LogError($"[Playtest] チョコの札が大きすぎる: {Box().pill.localScale.x}");
+                yield return Shot(Path.Combine(dir, $"choco_pill_{name}_ipad.png"), 1536, 2048);
+                yield return Shot(Path.Combine(dir, $"choco_pill_{name}_ipad.png"), 1536, 2048);
+                yield return Frames(200);
+                Debug.Log($"[Playtest] チョコの箱: {name} でもたまる {had} → {Valentine.Points}");
+            }
+            Valentine.Points = Valentine.PerCell + 1;
+
+            // 結果のあとに、箱へ入れる
+            GameManager.Instance.End(true, Words.Clear);
+            for (int f = 0; f < 1500 && !Box().panel.activeSelf; f++) yield return null;
+            bool wait = !Box().ok.activeSelf;
+            for (int n = 0; n < 4; n++)
+            {
+                yield return Frames(n == 0 ? 44 : 12);
+                yield return Shot(Path.Combine(dir, $"choco_put{n}.png"), 1080, 1920);
+            }
+            yield return Frames(260);
+            yield return Fitted(Box());
+            yield return Shot(Path.Combine(dir, "choco_put_end.png"), 1080, 1920);
+            Debug.Log($"[Playtest] チョコの箱: 結果のあと開いた={Box().panel.activeSelf} 入れている間は OK なし={wait} 入った数={Box().chocos.Count(c => c.gameObject.activeSelf)} ことば={Box().note.text.Replace("\n", "")} 数={Box().left.text}");
+            yield return Click("ChocoOkButton");
+            yield return Frames(3);
+            Closed("チョコの箱 → 結果", !Box().panel.activeSelf && StageFlow.Instance.resultPanel.activeSelf);
+
+            // 1 段そろうと、ごほうび
+            int rainbow = N(Items.Kind.Rainbow), paw = N(Items.Kind.Paw);
+            Valentine.Points = 3 * Valentine.PerCell;
+            yield return Title(first + 2, 0);
+            for (int f = 0; f < 600 && !(Box() != null && Box().panel.activeSelf); f++) yield return null;
+            for (int f = 0; f < 600 && !Box().prizes[0].check.activeSelf; f++) yield return null;
+            yield return Frames(14);
+            yield return Shot(Path.Combine(dir, "choco_row.png"), 1080, 1920);
+            yield return Fitted(Box());
+            for (int f = 0; f < 600 && !Box().ok.activeSelf; f++) yield return null;
+            yield return Frames(30);
+            yield return Click("ChocoOkButton");
+            Debug.Log($"[Playtest] チョコの箱: 1 段めのごほうび 虹色マカロン {rainbow} → {N(Items.Kind.Rainbow)}");
+
+            // 途中で閉じても、もらえている → お話を読む
+            Valentine.Points = 6 * Valentine.PerCell;
+            yield return Title(first + 3, 0);
+            for (int f = 0; f < 600 && !(Box() != null && Box().panel.activeSelf); f++) yield return null;
+            yield return Frames(30);
+            yield return Click("ChocoClose");
+            yield return Frames(200);
+            bool quiet = !Box().panel.activeSelf;
+            yield return Click("TitleChocoButton");
+            yield return Frames(40);
+            yield return Shot(Path.Combine(dir, "choco_half.png"), 1179, 2556);
+            Debug.Log($"[Playtest] チョコの箱: 途中で閉じても入っている={Box().chocos.Count(c => c.gameObject.activeSelf)}（6） また開かない={quiet} お話が開いた={Stories.IsNew(Stories.Secret)}");
+            yield return Click("Prize1");
+            yield return new WaitForSeconds(0.3f);
+            Debug.Log($"[Playtest] チョコの箱: お話が始まった={PartnerMode.Instance.book.panel.activeSelf} {PartnerMode.Instance.book.Index}（{Stories.Secret}） 箱はかくれた={!Box().card.gameObject.activeSelf}");
+            yield return ReadThrough(dir, "secret");
+            yield return Frames(5);
+            Closed("ないしょのお話 → チョコの箱", !PartnerMode.Instance.book.panel.activeSelf && Box().panel.activeSelf && Box().card.gameObject.activeSelf && Stories.IsRead(Stories.Secret));
+            yield return Click("ChocoOkButton");
+
+            // いっぱいになると、お店が開く
+            Valentine.Points = Valentine.Cells * Valentine.PerCell;
+            yield return Title(first + 7, 0);
+            for (int f = 0; f < 600 && !(Box() != null && Box().panel.activeSelf); f++) yield return null;
+            for (int f = 0; f < 1500 && !Box().ok.activeSelf; f++)
+            {
+                if (f == 420) yield return Shot(Path.Combine(dir, "choco_full0.png"), 1080, 1920);
+                yield return null;
+            }
+            yield return Frames(20);
+            yield return Fitted(Box());
+            yield return Sizes(Path.Combine(dir, "choco_full"));
+            Debug.Log($"[Playtest] チョコの箱: いっぱい={Valentine.Full} 猫パンチ {paw} → {N(Items.Kind.Paw)} 数={Box().left.text}");
+            yield return Click("ChocoOkButton");
+            yield return Frames(6);
+            var shops = StageFlow.Instance.shops;
+            bool opened = shops.panel.activeSelf, key = shops.cards[6].locked.gameObject.activeSelf;
+            yield return Frames(30);
+            yield return Shot(Path.Combine(dir, "choco_shop0.png"), 1080, 1920);
+            yield return Frames(120);
+            yield return Sizes(Path.Combine(dir, "choco_shop"));
+            Debug.Log($"[Playtest] チョコの箱: お店が開いた={opened} はじめは かぎつき={key} かぎが外れた={!shops.cards[6].locked.gameObject.activeSelf} ことば={shops.note.text.Replace("\n", "")}");
+            yield return Click("Shop6");
+            yield return Frames(220);
+            yield return Shot(Path.Combine(dir, "choco_shop_title.png"), 1179, 2556);
+            Debug.Log($"[Playtest] チョコの箱: ショコラ工房にいる={Shops.Current == 6 && !shops.panel.activeSelf} もう知らせない={!Shops.News && !Box().panel.activeSelf} 全部入ったあとはたまらない={Collected() == 0}");
+
+            // 期間が終わったあと: もらった人には、お店もお話も残る
+            yield return Title(after, 200);
+            shops = StageFlow.Instance.shops;
+            bool hidden = !Box().button.gameObject.activeSelf;
+            yield return Click("TitleShopButton");
+            yield return Frames(40);
+            yield return Shot(Path.Combine(dir, "choco_after_shop.png"), 1080, 1920);
+            bool keep = shops.cards[6].root.gameObject.activeSelf && Shops.Current == 6;
+            yield return Click("ShopClose");
+            yield return Click("TitlePartnerButton");
+            yield return Frames(30);
+            yield return Click("StoryShelfButton");
+            yield return Frames(40);
+            yield return Sizes(Path.Combine(dir, "choco_shelf"));
+            Debug.Log($"[Playtest] チョコの箱: 終わったらボタンは消える={hidden} お店は残る={keep} お話も残る={PartnerMode.Instance.book.shelf.cards[Stories.Secret].root.gameObject.activeSelf}");
+            yield return Click("StoryShelfClose");
+            yield return Frames(3);
+            yield return Click("PartnerClose");
+
+            // まだ入れていないチョコは、終わったあとでも入れられる
+            Set(2, 1, 2);
+            Shops.Current = 0;
+            yield return Title(after, 0);
+            for (int f = 0; f < 600 && !(Box() != null && Box().panel.activeSelf); f++) yield return null;
+            for (int f = 0; f < 600 && !Box().ok.activeSelf; f++) yield return null;
+            yield return Frames(200);
+            yield return Fitted(Box());
+            yield return Shot(Path.Combine(dir, "choco_over.png"), 1080, 1920);
+            Debug.Log($"[Playtest] チョコの箱: 終わったあとに入れた={Valentine.Shown}（2） ことば={Box().note.text}");
+            yield return Click("ChocoOkButton");
+            yield return Frames(5);
+            yield return Click("TitleShopButton");
+            yield return Frames(30);
+            shops = StageFlow.Instance.shops;
+            yield return Shot(Path.Combine(dir, "choco_none_shop.png"), 1080, 1920);
+            Debug.Log($"[Playtest] チョコの箱: もらっていない人には、終わったあと見せない お店={!shops.cards[6].root.gameObject.activeSelf} お話={!Stories.IsVisible(Stories.Secret)}");
+            yield return Click("ShopClose");
+            // 期間中で、まだ開いていないとき
+            Set(1, 1, 2);
+            yield return Title(first + 1, 100);
+            yield return Click("TitleShopButton");
+            yield return Frames(30);
+            yield return Sizes(Path.Combine(dir, "choco_locked_shop"));
+            yield return Click("Shop6");
+            yield return Frames(30);
+            Debug.Log($"[Playtest] チョコの箱: かぎつきのお店を押した={StageFlow.Instance.shops.note.text.Replace("\n", "")}");
+            yield return Click("ShopClose");
+            yield return Click("TitlePartnerButton");
+            yield return Frames(30);
+            yield return Click("StoryShelfButton");
+            yield return Frames(40);
+            yield return Click($"Story{Stories.Secret}");
+            yield return Frames(30);
+            yield return Shot(Path.Combine(dir, "choco_locked_shelf.png"), 1080, 1920);
+            Debug.Log($"[Playtest] チョコの箱: かぎつきのお話を押した={PartnerMode.Instance.book.shelf.note.text}");
+            yield return Click("StoryShelfClose");
+            yield return Frames(3);
+            yield return Click("PartnerClose");
+
+            Set(0, 0, 0);
+            Progress.Save("shop_seen_Choco", 0);
+            Progress.Save($"story_{Stories.Secret}", 0);
+            ChocoBox.Announce = Shops.Announce = false;
+            DailyMenu.Forced = -1;
+            StageFlow.Instance.ToTitle();
+            yield return Frames(30);
+
+            static int Collected()
+            {
+                int before = Valentine.Points;
+                ChocoBox.Instance.Collect(9, Vector3.zero);
+                return Valentine.Points - before;
+            }
         }
 
         // エンドレス: 一番大きいケーキができると、奥のケーキへ飛んでいってパーティーになる
@@ -945,7 +1233,7 @@ public static class Playtest
             yield return Click("StoryShelfButton");
             yield return Frames(40);
             yield return Shot(Path.Combine(dir, "story_shelf1.png"), 1179, 2556);
-            for (int i = 0; i < Stories.All.Length; i++)
+            for (int i = 0; i <= Stories.Final; i++) // チョコの箱のお話は、CheckChoco で読む
             {
                 if (!Stories.IsOpen(i)) Debug.LogError($"[Playtest] お話が進まない: {i} が開いていない");
                 yield return Click($"Story{i}");
@@ -955,7 +1243,7 @@ public static class Playtest
                 yield return ReadThrough(dir, $"story{i}");
                 Closed($"お話 {i} → 本だな", !PartnerMode.Instance.book.panel.activeSelf && Shelf().panel.activeSelf && Shelf().card.gameObject.activeSelf && Stories.IsRead(i));
                 yield return new WaitForSeconds(1f);
-                if (i == Stories.All.Length - 2) yield return Shot(Path.Combine(dir, "story_shelf2.png"), 1080, 1920);
+                if (i == Stories.Final - 1) yield return Shot(Path.Combine(dir, "story_shelf2.png"), 1080, 1920);
             }
             yield return Shot(Path.Combine(dir, "story_shelf_ipad.png"), 1536, 2048);
             Debug.Log($"[Playtest] お話: 全部読んだ={!Stories.News} NEW が消えた={!Shelf().mark.activeSelf && !title.picker.fresh.activeSelf} 音={SoundPlayer.StoryCount}回");
@@ -1065,7 +1353,7 @@ public static class Playtest
             yield return Shot(Path.Combine(dir, "shop_all.png"), 1080, 1920);
             yield return Shot(Path.Combine(dir, "shop_all_iphone.png"), 1179, 2556);
             yield return Shot(Path.Combine(dir, "shop_all_ipad.png"), 1536, 2048);
-            Debug.Log($"[Playtest] おみせ: 自分で開いた={shops.panel.activeSelf} 全部開いた={shops.cards.All(c => !c.locked.gameObject.activeSelf)} 札が消えた={!shops.mark.activeSelf}");
+            Debug.Log($"[Playtest] おみせ: 自分で開いた={shops.panel.activeSelf} 全部開いた={shops.cards.Where((c, i) => !Shops.All[i].box).All(c => !c.locked.gameObject.activeSelf)} 札が消えた={!shops.mark.activeSelf}");
             yield return Click("ShopClose");
             yield return Frames(200);
             Debug.Log($"[Playtest] おみせ: もう出ない={!shops.panel.activeSelf}");
@@ -1082,11 +1370,12 @@ public static class Playtest
             yield return Frames(20);
             yield return Click("TitleShopButton");
             yield return Frames(20);
-            Debug.Log($"[Playtest] おみせ: 途中で閉じても開いている={shops.cards.All(c => !c.locked.gameObject.activeSelf)} お知らせずみ={Shops.Seen}");
+            Debug.Log($"[Playtest] おみせ: 途中で閉じても開いている={shops.cards.Where((c, i) => !Shops.All[i].box).All(c => !c.locked.gameObject.activeSelf)} お知らせずみ={Shops.Seen}");
             yield return Click("ShopClose");
             Shops.Announce = false;
 
-            // すべてのお店 × 時間
+            // すべてのお店 × 時間（チョコの箱のお店も、開いたことにする）
+            Valentine.Shown = Valentine.Cells;
             for (int shop = 0; shop < Shops.All.Length; shop++)
             {
                 Shops.Current = shop;
@@ -1131,6 +1420,7 @@ public static class Playtest
             yield return Frames(20);
             Debug.Log($"[Playtest] おみせ: 星20 で お城は開いていない → {Look()}");
             Shops.Current = 0;
+            Valentine.Shown = 0;
         }
 
         // ステージ選択のページ: 星が足りないうちは開かない → 足りると開いて、自動でそのページになる
@@ -1315,7 +1605,7 @@ public static class Playtest
             for (int d = 0; d < DailyMenu.All.Length + 4; d++)
             {
                 int[] holidays = { 1090, 1096, 1140, 1148 }; // 12/26 のつぎから: おおみそか前後・お正月・バレンタイン・ねこの日のあたり
-                DailyMenu.Forced = d < DailyMenu.All.Length ? 1120 + d : holidays[d - DailyMenu.All.Length];
+                DailyMenu.Forced = d < DailyMenu.All.Length ? 1176 + d : holidays[d - DailyMenu.All.Length];
                 StageFlow.Instance.PlayDaily();
                 yield return Frames(45);
                 flow = StageFlow.Instance;

@@ -35,7 +35,7 @@ public class ShopPicker : MonoBehaviour
     private const int Near = 5; // 残りの星がこの数になったら、札で知らせる
 
     [Tooltip("お店が 6 つのときと、チョコの箱のお店も並ぶときの、1 段めの高さと段の間隔")]
-    public Vector2 wide = new(434f, 312f), tight = new(446f, 281f);
+    public Vector2 wide = new(434f, 300f), tight = new(446f, 281f);
 
     private bool leaving;
 
@@ -74,7 +74,7 @@ public class ShopPicker : MonoBehaviour
         SoundPlayer.Meow();
         StartCoroutine(StageFlow.PopIn(card));
         note.rectTransform.anchoredPosition = new Vector2(0f, special ? -478f : -410f);
-        total.transform.parent.localPosition = new Vector3(0f, special ? -554f : -514f);
+        ((RectTransform)total.transform.parent).anchoredPosition = new Vector2(0f, special ? -562f : -514f);
         total.transform.parent.localScale = Vector3.one * (special ? 0.8f : 1f);
         if (news.Length == 0) return;
         Shops.SetSeen(); // 途中で閉じられてもよいように、先に記録する

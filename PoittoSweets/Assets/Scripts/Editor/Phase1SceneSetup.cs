@@ -66,7 +66,7 @@ public static class Phase1SceneSetup
 
     // 箱（ArtSource/scripts/generate_box_sprites.py）。ステージで使う中身だけ読み込む
     private const float BoxQuad = 1.6f; // 絵を貼る板の大きさ（直径比。生成スクリプトの QUAD と一致させる）
-    private static int[] BoxTiers => Stages.All.Concat(DailyMenu.All).SelectMany(s => s.boxes).Select(b => b.tier).Distinct().ToArray();
+    private static int[] BoxTiers => Stages.All.Concat(DailyMenu.All).Concat(DailyMenu.Special).SelectMany(s => s.boxes).Select(b => b.tier).Distinct().ToArray();
     private static string BoxPath(int tier) => $"Assets/Textures/Sweets/Box_T{tier:00}.png";
 
     private static string SweetSpritePath(string name) => $"Assets/Textures/Sweets/{name}.png";
@@ -1547,8 +1547,8 @@ public static class Phase1SceneSetup
         choco.note = CreateText(inner, "Note", Valentine.About, 42, mid, new Vector2(0, 546), new Vector2(690, 108), HudBrown);
         FitText(choco.note, 30, 42);
 
-        const float scale = 0.66f, pitch = 230f * scale; // render_choco.py の PITCH
-        Image box = CreateImage(inner, "Box", ChocoPath("Box"), mid, new Vector2(-84, 122), Vector2.zero, Image.Type.Simple);
+        const float scale = 0.625f, pitch = 230f * scale; // render_choco.py の PITCH
+        Image box = CreateImage(inner, "Box", ChocoPath("Box"), mid, new Vector2(-78, 118), Vector2.zero, Image.Type.Simple);
         box.rectTransform.sizeDelta = box.sprite.rect.size * scale;
         Vector2 Cell(int i) => new((i % Valentine.PerRow - 1) * pitch, ((Valentine.Rows - 1) * 0.5f - i / Valentine.PerRow) * pitch);
         choco.chocos = Enumerable.Range(0, Valentine.Cells).Select(i =>
@@ -1560,7 +1560,7 @@ public static class Phase1SceneSetup
         choco.prizes = Enumerable.Range(0, Valentine.Rows).Select(r =>
         {
             var reward = (Valentine.Reward)r;
-            Image tile = CreatePuff(inner, $"Prize{r}", "TileHoney", mid, new Vector2(288, box.rectTransform.anchoredPosition.y + Cell(r * Valentine.PerRow).y), new Vector2(150, 142));
+            Image tile = CreatePuff(inner, $"Prize{r}", "TileHoney", mid, new Vector2(278, box.rectTransform.anchoredPosition.y + Cell(r * Valentine.PerRow).y), new Vector2(148, 136));
             RectTransform content = CreateRect(tile.transform, "Content", mid, Vector2.zero, Vector2.zero);
             if (reward is Valentine.Reward.Rainbow or Valentine.Reward.Paw)
                 CreateItemIcon(content, reward == Valentine.Reward.Rainbow ? Items.Kind.Rainbow : Items.Kind.Paw, new Vector2(0, 2), 108);
@@ -1624,14 +1624,14 @@ public static class Phase1SceneSetup
         shops.cards = Shops.All.Select((s, i) =>
         {
             Image tile = CreatePuff(inner, $"Shop{i}", "TileRose", mid, s.box ? new Vector2(0, -345) : new Vector2((i % 2 * 2 - 1) * 186, 434 - i / 2 * 312), s.box ? new Vector2(728, 152) : new Vector2(356, 272));
-            Image picture = CreateImage(tile.transform, "Picture", ShopPicture(s), mid, s.box ? new Vector2(-250, 1) : new Vector2(0, 46), s.box ? new Vector2(184, 126) : new Vector2(244, 167), Image.Type.Simple);
-            var name = CreateText(tile.transform, "Name", s.name, s.box ? 40 : 33, mid, s.box ? new Vector2(84, 32) : new Vector2(0, -57), new Vector2(s.box ? 420 : 330, 46), HudBrown);
+            Image picture = CreateImage(tile.transform, "Picture", ShopPicture(s), mid, s.box ? new Vector2(-250, 1) : new Vector2(0, 52), s.box ? new Vector2(184, 126) : new Vector2(226, 155), Image.Type.Simple);
+            var name = CreateText(tile.transform, "Name", s.name, s.box ? 40 : 33, mid, s.box ? new Vector2(84, 32) : new Vector2(0, -47), new Vector2(s.box ? 420 : 330, 46), HudBrown);
             name.textWrappingMode = TextWrappingModes.NoWrap;
             FitText(name, 26, s.box ? 40 : 33);
             RectTransform locked = CreateRect(tile.transform, "Locked", mid, Vector2.zero, new Vector2(330, 240));
             CreateImage(locked, "Lock", PanelPath("Lock"), mid, picture.rectTransform.anchoredPosition, Vector2.one * (s.box ? 90 : 104), Image.Type.Simple);
-            var under = s.box ? new Vector2(84, -30) : new Vector2(0, -101);
-            Image pill = CreatePuff(locked, "Pill", "ButtonGray", mid, under, new Vector2(s.box ? 300 : 216, 56));
+            var under = s.box ? new Vector2(84, -30) : new Vector2(0, -98);
+            Image pill = CreatePuff(locked, "Pill", "ButtonGray", mid, under, new Vector2(s.box ? 300 : 210, 54));
             TextMeshProUGUI need = null;
             if (s.box)
             {
@@ -1644,7 +1644,7 @@ public static class Phase1SceneSetup
                 CreateImage(pill.transform, "Star", PanelPath("StarOn"), mid, new Vector2(4, 3), Vector2.one * 48, Image.Type.Simple);
                 need = CreateText(pill.transform, "Need", "60", 38, mid, new Vector2(62, 2), new Vector2(80, 54), HudCream);
             }
-            Image tag = CreateSmallButton(tile.transform, "Tag", Shops.Here, "Green", under, new Vector2(216, 56), 32, null);
+            Image tag = CreateSmallButton(tile.transform, "Tag", Shops.Here, "Green", under, new Vector2(210, 54), 32, null);
             AddButton(tile, shops.Choose, i);
             return new ShopPicker.Card
             {
@@ -1741,7 +1741,7 @@ public static class Phase1SceneSetup
         // 台所の窓の外からのぞく子猫。窓の形に切り取る（KitchenHeart の絵の窓の場所）
         RectTransform sill = CreateRect(window, "WindowOutside", mid, new Vector2(-12, 191), new Vector2(204, 142));
         sill.gameObject.AddComponent<RectMask2D>();
-        book.visitor = CreateCat(sill, "Visitor", 3, new Vector2(0.5f, 0f), Vector2.zero, 200, pet: true);
+        book.visitor = CreateCat(sill, "Visitor", 3, new Vector2(0.5f, 0f), Vector2.zero, 190, pet: true);
         book.stage = CreateRect(window, "Stage", low, Vector2.zero, Vector2.zero);
         var soft = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Environment/SoftShadow.png");
         RectTransform Seat(string name)

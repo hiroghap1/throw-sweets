@@ -366,7 +366,7 @@ public class StoryBook : MonoBehaviour
     {
         float k = peek < 0.35f ? 0.36f * UiFx.Overshoot(peek / 0.35f) : Mathf.Lerp(0.36f, 1f, UiFx.Overshoot(Mathf.Clamp01((peek - 0.6f) / 0.4f)));
         var rt = (RectTransform)visitor.transform;
-        rt.anchoredPosition = new Vector2(rt.anchoredPosition.x, Mathf.LerpUnclamped(-rt.rect.height, -rt.rect.height * 0.36f, peek <= 0f ? 0f : k));
+        rt.anchoredPosition = new Vector2(rt.anchoredPosition.x, Mathf.LerpUnclamped(-rt.rect.height, -rt.rect.height * 0.29f, peek <= 0f ? 0f : k));
     }
 
     private void Move()

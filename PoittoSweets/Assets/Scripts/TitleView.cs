@@ -233,7 +233,7 @@ public class TitleView : MonoBehaviour
         help.anchoredPosition = new Vector2(Mathf.Min(size.x * 0.5f, 540f) - 22f - help.rect.width * 0.5f, awning.anchoredPosition.y - awning.rect.height + 30f - 44f - help.rect.height * 0.5f);
         help.localScale = Vector3.one * (picker.panel.activeSelf ? 0f : 1f); // 相方選びにも同じ札があるので、2 つ見せない
         infoButton.anchoredPosition = new Vector2(-Mathf.Min(size.x * 0.5f, 540f) + 26f + infoButton.rect.width * 0.5f, help.anchoredPosition.y);
-        choco.button.anchoredPosition = infoButton.anchoredPosition + new Vector2(26f, -(infoButton.rect.height + choco.button.rect.height) * 0.5f - 22f);
+        choco.button.anchoredPosition = infoButton.anchoredPosition + new Vector2(34f, -(infoButton.rect.height + choco.button.rect.height) * 0.5f - 22f);
         float bottom = Hand.y + 95f;
         float room = Mathf.Max(330f, plate + 34f - bottom - 260f); // タブレットなど縦が短い画面では、ロゴを縮めて猫の場所を残す
         float width = Mathf.Min(size.x * 0.95f, 960f, room / LogoAspect), height = width * LogoAspect;

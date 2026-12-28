@@ -4,7 +4,7 @@ using System.Linq;
 /// <summary>
 /// 日替わりの「今日のおやつ」。曜日ごとにテーマがあり、4 週間で一巡する（28 日は同じ内容にならない）。
 /// その日にはじめてクリアすると、プレゼントが 1 つ開く。だれの端末でも、同じ日なら同じ内容。
-/// 記念日は、題と猫のことばだけを取り替える。投げる数と星の基準は BalanceSim の -simDaily で測って決める。
+/// 記念日は、題と猫のことばだけを取り替える。バレンタインの週と猫の日（2027 年）は、中身も特別（Special）。投げる数と星の基準は BalanceSim の -simDaily で測って決める。
 /// ここの文字は、シーンの組み立てのときに日本語フォントへ自動で入る。
 /// </summary>
 public static class DailyMenu
@@ -43,9 +43,14 @@ public static class DailyMenu
     public static int Playing { get; private set; }
     public static void Begin() => Playing = Today;
 
-    public static Stages.Stage Stage(int day) => All[day % All.Length];
-    public static string Name(int day) => Holiday(day).name ?? Themes[day % 7];
-    public static string Wish(int day) => Holiday(day).wish ?? Stage(day).wish;
+    public static Stages.Stage Stage(int day) => SpecialOf(day) ?? All[day % All.Length];
+    public static string Name(int day) => Holiday(day).name ?? (SpecialOf(day) != null ? ChocoWeek : Themes[day % 7]);
+    public static string Wish(int day) => SpecialOf(day)?.wish ?? Holiday(day).wish ?? Stage(day).wish;
+
+    /// <summary>バレンタインの週（2027 年 2 月 8 日〜 14 日）と、猫の日（22 日）</summary>
+    public static readonly int WeekFirst = DayOf(2027, 2, 8), CatDay = DayOf(2027, 2, 22);
+    public const string ChocoWeek = "チョコ週間";
+    private static Stages.Stage SpecialOf(int day) => day >= WeekFirst && day < WeekFirst + 7 ? Special[day - WeekFirst] : day == CatDay ? Special[7] : null;
 
     private static (int month, int day, string name, string wish) Holiday(int day)
     {
@@ -57,7 +62,32 @@ public static class DailyMenu
     public static bool Cleared(int day) => Progress.Load("daily_done", -1) == day;
     public static void SetCleared(int day) => Progress.Save("daily_done", day);
 
-    public static string AllWords => Title + GiftNote + DoneNote + Again + Tomorrow + Bye + string.Concat(Themes) + string.Concat(Holidays.Select(h => h.name + h.wish)) + string.Concat(All.Select(s => s.wish + Stages.TipText(s.tip)));
+    public static string AllWords => Title + GiftNote + DoneNote + Again + Tomorrow + Bye + ChocoWeek + string.Concat(Themes) + string.Concat(Holidays.Select(h => h.name + h.wish)) + string.Concat(All.Concat(Special).Select(s => s.wish + Stages.TipText(s.tip)));
+
+    /// <summary>バレンタインの週の月曜から日曜（注文は全部チョコのお菓子）と、猫の日（2 個ずつ = にゃんにゃん）</summary>
+    public static readonly Stages.Stage[] Special =
+    {
+        new() { orders = new[] { (3, 3) }, bag = new[] { 1, 1, 2, 2, 2 }, throws = 30, star3 = 14, star2 = 19,
+            cat = 0, wish = "チョコ週間の\nはじまりにゃ！\nまずは小さいの！" },
+        new() { orders = new[] { (5, 2) }, bag = new[] { 1, 2, 2, 3, 3 }, throws = 30, star3 = 14, star2 = 19,
+            boxes = new[] { (5, 1, 0f, 5.4f), (4, 1, -1.2f, 4.2f), (4, 1, 1.2f, 4.2f) }, tip = Stages.Tip.Box,
+            cat = 1, wish = "箱の中から\nチョコの匂いが\nするにゃ！" },
+        new() { orders = new[] { (3, 2), (5, 1) }, bag = new[] { 1, 2, 2, 3 }, throws = 30, star3 = 14, star2 = 19,
+            puddings = new[] { (2, -1.1f, 4.4f), (2, 1.1f, 4.4f) }, tip = Stages.Tip.Pudding,
+            cat = 2, wish = "プリンにチョコ！\n合わないわけが\nないにゃ" },
+        new() { orders = new[] { (7, 1) }, bag = new[] { 2, 3, 3, 4, 4, 5 }, throws = 30, star3 = 14, star2 = 19,
+            cat = 1, wish = "ぐるぐるチョコに\nリボンを\nかけたいにゃ" },
+        new() { orders = new[] { (5, 2) }, bag = new[] { 2, 2, 3, 3, 4 }, throws = 30, star3 = 14, star2 = 19,
+            mice = new[] { (1.4f, 3.8f) }, tip = Stages.Tip.Mouse,
+            cat = 2, wish = "ねずみさんも\nチョコが\nほしいのかにゃ？" },
+        new() { orders = new[] { (5, 1), (7, 1) }, bag = new[] { 0, 3, 3, 4, 4, 5 }, throws = 30, star3 = 14, star2 = 19, tip = Stages.Tip.Rainbow,
+            cat = 0, wish = "明日は\nバレンタイン！\n急いで作るにゃ！" },
+        new() { orders = new[] { (9, 1) }, bag = new[] { 3, 4, 5, 5, 6, 6 }, throws = 30, star3 = 14, star2 = 19,
+            boxes = new[] { (8, 1, 0f, 6.0f) }, tip = Stages.Tip.Box, party = true,
+            cat = 1, wish = "大好きなきみと\nチョコのケーキを\n食べたいにゃ！" },
+        new() { orders = new[] { (5, 2), (6, 2) }, bag = new[] { 2, 3, 3, 4, 4, 5 }, throws = 30, star3 = 14, star2 = 19,
+            cat = 2, wish = "猫の日にゃ！\n2個ずつで\nにゃん・にゃん！" },
+    };
 
     /// <summary>1 週めの月曜から順に 28 日ぶん。bag の 0 は、虹色マカロン</summary>
     public static readonly Stages.Stage[] All =

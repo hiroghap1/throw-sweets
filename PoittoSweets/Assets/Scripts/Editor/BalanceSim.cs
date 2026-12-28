@@ -20,6 +20,8 @@ using UnityEngine.SceneManagement;
 /// -simKinds 0,1,2 で、遊ぶボットを選ぶ（0 = でたらめ、1 = 目の前の合成だけねらう、2 = 上手: 投げた先まで読む ShotOracle。無料のいれかえも使う）。
 /// 1 回ごとの投げた数は「[Raw]」の行に出る（-1 = ラインを越えて終わり）。投げる数や星の基準は、これをもとに決める。
 /// -simDaily を付けると、日替わりの「今日のおやつ」28 日ぶん（-simOnly 1〜28）を、-simStages と同じように測る。
+/// 29〜35 はバレンタインの週（2027 年 2 月 8 日〜）、36 は猫の日。
+/// どの測り方でも、チョコのお菓子ができた数を「[Choco]」の行に出す（チョコの箱の量を決めるため）。
 /// -simPartner を付けると、パートナーモードを猫ごとに -simGames 回ずつ遊ぶ（-simSkill 0,0.5,1 = ねらって投げる割合、-simOnly 0,1 = 猫）。
 /// 傾き・摩擦を負の値にする（大きさと壁は省く）と、いまのゲームの設定のまま測る。
 /// </summary>
@@ -114,6 +116,8 @@ public static class BalanceSim
                     if (!smart && Array.IndexOf(Environment.GetCommandLineArgs(), "-simAim") >= 0) continue; // 狙うボットだけ
                     var rows = new List<float[]>();
                     var parties = new List<string>();
+                    Array.Clear(MergeSystem.Made, 0, MergeSystem.Made.Length);
+                    thrownAll = 0;
                     Array.Clear(odd, 0, 3); Array.Clear(peak, 0, 3); oddThrows = 0;
                     for (int g = 0; g < games; g++)
                     {
@@ -128,6 +132,7 @@ public static class BalanceSim
                         yield return Game(smart, friction, rows);
                         parties.Add(partyAt.Count == 0 ? "-" : string.Join("/", partyAt)); // 何投目でパーティーになったか
                     }
+                    Choco($"エンドレス {(smart ? "狙う" : "適当")}");
                     float Avg(int i) => rows.Average(r => r[i]);
                     Debug.Log($"[Sim] {p[0]} {(smart ? "狙う" : "適当")}: 投げ={Avg(0):0} ({string.Join(",", rows.Select(r => r[0]))}) 得点={Avg(1):0} 最大ティア={string.Join(",", rows.Select(r => r[2]))} パーティー={string.Join(",", parties)} " +
                               $"終了時の個数={Avg(3):0} 埋まり[手前/中/奥]={Avg(4):0}/{Avg(5):0}/{Avg(6):0}% 越えたのに続いた回数={Avg(7):0.0} 最長={rows.Max(r => r[8]):0.0}秒 終了までの越え時間={Avg(9):0.0}秒");
@@ -152,6 +157,8 @@ public static class BalanceSim
                     var log = new List<(int tier, int given, int used, bool ok, int nth)>();
                     int line = 0;
                     MergeSystem.Finales = 0;
+                    Array.Clear(MergeSystem.Made, 0, MergeSystem.Made.Length);
+                    thrownAll = 0;
                     for (int g = 0; g < games; g++)
                     {
                         UnityEngine.Random.InitState(900 + g);
@@ -172,6 +179,7 @@ public static class BalanceSim
                         var r = rows.ToArray();
                         return r.Length == 0 ? "-" : $"{100f * r.Count(x => x.ok) / r.Length:0}%({r.Average(x => x.given):0}投中{(r.Any(x => x.ok) ? r.Where(x => x.ok).Average(x => x.used) : 0):0})";
                     }
+                    Choco($"おねだり {Stages.CatNames[cat]} {skill:0.0}");
                     Debug.Log($"[Sim] おねだり {Arg("-simTune")} {Stages.CatNames[cat]} ねらう割合={skill:0.0}: 届けた数 平均={served.Average():0.0} ({string.Join(",", served)}) 投げ={throws.Average():0} ライン越えで終わり={line}/{games} パーティー={MergeSystem.Finales} " +
                               $"間に合った割合 1〜5つめ={Rate(log.Where(l => l.nth < 5))} 6〜10={Rate(log.Where(l => l.nth is >= 5 and < 10))} 11〜20={Rate(log.Where(l => l.nth is >= 10 and < 20))} 21〜={Rate(log.Where(l => l.nth >= 20))} / " +
                               string.Join(" ", Enumerable.Range(3, 7).Select(t => $"T{t}={Rate(log.Where(l => l.tier == t))}")));
@@ -180,7 +188,7 @@ public static class BalanceSim
 
         private IEnumerator RunStages(int games)
         {
-            Stages.Stage[] list = HasDaily ? DailyMenu.All : Stages.All;
+            Stages.Stage[] list = HasDaily ? DailyMenu.All.Concat(DailyMenu.Special).ToArray() : Stages.All;
             for (int s = 1; s <= list.Length; s++)
             {
                 if (Arg("-simOnly") is { } only && !only.Split(',').Contains(s.ToString())) continue;
@@ -195,11 +203,13 @@ public static class BalanceSim
                     var raw = new List<int>();
                     var used = new List<int>();
                     int failed = 0, boxesLeft = 0;
+                    Array.Clear(MergeSystem.Made, 0, MergeSystem.Made.Length);
+                    thrownAll = 0;
                     for (int g = 0; g < games; g++)
                     {
                         UnityEngine.Random.InitState(500 + g + int.Parse(Arg("-simFrom") ?? "0"));
                         StageFlow.Current = HasDaily ? StageFlow.Daily : s;
-                        DailyMenu.Forced = s - 1;
+                        DailyMenu.Forced = s <= DailyMenu.All.Length ? s - 1 : s < DailyMenu.All.Length + DailyMenu.Special.Length ? DailyMenu.WeekFirst + s - 1 - DailyMenu.All.Length : DailyMenu.CatDay;
                         DailyMenu.Begin();
                         SceneManager.LoadScene(0);
                         yield return null;
@@ -211,12 +221,22 @@ public static class BalanceSim
                         raw.Add(GameManager.Instance.Cleared ? StageFlow.Instance.Used : -1);
                     }
                     Debug.Log($"[Raw] {s} {kind} {string.Join(",", raw)}");
+                    Choco($"{(HasDaily ? "日替わり" : "ステージ")}{s} {KindNames[kind]}");
                     used.Sort();
                     int At(float q) => used.Count == 0 ? -1 : used[Mathf.Min(used.Count - 1, (int)(q * used.Count))];
                     Debug.Log($"[Sim] ステージ{s} {KindNames[kind]}: クリアまで 最少={At(0f)} 25%={At(0.25f)} 中央={At(0.5f)} 75%={At(0.75f)} 90%={At(0.9f)} 最多={At(1f)} ライン越え={failed}/{games} 開けずに残った箱={(float)boxesLeft / games:0.0} " +
                               $"上限{limit}投なら成功={100f * used.Count(u => u <= limit) / games:0}% 星3={100f * used.Count(u => u <= stage.star3) / games:0}% 星2以上={100f * used.Count(u => u <= stage.star2) / games:0}%");
                 }
             }
+        }
+
+        private int thrownAll;
+
+        // 100 投あたり、チョコのお菓子がいくつできて、ハートのチョコがいくつたまるか
+        private void Choco(string name)
+        {
+            float per = 100f / Mathf.Max(1, thrownAll);
+            Debug.Log($"[Choco] {name}: 投げ={thrownAll} 100投あたり {string.Join(" ", Valentine.Tiers.Select(t => $"T{t}={MergeSystem.Made[t] * per:0.0}"))} ハート={Valentine.Tiers.Sum(t => MergeSystem.Made[t] * Valentine.Worth(t)) * per:0.0}");
         }
 
         private static readonly string[] KindNames = { "適当", "狙う", "上手" };
@@ -261,6 +281,7 @@ public static class BalanceSim
                 input.PlaceLauncher();
                 input.spawner.Throw(input.ThrowVelocity(input.spawner.Current.data.radius));
                 thrown++;
+                thrownAll++;
                 oddThrows++;
                 while (partyAt.Count < MergeSystem.Finales) partyAt.Add(thrown);
             }
