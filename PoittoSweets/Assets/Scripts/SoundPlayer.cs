@@ -217,7 +217,7 @@ public class SoundPlayer : MonoBehaviour
         instance.varied.PlayOneShot(instance.meowClip, 0.6f);
     }
 
-    /// <summary>ねこパンチ</summary>
+    /// <summary>猫パンチ</summary>
     public static void Punch()
     {
         if (instance == null) return;

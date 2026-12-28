@@ -77,7 +77,7 @@ public class SweetSpawner : MonoBehaviour
         int i = Random.Range(0, bag.Count);
         int tier = bag[i];
         bag.RemoveAt(i);
-        return tier == 0 ? StageFlow.Instance.items.rainbow : tiers[tier - 1]; // 0 = にじいろマカロン（日替わりの「にじいろの日」）
+        return tier == 0 ? StageFlow.Instance.items.rainbow : tiers[tier - 1]; // 0 = 虹色マカロン（日替わりの「虹色の日」）
     }
 
     // エンドレス: はじめは小さいお菓子が多く、遊ぶほど、大きめのお菓子が増えていく。

@@ -68,7 +68,7 @@ public class StoryShelf : MonoBehaviour
         c.root.localScale = Vector3.one;
         c.root.localRotation = Quaternion.identity;
         c.locked.SetActive(!open);
-        if (c.need != null) c.need.text = $"{Stories.Left} {Mathf.Max(1, Stories.ToOpen(i))}こ";
+        if (c.need != null) c.need.text = $"{Stories.Left}{Mathf.Max(1, Stories.ToOpen(i))}個";
         c.picture.color = open ? Color.white : new Color(0.58f, 0.50f, 0.54f);
         c.fresh.SetActive(Stories.IsNew(i));
     }

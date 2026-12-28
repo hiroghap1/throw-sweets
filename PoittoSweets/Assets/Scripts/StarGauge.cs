@@ -15,7 +15,7 @@ public class StarGauge : MonoBehaviour
     {
         for (int i = 0; i < stars.Length; i++) stars[i].sprite = i < count ? on : off;
         int left = stars.Length - count;
-        label.text = left > 0 ? $"あと{left}つで プレゼント！" : "プレゼントだにゃ！";
+        label.text = left > 0 ? $"あと{left}つでプレゼント！" : "プレゼントだにゃ！";
     }
 
     /// <summary>星が 1 つ飛んできて入る</summary>

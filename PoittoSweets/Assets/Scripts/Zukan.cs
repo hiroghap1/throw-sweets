@@ -6,14 +6,14 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// おかしずかん。お菓子を育つ順に並べ、まだ出会っていないものは影で見せる。
+/// お菓子図鑑。お菓子を育つ順に並べ、まだ出会っていないものは影で見せる。
 /// 出会った記録は端末に残る（0 = まだ、1 = 出会ったが、ずかんでは見ていない、2 = 見た）。
 /// </summary>
 [DefaultExecutionOrder(-10)] // SafeAreaTop が元の位置を覚えるより先
 public class Zukan : MonoBehaviour
 {
     // ことば。シーンの組み立てのときに日本語フォントへ自動で入る
-    public const string Title = "おかしずかん", Short = "ずかん", Unknown = "？？？", Found = "みつけた お菓子", Complete = "ぜんぶ みつけたにゃ！", New = "あたらしい お菓子！";
+    public const string Title = "お菓子図鑑", Short = "図鑑", Unknown = "？？？", Found = "見つけたお菓子", Complete = "ぜんぶ見つけたにゃ！", New = "新しいお菓子！";
 
     [Serializable]
     public class Cell
@@ -27,7 +27,7 @@ public class Zukan : MonoBehaviour
 
     public GameObject panel;
     public RectTransform card;
-    [Tooltip("ティア 1〜11、最後がにじいろマカロン")]
+    [Tooltip("ティア 1〜11、最後が虹色マカロン")]
     public Cell[] cells;
     public TextMeshProUGUI count;
     public Material silhouette;
@@ -62,7 +62,7 @@ public class Zukan : MonoBehaviour
             Stages.Stage stage = Stages.All[s - 1];
             foreach (int tier in stage.bag.Concat(stage.orders.Select(o => o.tier)).Concat(stage.boxes.Select(b => b.tier))) Meet(tier, 2);
         }
-        if (Progress.Load("gifts") > 0) Meet(0, 2); // 最初のプレゼントは、にじいろマカロン
+        if (Progress.Load("gifts") > 0) Meet(0, 2); // 最初のプレゼントは、虹色マカロン
         ShowMarks();
     }
 

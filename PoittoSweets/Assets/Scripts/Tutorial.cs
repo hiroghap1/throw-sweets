@@ -13,8 +13,8 @@ public class Tutorial : MonoBehaviour
     public static bool FirstTime => Progress.Load("howto_done") == 0 && Progress.Stars(1) == 0;
 
     // ことば。シーンの組み立てのときに日本語フォントへ自動で入る
-    public const string Aim = "左右に うごかして\nねらうにゃ！", Height = "上下で とぶ高さが\nかわるにゃ！", Release = "はなすと ぽいっ！\nやってみるにゃ！",
-        Good = "じょうずにゃ！", Same = "おなじ お菓子を\nくっつけると\n大きくなるにゃ！", Grown = "大きくなったにゃ！";
+    public const string Aim = "左右に動かして\nねらうにゃ！", Height = "上下で飛ぶ高さが\n変わるにゃ！", Release = "離すとぽいっ！\nやってみるにゃ！",
+        Good = "上手にゃ！", Same = "同じお菓子を\nくっつけると\n大きくなるにゃ！", Grown = "大きくなったにゃ！";
     public static readonly string[] Lines = { Aim, Height, Release, Good, Same, Grown };
 
     public InputHandler input;

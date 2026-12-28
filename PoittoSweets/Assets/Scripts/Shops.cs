@@ -22,15 +22,15 @@ public static class Shops
 
     public static readonly Shop[] All =
     {
-        new() { name = "いちご パティスリー", note = "いつもの おみせだにゃ！" },
-        new() { id = "Sea", name = "うみべの カフェ", stars = 15, air = Air.Bubble, note = "なみの おとが するにゃ！" },
-        new() { id = "Sakura", name = "さくらの ちゃや", stars = 35, air = Air.Petal, note = "おだんごも あるにゃ！" },
-        new() { id = "Castle", name = "ほしぞらの おしろ", stars = 60, air = Air.Star, note = "おひめさまの きぶんだにゃ！" },
-        new() { id = "Forest", name = "もりの はちみつカフェ", stars = 85, air = Air.Leaf, note = "はちみつの いいにおい！" },
-        new() { id = "Snow", name = "ゆきの おかしやさん", stars = 110, air = Air.Snow, note = "ココアで あったまるにゃ！" },
+        new() { name = "いちごパティスリー", note = "いつものお店だにゃ！" },
+        new() { id = "Sea", name = "海辺のカフェ", stars = 15, air = Air.Bubble, note = "波の音がするにゃ！" },
+        new() { id = "Sakura", name = "桜の茶屋", stars = 35, air = Air.Petal, note = "お団子もあるにゃ！" },
+        new() { id = "Castle", name = "星空のお城", stars = 60, air = Air.Star, note = "お姫さまの気分だにゃ！" },
+        new() { id = "Forest", name = "森のはちみつカフェ", stars = 85, air = Air.Leaf, note = "はちみつのいい香り！" },
+        new() { id = "Snow", name = "雪のお菓子屋さん", stars = 110, air = Air.Snow, note = "ココアで温まるにゃ！" },
     };
 
-    public const string Title = "おみせ", Pick = "どの おみせに いくにゃ？", Opened = "\nひらいたにゃ！", Here = "いま ここ", Go = "いく", Left = "あと", More = "あと ほし{0}こで ひらくにゃ！";
+    public const string Title = "お店", Pick = "どのお店に行くにゃ？", Opened = "が\n開いたにゃ！", Here = "今ここ", Go = "行く", Left = "あと", More = "星があと{0}個で開くにゃ！";
     public static string AllWords => Title + Pick + Opened + Here + Go + Left + More + string.Concat(All.Select(s => s.name + s.note));
 
     public static bool IsOpen(int index) => Progress.TotalStars >= All[index].stars;

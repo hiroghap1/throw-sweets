@@ -89,6 +89,13 @@ public static class Playtest
                 EditorApplication.Exit(0);
                 yield break;
             }
+            if (Arg("-playtestOnly") == "about")
+            {
+                DontDestroyOnLoad(gameObject);
+                yield return CheckAbout(dir);
+                EditorApplication.Exit(0);
+                yield break;
+            }
             if (Arg("-playtestOnly") == "stories")
             {
                 DontDestroyOnLoad(gameObject);
@@ -253,6 +260,7 @@ public static class Playtest
             yield return CheckStories(dir);
             yield return CheckEncore(dir);
             yield return CheckHelp(dir);
+            yield return CheckAbout(dir);
             yield return CheckZukan(dir); // 記録を書きかえるので最後に
             EditorApplication.Exit(0);
         }
@@ -339,6 +347,42 @@ public static class Playtest
         }
 
         // おたすけハート: 画面ごとの札と、おねだりの「もうちょっと！」
+        // このアプリについて: 開く・閉じる・プライバシーポリシーの行き先
+        private static IEnumerator CheckAbout(string dir)
+        {
+            DailyMenu.Forced = 1091;
+            Progress.Save("stamp_day", 1091);
+            Progress.Save("howto_done", 1);
+            Progress.Save("star_total", 0);
+            Progress.Save("gifts", 0);
+            StageFlow.Instance.ToTitle();
+            yield return Frames(120);
+            var about = FindFirstObjectByType<TitleView>().about;
+            string went = null;
+            About.Browse = url => went = url;
+            foreach (string url in new[] { "", "https://example.com/privacy.html" })
+            {
+                About.TestUrl = url;
+                went = null;
+                yield return Click("InfoButton");
+                yield return Frames(40);
+                yield return Click("PolicyButton");
+                Debug.Log($"[Playtest] このアプリについて: 開いた={about.panel.activeSelf} {about.version.text} {about.policyLabel.text} 押せる={about.policy.interactable}（{url != ""}） 行き先={went ?? "なし"}");
+                string tag = url == "" ? "about_soon" : "about";
+                yield return Shot(Path.Combine(dir, tag + ".png"), 1080, 1920);
+                yield return Shot(Path.Combine(dir, tag + "_iphone.png"), 1179, 2556);
+                yield return Click("AboutClose");
+                yield return Frames(5);
+                Closed("このアプリについて → タイトル", !about.panel.activeSelf && StageFlow.Current == StageFlow.Title);
+            }
+            yield return Shot(Path.Combine(dir, "about_title.png"), 1080, 1920);
+            yield return Shot(Path.Combine(dir, "about_title_iphone.png"), 1179, 2556);
+            yield return Shot(Path.Combine(dir, "about_title_ipad.png"), 1536, 2048);
+            yield return Shot(Path.Combine(dir, "about_title_ipad.png"), 1536, 2048);
+            About.TestUrl = null;
+            About.Browse = Application.OpenURL;
+        }
+
         private static IEnumerator CheckHelp(string dir)
         {
             DailyMenu.Forced = 1091;
@@ -1077,7 +1121,7 @@ public static class Playtest
             Debug.Log($"[Playtest] エンドレスの時間: {string.Join(" → ", seen)}（0 → 1 → 2 → 0） 時刻: 9時={ShopTime.ByClock(9)} 17時={ShopTime.ByClock(17)} 21時={ShopTime.ByClock(21)} 3時={ShopTime.ByClock(3)}");
         }
 
-        // 日替わりの「きょうの おやつ」と、ログインスタンプ
+        // 日替わりの「今日のおやつ」と、ログインスタンプ
         private static IEnumerator CheckDaily(string dir)
         {
             const int day = 1092; // 2026-12-28（月）
@@ -1140,7 +1184,7 @@ public static class Playtest
             yield return Frames(5);
             Debug.Log($"[Playtest] スタンプ 開いたまま日付が変わった → 途中で閉じた: 通算={StampCard.Count} アイテム {had} → {Have()}");
 
-            // きょうの おやつ
+            // 今日のおやつ
             DailyMenu.Forced = day;
             Progress.Save("stamp_day", day);
             Progress.Save("daily_done", -1);
@@ -2185,7 +2229,7 @@ public static class Playtest
             yield return CheckItems(dir);
         }
 
-        // 星を 5 つ集めるとプレゼント → にじいろマカロン / ねこパンチ / いれかえ
+        // 星を 5 つ集めるとプレゼント → 虹色マカロン / 猫パンチ / いれかえ
         private static IEnumerator CheckItems(string dir)
         {
             static int N(Items.Kind k) => Items.Count(k);
@@ -2256,7 +2300,7 @@ public static class Playtest
                 yield return Shot(Path.Combine(dir, $"paw{n}.png"), 1080, 1920);
             }
             for (int f = 0; f < 80; f++) yield return null;
-            Debug.Log($"[Playtest] ねこパンチ: のこったのは={string.Join(",", SweetController.All.Where(s => s.Launched).Select(s => s.data.tier))}（7 だけなら正しい） 回数={SoundPlayer.PunchCount} 残り={N(Items.Kind.Paw)} ボタンが消えた={GameObject.Find("PawButton") == null}");
+            Debug.Log($"[Playtest] 猫パンチ: のこったのは={string.Join(",", SweetController.All.Where(s => s.Launched).Select(s => s.data.tier))}（7 だけなら正しい） 回数={SoundPlayer.PunchCount} 残り={N(Items.Kind.Paw)} ボタンが消えた={GameObject.Find("PawButton") == null}");
 
             spawner.swaps = 0;
             yield return Click("NextCard");

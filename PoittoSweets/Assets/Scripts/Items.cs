@@ -15,9 +15,9 @@ public static class Items
 
     public static readonly (string name, string text)[] Info =
     {
-        ("にじいろマカロン", "どの お菓子とも くっついて\n大きくなる まほうのマカロン！"),
-        ("ねこパンチ", "手前の お菓子を 3つ\nぽいっと かたづけるにゃ！"),
-        ("いれかえ 2回ぶん", "「つぎ」を タップして\nいつでも つかえるにゃ！"),
+        ("虹色マカロン", "どのお菓子ともくっついて\n大きくなる魔法のマカロン！"),
+        ("猫パンチ", "手前のお菓子を3つ\nぽいっと片づけるにゃ！"),
+        ("入れ替え 2回分", "「次」をタップして\nいつでも使えるにゃ！"),
     };
 
     private static readonly Kind[] Order = { Kind.Rainbow, Kind.Paw, Kind.Swap };

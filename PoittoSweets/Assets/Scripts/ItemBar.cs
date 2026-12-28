@@ -18,12 +18,12 @@ public class ItemBar : MonoBehaviour
     }
 
     public SweetSpawner spawner;
-    [Tooltip("にじいろマカロン（ティア 0 = どのお菓子とも合体する）")]
+    [Tooltip("虹色マカロン（ティア 0 = どのお菓子とも合体する）")]
     public SweetData rainbow;
     public Slot[] buttons;
     [Tooltip("ステージ選択に出す、持っている数")]
     public Slot[] owned;
-    [Tooltip("ねこパンチの手")]
+    [Tooltip("猫パンチの手")]
     public RectTransform paw;
 
     [Header("プレゼント")]

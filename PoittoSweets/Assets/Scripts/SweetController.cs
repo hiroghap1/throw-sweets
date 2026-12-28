@@ -16,7 +16,7 @@ public class SweetController : MonoBehaviour
     /// <summary>くるくるお皿に乗っている。動きはお皿（SpinPlate）が決める</summary>
     [HideInInspector] public bool riding;
 
-    /// <summary>にじいろマカロン。どのお菓子とも合体する</summary>
+    /// <summary>虹色マカロン。どのお菓子とも合体する</summary>
     public bool Wild => data.tier == 0;
 
     public bool Launched { get; private set; }

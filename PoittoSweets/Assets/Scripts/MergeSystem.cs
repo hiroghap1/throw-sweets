@@ -17,7 +17,7 @@ public class MergeSystem : MonoBehaviour
 
     public void Merge(SweetController a, SweetController b)
     {
-        SweetData from = a.Wild ? b.data : a.data; // にじいろマカロンは、相手と同じお菓子としてふるまう
+        SweetData from = a.Wild ? b.data : a.data; // 虹色マカロンは、相手と同じお菓子としてふるまう
         // 最大ティア同士は合成しない
         if (from.tier >= tiers.Length) return;
 

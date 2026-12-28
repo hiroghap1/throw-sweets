@@ -16,23 +16,23 @@ public class PartnerMode : MonoBehaviour
     public static PartnerMode Instance { get; private set; }
 
     // ことば。シーンの組み立てのときに日本語フォントへ自動で入る
-    public const string Title = "ねこの おねだり", Short = "おねだり", Rule = "おねだりに つぎつぎ こたえよう！\n3回 まにあわないと おしまい",
-        Over = "おつかれさま！", Again = "ねこを えらぶ", Stop = "おしまいに する", MaxBond = "いちばんの なかよし！";
+    public const string Title = "猫のおねだり", Short = "おねだり", Rule = "次々に届くおねだりに応えよう！\n3回間に合わないとおしまい",
+        Over = "お疲れさま！", Again = "猫を選ぶ", Stop = "おしまいにする", MaxBond = "いちばんの仲良し！";
     /// <summary>猫ごとの紹介。Stages.CatNames の順</summary>
     public static readonly string[] About =
     {
-        "いちごが だいすき！\nいれかえが 8回 できる",
-        "大きな ケーキが だいすき！\n4こごとに ごきげん かいふく",
-        "チョコが だいすき！\n4こごとに にじいろマカロン",
+        "いちごが大好き！\n入れ替えが8回できる",
+        "大きなケーキが大好き！\n4個ごとにごきげん回復",
+        "チョコが大好き！\n4個ごとに虹色マカロン",
     };
-    private static readonly string[] Asks = { "これが\nほしいにゃ！", "つぎは\nこれにゃ！", "これ\nつくってにゃ！" },
-        Thanks = { "おいしいにゃ！", "ありがとにゃ！", "しあわせにゃ〜" };
-    private const string Favorite = "だいすきな\nお菓子にゃ！", Sad = "まちくたびれた\nにゃ…", Cheer = "ごきげん\nかいふくにゃ！", Magic = "にじいろマカロン\nあげるにゃ！";
+    private static readonly string[] Asks = { "これが\nほしいにゃ！", "次は\nこれにゃ！", "これ\n作ってにゃ！" },
+        Thanks = { "おいしいにゃ！", "ありがとにゃ！", "幸せにゃ〜" };
+    private const string Favorite = "大好きな\nお菓子にゃ！", Sad = "待ちくたびれた\nにゃ…", Cheer = "ごきげん\n回復にゃ！", Magic = "虹色マカロン\nあげるにゃ！";
     public static string AllWords => string.Concat(About) + string.Concat(Asks) + string.Concat(Thanks) + Title + Short + Rule + Over + Again + Stop + MaxBond + Favorite + Sad + Cheer + Magic
-        + BondTitle(0) + BondNote(0) + BestText(0) + "こ";
-    public static string BondTitle(int cat) => $"{Stages.CatNames[cat]}と なかよし";
-    public static string BondNote(int left) => $"あと {left}こで もっと なかよし！";
-    public static string BestText(int best) => $"いちばん とどけた数 {best}こ";
+        + BondTitle(0) + BondNote(0) + BestText(0) + "個";
+    public static string BondTitle(int cat) => $"{Stages.CatNames[cat]}と仲良し";
+    public static string BondNote(int left) => $"あと{left}個でもっと仲良し！";
+    public static string BestText(int best) => $"いちばん届けた数 {best}個";
 
     private static readonly int[][] Likes = { new[] { 4, 6, 8 }, new[] { 8, 9 }, new[] { 3, 5, 7, 9 } };
     private enum Talent { Swaps, Cheerful, Rainbow }

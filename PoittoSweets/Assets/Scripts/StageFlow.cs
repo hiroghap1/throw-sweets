@@ -15,7 +15,7 @@ public class StageFlow : MonoBehaviour
 {
     public const int Title = -2, Select = -1, Endless = 0, Partner = 1000, Daily = 2000;
 
-    /// <summary>1〜 = ステージ番号、0 = エンドレス、-1 = 選択画面、-2 = タイトル、1000 = パートナーモード、2000 = 日替わりの「きょうの おやつ」</summary>
+    /// <summary>1〜 = ステージ番号、0 = エンドレス、-1 = 選択画面、-2 = タイトル、1000 = パートナーモード、2000 = 日替わりの「今日のおやつ」</summary>
     public static int Current = Title;
     /// <summary>お菓子を投げて遊ぶ画面（タイトルと選択画面ではない）</summary>
     public static bool Playing => Current >= Endless;
@@ -414,8 +414,8 @@ public class StageFlow : MonoBehaviour
         }
         bool tomorrow = GameManager.Instance.Cleared; // 日替わりをクリアした: あしたの予告
         int next = DailyMenu.Playing + 1;
-        resultBoxTitle.text = tomorrow ? $"{DailyMenu.Tomorrow}{DailyMenu.Name(next)}！" : Stage == null ? "いちばん 大きな お菓子" : "あと これだけ！";
-        resultBoxName.text = tomorrow ? DailyMenu.Bye : Stage != null ? "" : made.Parties > 0 ? $"パーティー {made.Parties}回！" : made.tiers[made.Biggest - 1].displayName;
+        resultBoxTitle.text = tomorrow ? $"{DailyMenu.Tomorrow}{DailyMenu.Name(next)}！" : Stage == null ? "いちばん大きなお菓子" : "あとこれだけ！";
+        resultBoxName.text = tomorrow ? DailyMenu.Bye : Stage != null ? "" : made.Parties > 0 ? $"パーティー{made.Parties}回！" : made.tiers[made.Biggest - 1].displayName;
         var items = tomorrow ? DailyMenu.Stage(next).orders
             : Stage == null ? new[] { (tier: made.Biggest, count: 0) }
             : Missing().ToArray();
@@ -435,7 +435,7 @@ public class StageFlow : MonoBehaviour
     private IEnumerator CountScore(int score, bool record)
     {
         const float sec = 0.8f;
-        string unit = Current == Partner ? "こ" : "";
+        string unit = Current == Partner ? "個" : "";
         for (float t = 0f; t < sec; t += Time.deltaTime)
         {
             float k = 1f - t / sec;
@@ -507,11 +507,11 @@ public class StageFlow : MonoBehaviour
         foreach (var s in resultStars) s.gameObject.SetActive(Stage != null);
         SetStars(resultStars, 0);
         resultInfo.text = Freeplay
-            ? record ? "しんきろく！" : $"{Words.Best} {best:N0}{(partner ? "こ" : "")}"
-            : cleared ? $"{Used}投{(refunded ? "ぶんで " : "で")}クリア！" + (daily ? "" : $"\n{Advice(stars)}") : "おなか すいたにゃ…";
+            ? record ? "新記録！" : $"{Words.Best} {best:N0}{(partner ? "個" : "")}"
+            : cleared ? $"{Used}投{(refunded ? "分で" : "で")}クリア！" + (daily ? "" : $"\n{Advice(stars)}") : "おなかすいたにゃ…";
         if (record) resultInfo.color = new Color(0.92f, 0.35f, 0.45f);
         resultScore.gameObject.SetActive(Freeplay);
-        resultScore.text = partner ? "0こ" : "0";
+        resultScore.text = partner ? "0個" : "0";
         resultBox.SetActive(!cleared || daily);
         if (resultBox.activeSelf) FillResultBox();
         resultRays.gameObject.SetActive(cleared);
@@ -636,7 +636,7 @@ public class StageFlow : MonoBehaviour
 
     // 次の星まで、あと何投へらせばよいか
     private string Advice(int stars) =>
-        stars >= 3 ? "パーフェクト！" : $"あと{Used - (stars == 2 ? Stage.star3 : Stage.star2)}投へらすと 星{stars + 1}つ";
+        stars >= 3 ? "パーフェクト！" : $"あと{Used - (stars == 2 ? Stage.star3 : Stage.star2)}投減らすと星{stars + 1}つ";
 
     private IEnumerator SpinRays()
     {
@@ -777,7 +777,7 @@ public class StageFlow : MonoBehaviour
         Go(Partner);
     }
 
-    /// <summary>日替わりの「きょうの おやつ」を始める</summary>
+    /// <summary>日替わりの「今日のおやつ」を始める</summary>
     public void PlayDaily()
     {
         DailyMenu.Begin();

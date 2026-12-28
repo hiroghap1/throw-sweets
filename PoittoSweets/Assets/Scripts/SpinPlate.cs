@@ -35,7 +35,7 @@ public class SpinPlate : MonoBehaviour
     public readonly List<SweetController> Riders = new();
     /// <summary>乗せた回数と、のこりが増えた回数（自動テスト用）</summary>
     public static int RideCount, BonusCount;
-    public const string Bonus = "のこり +1！";
+    public const string Bonus = "残り+1！";
     /// <summary>回る向き（上から見て 1 = 左回り）</summary>
     public float Way { get; private set; } = 1f;
 

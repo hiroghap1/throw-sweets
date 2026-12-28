@@ -48,7 +48,7 @@ public static class Phase1SceneSetup
     // quad = 絵を貼る板の大きさ、top = 絵の上端の高さ（どちらも直径比。生成スクリプトの値と一致させる）、shadow = 接地影の倍率
     private static readonly System.Collections.Generic.Dictionary<int, (string[] names, float quad, float top, float shadow)> SweetSprites = new()
     {
-        { 0, (new[] { "Rainbow_Macaron" }, 1f / 0.92f, 0.47f, 1f) }, // アイテムの「にじいろマカロン」
+        { 0, (new[] { "Rainbow_Macaron" }, 1f / 0.92f, 0.47f, 1f) }, // アイテムの「虹色マカロン」
         { 1, (new[] { "T01_Macaron_Mint" }, 1f / 0.92f, 0.47f, 1f) },
         { 2, (new[] { "T02_Macaron_Pink" }, 1f / 0.92f, 0.47f, 1f) },
         { 3, (new[] { "T03_ChocoPuff" }, 1f / 0.92f, 0.47f, 1f) },
@@ -497,7 +497,7 @@ public static class Phase1SceneSetup
         CreatePlatePrefab(spriteMat);
     }
 
-    // ティア 0 = にじいろマカロン。大きさと重さはピンクのマカロンと同じ。合成の順番には入らないので、別のフォルダに置く
+    // ティア 0 = 虹色マカロン。大きさと重さはピンクのマカロンと同じ。合成の順番には入らないので、別のフォルダに置く
     private static SweetData LoadRainbow()
     {
         const string folder = "Assets/ScriptableObjects/Items", path = folder + "/Rainbow.asset";
@@ -1179,6 +1179,7 @@ public static class Phase1SceneSetup
         BuildEncore(hud, flow, spawner, scoreFont, labelFont);
         BuildPauseMenu(hud, pauseImage, title, zukan, scoreFont, labelFont);
         BuildHowTo(hud, title, tiers, scoreFont, labelFont);
+        BuildAbout(hud, title.about, scoreFont, labelFont);
         BuildPartnerPicker(hud, title, scoreFont);
         BuildStampCard(hud, title, items, scoreFont, labelFont);
         BuildShopPicker(hud, title.shops, scoreFont);
@@ -1254,7 +1255,7 @@ public static class Phase1SceneSetup
             return cat;
         }).ToArray();
 
-        // 上から: きょうの おやつの札、START と おねだり、小さなボタン
+        // 上から: 今日のおやつの札、START と おねだり、小さなボタン
         const float bannerHeight = 136f;
         title.zukan = zukan;
         title.buttons = CreateRect(title.panel, "Buttons", new Vector2(0.5f, 0f), Vector2.zero, new Vector2(600, TitleView.ButtonsHeight + bannerHeight + 14f));
@@ -1310,6 +1311,11 @@ public static class Phase1SceneSetup
 
         title.sweet = CreateRaw(title.panel, "TossedSweet", Vector2.zero, 190);
         title.help = (RectTransform)CreateHelp(title.panel, new Vector2(0.5f, 1f), Vector2.zero).transform;
+        Image info = CreateImage(title.panel, "InfoButton", PanelPath("Info"), new Vector2(0.5f, 1f), Vector2.zero, Vector2.one * 104, Image.Type.Simple);
+        info.rectTransform.pivot = mid;
+        title.infoButton = info.rectTransform;
+        title.about = hud.AddComponent<About>();
+        AddButton(info, title.about.Open);
         RectTransform cover = Layer(title.panel, "Cover");
         title.cover = cover.gameObject.AddComponent<Image>();
         title.cover.color = TitleView.LaunchColor;
@@ -1379,6 +1385,26 @@ public static class Phase1SceneSetup
             button.transform.Find("Label").GetComponent<TextMeshProUGUI>().fontSize = 50;
         }
         title.tryButton = tryIt.gameObject;
+        veil.gameObject.SetActive(false);
+    }
+
+    // このアプリについて: 版の番号、プライバシーポリシー、権利表示
+    private static void BuildAbout(GameObject hud, About about, Material scoreFont, Material labelFont)
+    {
+        var mid = new Vector2(0.5f, 0.5f);
+        var (veil, inner, _) = CreatePanel(hud, "AboutPanel", "Gift", About.Title, new Vector2(760, 1120), scoreFont);
+        about.panel = veil.gameObject;
+        about.card = (RectTransform)inner.parent;
+        CreateImage(inner, "Logo", "Assets/UI/Logo.png", mid, new Vector2(0, 304), new Vector2(430, 230), Image.Type.Simple);
+        about.version = CreateText(inner, "Version", About.Version, 32, mid, new Vector2(0, 160), new Vector2(600, 50), HudBrown);
+        Image policy = CreatePuff(inner, "PolicyButton", "ButtonPink", mid, new Vector2(0, 58), new Vector2(570, 120));
+        policy.gameObject.AddComponent<CanvasGroup>();
+        about.policyLabel = CreateText(policy.transform, "Label", About.Policy, 46, mid, new Vector2(0, 4), new Vector2(510, 90), HudCream, labelFont);
+        FitText(about.policyLabel, 28, 46);
+        AddButton(policy, about.OpenPolicy);
+        about.policy = policy.GetComponent<Button>();
+        Image tile = CreatePuff(inner, "Credits", "TileHoney", mid, new Vector2(0, -222), new Vector2(616, 380));
+        FitText(CreateText(tile.transform, "Text", About.Credits, 27, mid, Vector2.zero, new Vector2(572, 344), HudBrown), 18, 27);
         veil.gameObject.SetActive(false);
     }
 
@@ -1549,7 +1575,7 @@ public static class Phase1SceneSetup
             var entry = new StoryShelf.Card { root = tile.rectTransform, picture = picture, locked = locked.gameObject, fresh = CreateNew(tile.transform, last ? new Vector2(306, 86) : new Vector2(76, 108)) };
             if (!last)
             {
-                Image pill = CreateSmallButton(locked, "Pill", $"{Stories.Left} 80こ", "Gray", new Vector2(0, -46), new Vector2(160, 48), 27, null);
+                Image pill = CreateSmallButton(locked, "Pill", $"{Stories.Left} 80個", "Gray", new Vector2(0, -46), new Vector2(160, 48), 27, null);
                 entry.need = pill.GetComponentInChildren<TextMeshProUGUI>();
             }
             AddButton(tile, shelf.Choose, i);
@@ -1664,7 +1690,7 @@ public static class Phase1SceneSetup
         return label;
     }
 
-    // おかしずかん: 育つ順に 11 種類と、にじいろマカロン。中身は開くたびに Zukan が書き込む
+    // お菓子図鑑: 育つ順に 11 種類と、虹色マカロン。中身は開くたびに Zukan が書き込む
     private static void BuildZukan(GameObject hud, Zukan zukan, Material scoreFont, Material labelFont)
     {
         var mid = new Vector2(0.5f, 0.5f);
@@ -1918,7 +1944,7 @@ public static class Phase1SceneSetup
         flow.resultScore.textWrappingMode = TextWrappingModes.NoWrap;
         Image box = CreatePuff(inner, "Box", "TileRose", mid, new Vector2(0, 24), new Vector2(604, 344));
         flow.resultBox = box.gameObject;
-        flow.resultBoxTitle = CreateText(box.transform, "Title", "いちばん 大きな お菓子", 40, mid, new Vector2(0, 122), new Vector2(560, 60), HudBrown);
+        flow.resultBoxTitle = CreateText(box.transform, "Title", "いちばん大きなお菓子", 40, mid, new Vector2(0, 122), new Vector2(560, 60), HudBrown);
         flow.resultSlots = Enumerable.Range(0, 2).Select(i =>
         {
             var root = new GameObject($"Slot{i}", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -1969,7 +1995,7 @@ public static class Phase1SceneSetup
         }).ToArray();
 
         Image rules = CreatePuff(inner, "Rules", "TileRose", mid, new Vector2(0, -82), new Vector2(604, 384));
-        flow.introNote = CreateText(rules.transform, "RuleLabel", "少ない数でクリアすると 星アップ！", 36, mid, new Vector2(0, 144), new Vector2(556, 60), HudBrown);
+        flow.introNote = CreateText(rules.transform, "RuleLabel", "少ない数でクリアすると星アップ！", 36, mid, new Vector2(0, 144), new Vector2(556, 60), HudBrown);
         FitText(flow.introNote, 24, 36);
         flow.introRules = Enumerable.Range(0, 3).Select(row =>
         {
@@ -1999,7 +2025,7 @@ public static class Phase1SceneSetup
         gauge.stars = Enumerable.Range(0, Items.StarsPerGift)
             .Select(i => CreateImage(root, $"Star{i}", PanelPath("StarOff"), mid, new Vector2(-200 + i * 68, 22), Vector2.one * 66, Image.Type.Simple)).ToArray();
         gauge.gift = CreateImage(root, "Gift", "Assets/UI/Gift.png", mid, new Vector2(182, 4), Vector2.one * 124, Image.Type.Simple).rectTransform;
-        gauge.label = CreateText(root, "Label", "あと5つで プレゼント！", 32, mid, new Vector2(-64, -40), new Vector2(360, 50), HudBrown);
+        gauge.label = CreateText(root, "Label", "あと5つでプレゼント！", 32, mid, new Vector2(-64, -40), new Vector2(360, 50), HudBrown);
         gauge.on = LoadPanel("StarOn");
         gauge.off = LoadPanel("StarOff");
         return gauge;
@@ -2107,7 +2133,7 @@ public static class Phase1SceneSetup
         FitText(encore.ask, 34, 50);
         Image box = CreatePuff(inner, "Box", "TileRose", mid, new Vector2(0, 124), new Vector2(604, 290));
         encore.boxTitle = CreateText(box.transform, "Title", Encore.Missing, 38, mid, new Vector2(0, 100), new Vector2(560, 56), HudBrown);
-        encore.served = CreateText(box.transform, "Served", "12こ", 112, mid, new Vector2(0, 4), new Vector2(560, 130), HudCream, scoreFont);
+        encore.served = CreateText(box.transform, "Served", "12個", 112, mid, new Vector2(0, 4), new Vector2(560, 130), HudCream, scoreFont);
         encore.note = CreateText(box.transform, "Note", string.Format(Encore.ToRecord, 3), 38, mid, new Vector2(0, -96), new Vector2(560, 56), HudPink);
         FitText(encore.note, 28, 38);
         encore.slots = Enumerable.Range(0, 2).Select(i =>
@@ -2178,11 +2204,11 @@ public static class Phase1SceneSetup
     }
 
     // 画面に出す日本語。ここに無い文字は表示できないので、文言を増やしたら足す
-    private static string JapaneseText => FixedText + string.Concat(Items.Info.Select(i => i.name + i.text)).Replace("\n", "") + string.Concat(Stages.CatNames) + string.Concat(Stages.All.Select(s => s.wish + Stages.TipText(s.tip))).Replace("\n", "")
+    private static string JapaneseText => FixedText + string.Concat(UiFx.Praises) + About.AllWords + string.Concat(Items.Info.Select(i => i.name + i.text)).Replace("\n", "") + string.Concat(Stages.CatNames) + string.Concat(Stages.All.Select(s => s.wish + Stages.TipText(s.tip))).Replace("\n", "")
         + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + Zukan.Title + Zukan.Unknown + Zukan.Found + Zukan.Complete + Zukan.New + (PartnerMode.AllWords + DailyMenu.AllWords + StampCard.AllWords + Shops.AllWords + Stories.AllWords + Words.All + Encore.AllWords + HelpHearts.AllWords).Replace("\n", "") + string.Concat(LoadTiers().Select(t => t.displayName)) + Ascii;
     private static readonly string Ascii = string.Concat(Enumerable.Range(0x20, 0x5F).Select(c => (char)c)) + "×＋→";
     private const string EndlessGoal = "大きなケーキで\nパーティー！";
-    private const string FixedText = "いちばん 大きな お菓子あと これだけ！しんきろく！回大きなケーキでパティおなか すいたにゃ…少ない数でクリアすると 星アップ！いいね！すごい！さいこう！てんさい！投以内投でクリア！パーフェクト！あと投へらすと つもう一度チャレンジ！あとつで プレゼント！プレゼントだにゃ！0123456789";
+    private const string FixedText = "いちばん大きなお菓子あとこれだけ！新記録！パーティー回！大きなケーキでおなかすいたにゃ…少ない数でクリアすると星アップ！投以内投分でクリア！パーフェクト！あと投減らすと星つあとつでプレゼント！プレゼントだにゃ！個";
 
     // M PLUS Rounded 1c（SIL Open Font License。Assets/UI/Fonts/README.txt）から、使う文字だけの字形を作る
     private static TMP_FontAsset CreateJapaneseFont()
@@ -2190,7 +2216,7 @@ public static class Phase1SceneSetup
         const string path = "Assets/UI/Fonts/JapaneseSDF.asset";
         AssetDatabase.DeleteAsset(path);
         var source = AssetDatabase.LoadAssetAtPath<Font>("Assets/UI/Fonts/MPLUSRounded1c-ExtraBold.ttf");
-        var font = TMP_FontAsset.CreateFontAsset(source, 90, 12, UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA, 2048, 2048, AtlasPopulationMode.Dynamic, false);
+        var font = TMP_FontAsset.CreateFontAsset(source, 90, 12, UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA, 2048, 4096, AtlasPopulationMode.Dynamic, false);
         font.name = "JapaneseSDF";
         if (!font.TryAddCharacters(JapaneseText, out string missing)) Debug.LogError($"[Phase1] 日本語フォントに入らない文字: {missing}");
         AssetDatabase.CreateAsset(font, path);

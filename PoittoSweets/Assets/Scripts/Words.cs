@@ -5,11 +5,11 @@
 public static class Words
 {
     // ボタン
-    public const string Start = "スタート", Resume = "つづける", Retry = "もういちど", NextStage = "つぎへ", Stages = "ステージ", ToStages = "ステージへ", Finish = "おわる";
+    public const string Start = "スタート", Resume = "続ける", Retry = "もう一度", NextStage = "次へ", Stages = "ステージ", ToStages = "ステージへ", Finish = "終わる";
     // カードの見出し
-    public const string Pause = "ひとやすみ", Next = "つぎ", Throws = "のこり", Present = "プレゼント！", Endless = "エンドレス";
+    public const string Pause = "ひと休み", Next = "次", Throws = "残り", Present = "プレゼント！", Endless = "エンドレス";
     // 結果
-    public const string Clear = "クリア！", Party = "パーティー！", Overflow = "あふれちゃった！", OutOfThrows = "おしい！", Best = "ベスト";
+    public const string Clear = "クリア！", Party = "パーティー！", Overflow = "あふれちゃった！", OutOfThrows = "惜しい！", Best = "ベスト";
 
     public static string Stage(int number) => $"{Stages} {number}";
 

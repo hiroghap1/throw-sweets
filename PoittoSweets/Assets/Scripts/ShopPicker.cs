@@ -110,7 +110,7 @@ public class ShopPicker : MonoBehaviour
             SoundPlayer.OpenBox();
             SoundPlayer.Star();
             fx.Burst(fx.FromUi(c.picture.rectTransform), 24, 760f, 60f);
-            note.text = Shops.All[i].name.Replace(" ", "") + Shops.Opened;
+            note.text = Shops.All[i].name + Shops.Opened;
             cat.Hop();
             yield return StageFlow.PopIn(c.root);
             c.root.localScale = Vector3.one;

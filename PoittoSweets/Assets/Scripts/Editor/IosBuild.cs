@@ -22,6 +22,7 @@ public static class IosBuild
         }
 
         string[] args = Environment.GetCommandLineArgs();
+        if (About.PolicyUrl == "") Debug.LogWarning("[IosBuild] プライバシーポリシーの URL が空です（About.PolicyUrl）。公開する版では入れてください");
         int i = Array.IndexOf(args, "-iosOut");
         string path = i >= 0 ? args[i + 1] : "Builds/iOS";
         bool autoplay = Array.IndexOf(args, "-autoplay") >= 0; // 耐久テスト用（AutoPlay.cs）

@@ -10,8 +10,8 @@ using UnityEngine.UI;
 public class HelpHearts : MonoBehaviour
 {
     public const string Title = "おたすけ",
-        About = "しっぱいしても\nハート 1こで つづけられるにゃ！\nあした 3こに もどるにゃ！",
-        Empty = "ハートが なくても\n広告を みると つづけられるにゃ！\nあした 3こに もどるにゃ！";
+        About = "失敗しても\nハート1個で続けられるにゃ！\n明日3個に戻るにゃ！",
+        Empty = "ハートがなくても\n広告を見ると続けられるにゃ！\n明日3個に戻るにゃ！";
     public static string AllWords => Title + About + Empty;
 
     public Image[] hearts;

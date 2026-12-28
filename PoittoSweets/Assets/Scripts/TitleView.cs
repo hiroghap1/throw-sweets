@@ -15,12 +15,12 @@ public class TitleView : MonoBehaviour
     // あそびかたの文。シーンの組み立てのときに日本語フォントへ自動で入る
     public static readonly string[] HowTo =
     {
-        "なぞって ねらって\nはなすと ぽいっ！",
-        "おなじ お菓子を\nくっつけて 大きく！",
-        "ねこが ほしいものを\nつくって とどけよう！",
-        "リボンの てまえに\nたまると おしまい！",
+        "なぞってねらって\n離すとぽいっ！",
+        "同じお菓子を\nくっつけて大きく！",
+        "猫が欲しいものを\n作って届けよう！",
+        "リボンの手前に\nたまるとおしまい！",
     };
-    public const string HowToTitle = "あそびかた", TryLabel = "やってみる";
+    public const string HowToTitle = "遊びかた", TryLabel = "やってみる";
 
     public RectTransform panel;
     public RectTransform logo;
@@ -55,6 +55,10 @@ public class TitleView : MonoBehaviour
     [Tooltip("おたすけハートの札。日よけの下、右の端")]
     public RectTransform help;
 
+    [Tooltip("「このアプリについて」を開く i のボタン。日よけの下、左の端")]
+    public RectTransform infoButton;
+    public About about;
+
     public GameObject howToPanel;
     public RectTransform howToCard;
     [Tooltip("「やってみる」。遊んでいる途中に開いたときは出さない")]
@@ -64,7 +68,7 @@ public class TitleView : MonoBehaviour
     private float open = 1f;    // 0 = 起動画面、1 = タイトル
     private float logoPop = -9f;
 
-    /// <summary>ボタンの高さの合計（「きょうの おやつ」の札を除く）</summary>
+    /// <summary>ボタンの高さの合計（「今日のおやつ」の札を除く）</summary>
     public const float ButtonsHeight = 256f;
 
     private const float LogoAspect = 0.5346f; // Logo.png の高さ / 幅
@@ -134,7 +138,7 @@ public class TitleView : MonoBehaviour
     }
 
     // 何かのパネルを開いている
-    private bool Covered => howToPanel.activeSelf || picker.panel.activeSelf || stamps.panel.activeSelf || shops.panel.activeSelf || zukan.panel.activeSelf;
+    private bool Covered => howToPanel.activeSelf || about.panel.activeSelf || picker.panel.activeSelf || stamps.panel.activeSelf || shops.panel.activeSelf || zukan.panel.activeSelf;
 
     // お菓子を 1 つずつ、猫の口へぽいっと投げる
     private IEnumerator Toss()
@@ -226,6 +230,7 @@ public class TitleView : MonoBehaviour
         awning.localScale = new Vector3(Mathf.Max(1f, size.x / 1150f), 1f, 1f);
         help.anchoredPosition = new Vector2(Mathf.Min(size.x * 0.5f, 540f) - 22f - help.rect.width * 0.5f, awning.anchoredPosition.y - awning.rect.height + 30f - 44f - help.rect.height * 0.5f);
         help.localScale = Vector3.one * (picker.panel.activeSelf ? 0f : 1f); // 相方選びにも同じ札があるので、2 つ見せない
+        infoButton.anchoredPosition = new Vector2(-Mathf.Min(size.x * 0.5f, 540f) + 26f + infoButton.rect.width * 0.5f, help.anchoredPosition.y);
         float bottom = Hand.y + 95f;
         float room = Mathf.Max(330f, plate + 34f - bottom - 260f); // タブレットなど縦が短い画面では、ロゴを縮めて猫の場所を残す
         float width = Mathf.Min(size.x * 0.95f, 960f, room / LogoAspect), height = width * LogoAspect;

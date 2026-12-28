@@ -26,8 +26,8 @@ public class StampCard : MonoBehaviour
         }
     }
 
-    public const string Title = "スタンプカード", Short = "スタンプ", Welcome = "きてくれて ありがとにゃ！", Again = "また あした おすにゃ！",
-        Got = " もらったにゃ！", All = "ぜんぶ もらえる！", GotAll = "3つとも もらったにゃ！";
+    public const string Title = "スタンプカード", Short = "スタンプ", Welcome = "来てくれてありがとにゃ！", Again = "また明日押すにゃ！",
+        Got = "をもらったにゃ！", All = "ぜんぶもらえる！", GotAll = "3つとももらったにゃ！";
     public static string AllWords => Title + Short + Welcome + Again + Got + All + GotAll;
 
     public const int Days = 7;

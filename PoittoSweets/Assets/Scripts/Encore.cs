@@ -14,11 +14,11 @@ using UnityEngine.UI;
 public class Encore : MonoBehaviour
 {
     public const int Extra = 5, PerDay = 3;
-    public const string Almost = "もうちょっと！", AskThrows = "あと 5回 なげるにゃ？", AskTidy = "てまえを かたづけて\nつづけるにゃ？", AskHeart = "もういちど おねがいにゃ！\nつづけるにゃ？", UseOne = "ハートを 1こ つかうにゃ",
-        Missing = "あと これだけ！", Served = "とどけた お菓子", Record = "しんきろく！", ToRecord = "あと {0}こで しんきろく！";
-    public const string AdThrows = "広告を みると\nあと 5回 なげられるにゃ！", AdTidy = "広告を みると\nてまえを かたづけるにゃ！", AdHeart = "広告を みると\nおねだりが つづくにゃ！", AdButton = "広告を見て つづける", AdWait = "じゅんびちゅう…",
-        AdMore = "さいごまで みると\nつづけられるにゃ！", AdNone = "ごめんにゃ…\nいまは 広告が ないにゃ", AdFree = "あした {0}こに もどるにゃ";
-    public static string AllWords => Almost + AskThrows + AskTidy + AskHeart + UseOne + Missing + Served + Record + ToRecord + "こ" + AdThrows + AdTidy + AdHeart + AdButton + AdWait + AdMore + AdNone + AdFree;
+    public const string Almost = "もうちょっと！", AskThrows = "あと5回、投げるにゃ？", AskTidy = "手前を片づけて\n続けるにゃ？", AskHeart = "もう一度お願いにゃ！\n続けるにゃ？", UseOne = "ハートを1個使うにゃ",
+        Missing = "あとこれだけ！", Served = "届けたお菓子", Record = "新記録！", ToRecord = "あと{0}個で新記録！";
+    public const string AdThrows = "広告を見ると\nあと5回投げられるにゃ！", AdTidy = "広告を見ると\n手前を片づけるにゃ！", AdHeart = "広告を見ると\nおねだりが続くにゃ！", AdButton = "広告を見て続ける", AdWait = "準備中…",
+        AdMore = "最後まで見ると\n続けられるにゃ！", AdNone = "ごめんにゃ…\n今は広告がないにゃ", AdFree = "明日{0}個に戻るにゃ";
+    public static string AllWords => Almost + AskThrows + AskTidy + AskHeart + UseOne + Missing + Served + Record + ToRecord + "個" + AdThrows + AdTidy + AdHeart + AdButton + AdWait + AdMore + AdNone + AdFree;
 
     public StageFlow flow;
     public SweetSpawner spawner;
@@ -90,7 +90,7 @@ public class Encore : MonoBehaviour
         if (Partner)
         {
             int n = PartnerMode.Instance.Served, best = PartnerMode.Instance.BestBefore;
-            served.text = $"{n}こ";
+            served.text = $"{n}個";
             note.text = n > best ? Record : best - n < 5 ? string.Format(ToRecord, best - n + 1) : PartnerMode.Note(PartnerMode.Bond(PartnerMode.Cat));
         }
         var orders = Partner ? new (int tier, int count)[0] : flow.Missing().ToArray();

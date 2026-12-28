@@ -20,7 +20,7 @@ public class UiFx : MonoBehaviour
     {
         new(1f, 0.86f, 0.38f), new(1f, 0.55f, 0.66f), new(1f, 0.97f, 0.88f), new(0.55f, 0.85f, 0.68f), new(0.62f, 0.78f, 1f), new(0.80f, 0.66f, 0.98f),
     };
-    private static readonly string[] Praises = { "いいね！", "すごい！", "さいこう！", "てんさい！" };
+    public static readonly string[] Praises = { "いいね！", "すごい！", "最高！", "天才！" };
 
     private class Bit
     {

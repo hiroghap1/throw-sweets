@@ -24,6 +24,7 @@ public static class AndroidBuild
         }
 
         string[] args = Environment.GetCommandLineArgs();
+        if (About.PolicyUrl == "") Debug.LogWarning("[AndroidBuild] プライバシーポリシーの URL が空です（About.PolicyUrl）。公開する版では入れてください");
         int i = Array.IndexOf(args, "-androidOut");
         string path = i >= 0 ? args[i + 1] : "Builds/PoittoSweets.apk";
         bool autoplay = Array.IndexOf(args, "-autoplay") >= 0; // 耐久テスト用（AutoPlay.cs）

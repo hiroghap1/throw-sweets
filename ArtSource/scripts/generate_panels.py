@@ -272,6 +272,12 @@ def round_button(name, mark, colors):
     c.save(name)
 
 
+def info_mark(d, s):
+    """このアプリについて の「i」"""
+    d.ellipse((s * .447, s * .305, s * .553, s * .411), fill=255)
+    d.rounded_rectangle((s * .454, s * .452, s * .546, s * .688), s * .046, fill=255)
+
+
 def star(name, colors, edge, gloss):
     c = Canvas(192, 192, 1., 0)
     a = np.arctan2(c.x, -(c.y - 5)) / (2 * np.pi) * 5
@@ -426,6 +432,7 @@ SLICED = {
 OTHERS = {
     "Pause_Button": lambda: round_button("Pause_Button", pause_mark, PINK),
     "Close": lambda: round_button("Close", close_mark, STRAWBERRY),
+    "Info": lambda: round_button("Info", info_mark, CARAMEL),
     "MusicOn": lambda: round_button("MusicOn", music_mark, PINK),
     "MusicOff": lambda: round_button("MusicOff", music_mark, GRAY),
     "SoundOn": lambda: round_button("SoundOn", sound_mark, PINK),

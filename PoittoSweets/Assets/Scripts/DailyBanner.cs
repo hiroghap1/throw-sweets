@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>タイトルの「きょうの おやつ」の札。クリアするまでは、プレゼントの箱がときどき揺れる</summary>
+/// <summary>タイトルの「今日のおやつ」の札。クリアするまでは、プレゼントの箱がときどき揺れる</summary>
 public class DailyBanner : MonoBehaviour
 {
     public RawImage icon;

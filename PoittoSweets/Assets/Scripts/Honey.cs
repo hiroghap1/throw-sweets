@@ -28,7 +28,7 @@ public class Honey : MonoBehaviour
     public SweetController Held { get; private set; }
     /// <summary>止めた回数と、2 だんアップの回数（自動テスト用）</summary>
     public static int CatchCount, BoostCount;
-    public const string Boost = "2だんアップ！";
+    public const string Boost = "2段アップ！";
     /// <summary>はちみつをまとったお菓子が、奥へすべり出す速さ</summary>
     public const float SlipSpeed = 2.2f;
 
