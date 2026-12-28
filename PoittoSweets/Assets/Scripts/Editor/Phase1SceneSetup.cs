@@ -1388,7 +1388,7 @@ public static class Phase1SceneSetup
         veil.gameObject.SetActive(false);
     }
 
-    // このアプリについて: 版の番号、プライバシーポリシー、権利表示
+    // このアプリについて: バージョンの番号、プライバシーポリシー、権利表示
     private static void BuildAbout(GameObject hud, About about, Material scoreFont, Material labelFont)
     {
         var mid = new Vector2(0.5f, 0.5f);

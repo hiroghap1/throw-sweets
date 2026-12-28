@@ -11,8 +11,8 @@ using GoogleMobileAds.Api;
 /// <summary>
 /// 最後まで見ると、ごほうびがもらえる広告（Google AdMob のリワード広告）。使うのは「もうちょっと！」（Encore）だけ。
 /// 広告の読みこみは、Prepare を呼ぶまで（＝その日の おたすけハートを使い切るまで）始めない。
-/// ふだんのビルドは、Google が公開しているテスト用の広告だけを出す（収益にならない）。本番の広告を出すのは、書き出しに -liveads を付けた公開用の版だけ
-/// （POITTO_LIVEADS）。自分たちで本番の広告を押したり見続けたりすると AdMob が止められるので、確認にはテスト用の版を使う。
+/// ふだんのビルドは、Google が公開しているテスト用の広告だけを出す（収益にならない）。本番の広告を出すのは、書き出しに -liveads を付けた公開用のバージョンだけ
+/// （POITTO_LIVEADS）。自分たちで本番の広告を押したり見続けたりすると AdMob が止められるので、確認にはテスト用のバージョンを使う。
 /// アプリの ID は Assets/GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset。iPhone の本番の ID は、まだ作っていない。
 /// Unity エディタと自動テスト、耐久テスト用のアプリでは、本物の広告は呼ばずに Fake で代わりをする。
 /// </summary>

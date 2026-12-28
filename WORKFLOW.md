@@ -247,7 +247,7 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 - [x] ゲームオーバー判定: 投げて 1 秒後から数え、越えた時間の合計 1.5 秒で終了（一瞬の押し戻しで帳消しにしない）。越えている間はラインが点滅
 - [x] 奥へ寄せる力（`InputHandler.PullDegrees` = 10°、お菓子の摩擦 0）と、小さいお菓子を約 1.4 倍（大きいケーキは控えめ）。ケーキ側から詰まるスイカゲーム寄りの動き。ボット計測: 狙う 145 投 / 適当 92 投
 - [x] バランス計測: `BalanceSim.Run -sim "名前:傾き:摩擦:大きさ:奥の壁" -simGames 4` でボットに遊ばせて比べる
-- [x] 実機の耐久テスト: `IosBuild.Export` に `-autoplay` を付けて書き出すと、自動で投げ続けてメモリなどを記録する版になる（`AutoPlay.cs`）
+- [x] 実機の耐久テスト: `IosBuild.Export` に `-autoplay` を付けて書き出すと、自動で投げ続けてメモリなどを記録するバージョンになる（`AutoPlay.cs`）
 - [x] 投げ方: 上下で「すべる〜高く飛ぶ」、左右は端に寄せるほど外向き
 - [x] ぶつかったときの跳ね飛びを抑える（`SweetController.Calm`）
 - [x] 注文をこなすステージ制（最初の 5 ステージ + エンドレス）。内容は `Stages.cs`、流れと画面は `StageFlow.cs`。注文の品は合成できた瞬間に届き、投げた数で星 1〜3
@@ -313,8 +313,8 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
 - [x] 広告（`Ads.cs`、Google AdMob のリワード広告。2026-12-28 からテスト用の広告で）: 使うのは「もうちょっと！」だけ。無料の 3 回を使い切った日に、最後まで見ると続けられる。勝手に出る広告（バナーや全画面）は入れない
   - 広告の読みこみは、その日の無料分を使い切るまで始めない（`Ads.Prepare`）。ただし、部品そのものはアプリを開いただけで自分の設定ファイルを作る（iPhone の実機で確認）ので、プライバシーの答えは「いつも入っている」ものとして書く。広告が用意できていなければ、何も聞かずにいつもの結果へ。途中で閉じたら、わけを伝えて、次の広告が届くともう一度えらべる。広告の側の都合で出せなかったときは、見たのと同じに続ける
   - 内容は「だれが見てもよい」（G）だけにしぼってある。音楽と効果音を両方切っている人には、広告も音なし
-  - **本番の広告が出るのは、Android の書き出しに `-liveads` を付けた版だけ**（`POITTO_LIVEADS`）。付けなければ Google のテスト用の広告。ログの `[AndroidBuild]` に「広告=本番」か「広告=テスト用」と出る。Android の ID（アプリと `continue_android`）は 2026-12-28 に入れて、仮想端末で広告が出ることを確認ずみ（仮想端末は自動でテスト扱い）。iPhone の本番の ID は、まだ作っていない（Apple の登録のあと。`Ads.cs` と `GoogleMobileAdsSettings.asset` に入れる）
-  - **本番の版で、自分たちの広告を押したり見続けたりしない**（AdMob が止められる）。実機で確かめるときは、AdMob の「設定 → テスト デバイス」に端末を登録してから
+  - **本番の広告が出るのは、Android の書き出しに `-liveads` を付けたバージョンだけ**（`POITTO_LIVEADS`）。付けなければ Google のテスト用の広告。ログの `[AndroidBuild]` に「広告=本番」か「広告=テスト用」と出る。Android の ID（アプリと `continue_android`）は 2026-12-28 に入れて、仮想端末で広告が出ることを確認ずみ（仮想端末は自動でテスト扱い）。iPhone の本番の ID は、まだ作っていない（Apple の登録のあと。`Ads.cs` と `GoogleMobileAdsSettings.asset` に入れる）
+  - **本番の広告が入ったバージョンで、自分たちの広告を押したり見続けたりしない**（AdMob が止められる）。実機で確かめるときは、AdMob の「設定 → テスト デバイス」に端末を登録してから
   - 広告の内容は G（だれが見てもよい）のまま広げない。アプリのレーティングが「全年齢」なので、それより上の広告を出すと Google Play の決まりに反する。対象は 13 歳以上なので、子ども向けの扱い（`AgeRestrictedTreatment`）は付けない。ヨーロッパなどでも配るなら、同意の画面（UMP）が要る。iPhone で追跡の許可（ATT）を聞くかどうかも、出すときに決める
   - プラグインは `Packages/manifest.json` の `com.google.ads.mobile`（配布元は OpenUPM。Google の説明書どおり）。Android はビルドのときに Gradle の設定（`Assets/Plugins/Android/`）が自動で書きかわり、iPhone は Xcode が Swift パッケージとして取りに行くので、どちらもはじめのビルドにはネットが要る
   - 本物のテスト広告での確認は、ビルドに `-adtrial` を付ける（`AdTrial.cs`。1 投で失敗して広告のボタンを自分で押す。無音。経過はログの `[AdTrial]` と `[Ads]`）。iPhone のシミュレーター用は `IosBuild.Export` に `-iosSimulator` も付ける
@@ -380,13 +380,15 @@ Unity の診断データの送信は切ってある（`UnityConnectSettings.asse
   - [x] アイコン: `python3 ArtSource/scripts/generate_icon.py`（案は 3 つ。`CHOICE` で選ぶ）→ Unity で `AppIcon.Apply`
   - [x] ホーム画面の名前は「ぽいっと！ｽｲｰﾂ」（スイーツは半角カタカナ。全部全角だと iPhone で「スイ…」と切れる。これなら幅の狭い iPhone SE でも入る。Android の標準的なホーム画面では「ぽいっと…」と切れる）。変えるときは ProjectSettings の productName。ストアに載せる名前は別に決められるので、そちらは全角でよい
 - [x] Google Play 用のファイル（.aab）: 環境変数 `POITTO_KEY_DIR` に鍵のフォルダを渡して `AndroidBuild.Export` に `-androidOut …/PoittoSweets.aab -versionCode 番号`。番号は、アップロードするたびに前回より大きくする（2026-12-26 に 2 まで作成）。対応は Android 7（SDK 24）以降。Google Play の自動保護が 24 以上を求めるため。鍵とパスワードはリポジトリの外で保管する。書き出したあとの `Library/Bee` にはパスワードが残るので、人に渡すときは消す
-- [ ] Google Play の内部テスト（Play Console → テストとリリース → テスト → 内部テスト。パッケージ名は `com.stellacreate.poittosweets`）。確認用の版が入った端末では、先にアプリを消してから入れる（署名が違うと上書きできない）
+- [ ] Google Play の内部テスト（Play Console → テストとリリース → テスト → 内部テスト。パッケージ名は `com.stellacreate.poittosweets`）。確認用のバージョンが入った端末では、先にアプリを消してから入れる（署名が違うと上書きできない）
 - [ ] TestFlight（Apple Developer Program への登録が必要）
 - [x] プライバシーポリシー: https://stella-create.co.jp/poitto-sweets/privacy/ で公開ずみ（2026-12-28 に確認）。元は `Store/site/poitto-sweets/`、アプリの中のリンクは `About.PolicyUrl`。内容を直したら、サイトのほうも置きかえる
 - [ ] 公開の順番: 本番の広告 ID を入れて Google Play で公開 → AdMob でストアのアプリとつなぐ → 会社のサイトに app-ads.txt（2026-12-28 に設置ずみ）→ AdMob の審査（ふつう 2〜3 日。そのあいだは広告が出にくいことがある）。**内部テストや限定公開のアプリは AdMob につなげない**ので、広告の審査は公開したあとになる
+- [x] 公開用の .aab（1.0.0、番号 8、`-liveads` つき。2026-12-28）。仮想端末で起動・「このアプリについて」・ステージ 1 のクリアまで確認ずみ
+- [ ] 製品版の公開（Play Console → テストとリリース → 製品版）: 国は日本だけ → 新しいリリース → 「公開の概要」の「審査に送信」。審査は数時間〜7 日ほど。**はじめての公開では「管理対象の公開」が使えず、審査に通るとそのまま公開される**
 - [x] 対象年齢: 13 歳以上（2026-12-28 に決定）。広告は通常のもの。「子どもの興味を引く」と断られたときの手順は `Store/Google_Playの答え方.md`
 - [x] 文章の書き方: ゲーム内もストアも、ふだん使う漢字まじりで、単語ごとに空白を入れない。猫のことばの「〜にゃ」は残す
-- [x] 「このアプリについて」（`About.cs`。タイトルの左上の i）: 版の番号・プライバシーポリシー・フォントと広告の部品の権利表示。ライセンスの全文は `Assets/StreamingAssets/Licenses`
+- [x] 「このアプリについて」（`About.cs`。タイトルの左上の i）: バージョンの番号・プライバシーポリシー・フォントと広告の部品の権利表示。ライセンスの全文は `Assets/StreamingAssets/Licenses`
 - [ ] 最終テストプレイ（家族・友人など第三者 2 人以上に触ってもらい、チュートリアルなしで投げ方が分かるか確認）
 - [ ] ストア申請
 

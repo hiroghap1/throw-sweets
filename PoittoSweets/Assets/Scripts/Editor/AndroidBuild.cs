@@ -6,7 +6,7 @@ using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 /// <summary>
-/// Android 版を書き出す。拡張子が .apk なら端末へ直接入れる確認用、.aab なら Google Play 提出用。
+/// Android のアプリを書き出す。拡張子が .apk なら端末へ直接入れる確認用、.aab なら Google Play 提出用。
 ///   Unity -batchmode -projectPath PoittoSweets -buildTarget Android -executeMethod AndroidBuild.Export -androidOut /path/PoittoSweets.apk -quit
 /// 鍵を渡さなければ、Unity の確認用の鍵で署名される（端末での確認はできるが、Google Play には出せない）。
 /// Google Play 提出用は、環境変数 POITTO_KEY_DIR に鍵のフォルダ（poittosweets-upload.keystore と パスワード.txt）を渡し、
@@ -25,12 +25,12 @@ public static class AndroidBuild
         }
 
         string[] args = Environment.GetCommandLineArgs();
-        if (About.PolicyUrl == "") Debug.LogWarning("[AndroidBuild] プライバシーポリシーの URL が空です（About.PolicyUrl）。公開する版では入れてください");
+        if (About.PolicyUrl == "") Debug.LogWarning("[AndroidBuild] プライバシーポリシーの URL が空です（About.PolicyUrl）。公開するバージョンでは入れてください");
         int i = Array.IndexOf(args, "-androidOut");
         string path = i >= 0 ? args[i + 1] : "Builds/PoittoSweets.apk";
         bool autoplay = Array.IndexOf(args, "-autoplay") >= 0; // 耐久テスト用（AutoPlay.cs）
         bool adtrial = Array.IndexOf(args, "-adtrial") >= 0;   // 広告の確認用（AdTrial.cs）
-        bool liveads = Array.IndexOf(args, "-liveads") >= 0;   // 本番の広告。公開用の版だけに付ける（Ads.cs）
+        bool liveads = Array.IndexOf(args, "-liveads") >= 0;   // 本番の広告。公開用のバージョンだけに付ける（Ads.cs）
         EditorUserBuildSettings.buildAppBundle = path.EndsWith(".aab", StringComparison.OrdinalIgnoreCase);
         int v = Array.IndexOf(args, "-versionCode");
         if (v >= 0) PlayerSettings.Android.bundleVersionCode = int.Parse(args[v + 1]);
