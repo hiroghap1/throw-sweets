@@ -17,7 +17,7 @@ public class TimeAttack : MonoBehaviour
 
     public const int Seconds = 180, Hurry = 10;
     /// <summary>銅・銀・金のメダルに届く点</summary>
-    public static readonly int[] Goals = { 2000, 4000, 7000 };
+    public static readonly int[] Goals = { 2000, 5000, 8000 };
     public static readonly string[] MedalNames = { "銅メダル", "銀メダル", "金メダル" };
 
     public const string Title = "タイムアタック", Rule = "3分で何点\nとれるかな？", TimeUp = "タイムアップ！", Hidden = "タイムアタック中は\nお菓子を隠しています", Perfect = "金メダル、おめでとう！";
@@ -26,10 +26,10 @@ public class TimeAttack : MonoBehaviour
     public static string AllWords => Title + Rule + TimeUp + Hidden + Perfect + Ready + Go + Minutes + Soon + Stop + Next(0, 0) + string.Concat(MedalNames);
 
     public static bool On => StageFlow.Current == StageFlow.Timed;
-    public static int Best => Progress.Load("best_time");
+    public static int Best => Progress.Load("best_timed");
     public static void SaveBest(int score)
     {
-        if (score > Best) Progress.Save("best_time", score);
+        if (score > Best) Progress.Save("best_timed", score);
     }
 
     /// <summary>もらえるメダルの数（0 = なし、1 = 銅、2 = 銀、3 = 金）</summary>
@@ -50,8 +50,10 @@ public class TimeAttack : MonoBehaviour
     public Image[] resultMedals;
     public TextMeshProUGUI[] resultGoals;
 
-    [Tooltip("投げてから次のお菓子が出るまで。急ぐ遊びなので、ふだん（0.9 秒）より短い")]
-    public float respawnDelay = 0.6f;
+    [Tooltip("投げてから次のお菓子が出るまで。待つ間にねらえるように、ふだん（0.9 秒）より短い")]
+    public float respawnDelay = 0.35f;
+    [Tooltip("前に投げてから、次に投げられるまで。これが無いと、ねらわずに連打するのがいちばん強くなる")]
+    public float throwInterval = 1.5f;
 
     /// <summary>残りの秒数</summary>
     public float Left { get; private set; } = Seconds;
@@ -65,7 +67,7 @@ public class TimeAttack : MonoBehaviour
 
     private int lastSecond = Seconds, medals;
     private float closedAt;
-    private bool hidden;
+    private bool hidden, ready;
     private Renderer[] covered;
 
     private void Awake() => Instance = this;
@@ -77,6 +79,7 @@ public class TimeAttack : MonoBehaviour
         resultRow.SetActive(false);
         if (!On) return;
         spawner.respawnDelay = respawnDelay;
+        spawner.throwInterval = throwInterval;
         Cat = Random.Range(0, Stages.CatNames.Length);
         flow.cat.Set(Cat, CatView.Mood.Wait);
         GetComponent<SafeAreaTop>().Move(GameManager.Instance.comboText.rectTransform, new Vector2(30f, -290f)); // 猫がいるので、倍率はその下に出す
@@ -98,6 +101,11 @@ public class TimeAttack : MonoBehaviour
         if (PauseMenu.IsPaused || GameManager.Instance.IsGameOver || flow.Used == 0) return;
 
         ShowMedals();
+        if (spawner.Ready != ready)
+        {
+            ready = spawner.Ready;
+            if (ready && spawner.Current != null) spawner.Current.GetComponentInChildren<SweetFace>().Pop(); // 投げられるようになった合図
+        }
         if (Closed)
         {
             float quiet = Time.time - Mathf.Max(closedAt, flow.LastAction);

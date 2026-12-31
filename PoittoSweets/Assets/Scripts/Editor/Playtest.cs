@@ -794,6 +794,46 @@ public static class Playtest
             yield return Frames(2);
             Must($"再開で戻る（{Shown()} 個）", Shown() >= sweets && spawner.nextCard.gameObject.activeSelf);
 
+            // 本物の指の動き: 早く離しても、間が来るまで飛ばない。出る前から触り始めても、ねらえる
+            // 裏で動く Unity は画面が手前に無いので、そのままだと入力が捨てられる
+            var inputs = UnityEngine.InputSystem.InputSystem.settings;
+            var (wasBack, wasEditor) = (inputs.backgroundBehavior, inputs.editorInputBehaviorInPlayMode);
+            inputs.backgroundBehavior = UnityEngine.InputSystem.InputSettings.BackgroundBehavior.IgnoreFocus;
+            inputs.editorInputBehaviorInPlayMode = UnityEngine.InputSystem.InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var mouse = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Mouse>();
+            mouse.MakeCurrent();
+            Vector2 finger = Vector2.zero;
+            void Finger(Vector2 point, bool down)
+            {
+                var state = new UnityEngine.InputSystem.LowLevel.MouseState { position = point, delta = down && mouse.leftButton.isPressed ? point - finger : Vector2.zero }.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left, down);
+                finger = point;
+                UnityEngine.InputSystem.InputSystem.QueueStateEvent(mouse, state);
+            }
+            while (spawner.Current == null || !spawner.Ready) yield return null;
+            var touch = new Vector2(Screen.width * 0.5f, Screen.height * 0.25f);
+            var gaps = new System.Collections.Generic.List<float>();
+            float last = -1f;
+            for (int i = 0; i < 4; i++)
+            {
+                int used = StageFlow.Instance.Used;
+                float aim = input.Aim;
+                Finger(touch, true);
+                yield return Frames(3);
+                Finger(touch + Vector2.right * (Screen.width * (i % 2 == 0 ? 0.2f : -0.2f)), true);
+                yield return Frames(3);
+                bool moved = Mathf.Abs(input.Aim - aim) > 0.1f, empty = spawner.Current == null;
+                for (int f = 0; f < 60 && spawner.Current == null; f++) yield return null;
+                yield return null;
+                Finger(touch, false);
+                for (int f = 0; f < 200 && StageFlow.Instance.Used == used; f++) yield return null;
+                if (last > 0f) gaps.Add(Time.time - last);
+                last = Time.time;
+                if (!moved || StageFlow.Instance.Used != used + 1) Debug.LogError($"[Playtest] 指で投げられない: ねらえた={moved} 手元が空のうちに触った={empty} 投げた={StageFlow.Instance.Used - used}");
+            }
+            Must($"急いで投げても {TimeAttack.Instance.throwInterval} 秒の間があく（{string.Join(" ", gaps.Select(g => g.ToString("0.00")))}）", gaps.All(g => g >= TimeAttack.Instance.throwInterval - 0.02f && g < TimeAttack.Instance.throwInterval + 0.1f));
+            UnityEngine.InputSystem.InputSystem.RemoveDevice(mouse);
+            (inputs.backgroundBehavior, inputs.editorInputBehaviorInPlayMode) = (wasBack, wasEditor);
+
             gm.AddScore(Mathf.Max(0, TimeAttack.Goals[0] - gm.Score));
             yield return Frames(70);
             Must("銅メダルに色がつく", StageFlow.Instance.liveStars[0].sprite == timed.medalOn[0] && StageFlow.Instance.liveStars[1].sprite == timed.medalOff);

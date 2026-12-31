@@ -9,6 +9,11 @@ public class SweetSpawner : MonoBehaviour
     [Tooltip("ティア昇順（1〜11）")]
     public SweetData[] tiers;
     public float respawnDelay = 0.9f;
+    [Tooltip("前に投げてから、次に投げられるまでの最短の秒数（0 = 手元に出たらすぐ）。タイムアタックで使う")]
+    public float throwInterval;
+    /// <summary>もう投げられる</summary>
+    public bool Ready => Time.time - lastThrow >= throwInterval;
+    private float lastThrow = float.MinValue;
 
     public SweetController Current { get; private set; }
     public SweetData NextData { get; private set; }
@@ -196,6 +201,7 @@ public class SweetSpawner : MonoBehaviour
         Current.OnLaunched(true);
         SoundPlayer.Throw(Current.data.radius);
         Current = null;
+        lastThrow = Time.time;
         if (StageFlow.Instance != null) StageFlow.Instance.OnThrown();
 
         StartCoroutine(Respawn());

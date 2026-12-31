@@ -45,6 +45,7 @@ public class InputHandler : MonoBehaviour
     public bool Dragging => dragging;
 
     private bool dragging;
+    private bool released; // 指を離した。まだ投げられないとき（SweetSpawner.Ready）は、投げられるようになったら飛んでいく
     private SweetController guided; // ガイドを出しているお菓子と、その絵の高さ
     private float guidedTop;
     private readonly List<Vector3> path = new();
@@ -67,7 +68,7 @@ public class InputHandler : MonoBehaviour
         bool hasSweet = spawner.Current != null;
         SetGuideVisible(hasSweet && !StageFlow.Instance.encore.Busy && !PauseMenu.IsPaused); // ポーズのパネルより手前に描かれるので、消しておく
 
-        if (PauseMenu.IsPaused || StageFlow.Instance.encore.Busy) dragging = false;
+        if (PauseMenu.IsPaused || StageFlow.Instance.encore.Busy) dragging = released = false;
         else ReadPointer(hasSweet);
 
         if (spawner.Current != null)
@@ -87,10 +88,14 @@ public class InputHandler : MonoBehaviour
     private void ReadPointer(bool hasSweet)
     {
         var pointer = Pointer.current;
-        if (pointer == null || !hasSweet) return;
+        if (pointer == null || (!hasSweet && !TimeAttack.On)) return; // タイムアタックでは、次のお菓子が出る前から、ねらい始められる
 
         Vector2 position = pointer.position.ReadValue();
-        if (pointer.press.wasPressedThisFrame) dragging = !PauseMenu.IsOverButton(position);
+        if (pointer.press.wasPressedThisFrame)
+        {
+            dragging = !PauseMenu.IsOverButton(position);
+            if (dragging) released = false; // 飛んでいく前に触れば、ねらい直せる
+        }
 
         if (dragging && pointer.press.isPressed)
         {
@@ -102,6 +107,11 @@ public class InputHandler : MonoBehaviour
         if (dragging && pointer.press.wasReleasedThisFrame)
         {
             dragging = false;
+            released = hasSweet;
+        }
+        if (released && hasSweet && spawner.Ready)
+        {
+            released = false;
             PlaceLauncher();
             spawner.Throw(ThrowVelocity(spawner.Current.data.radius));
         }

@@ -24,7 +24,7 @@ using UnityEngine.SceneManagement;
 /// どの測り方でも、チョコのお菓子ができた数を「[Choco]」の行に出す（チョコの箱の量を決めるため）。
 /// -simPartner を付けると、パートナーモードを猫ごとに -simGames 回ずつ遊ぶ（-simSkill 0,0.5,1 = ねらって投げる割合、-simOnly 0,1 = 猫）。
 /// -simTimed を付けると、タイムアタックを -simGames 回ずつ遊び、3 分の得点を出す（メダルの点を決めるため）。
-/// -simWait 1.2,0.7 = お菓子が手元に出てから投げるまでの秒数、-simSkill 0.5,1 = ねらって投げる割合、-simKinds 1,2 = ボット。
+/// -simWait 1.2,0.7 = お菓子が手元に出てから投げるまでの秒数、-simInterval 1.5 = 投げる間隔の下限、-simSkill 0.5,1 = ねらって投げる割合、-simKinds 1,2 = ボット。
 /// 傾き・摩擦を負の値にする（大きさと壁は省く）と、いまのゲームの設定のまま測る。
 /// </summary>
 public static class BalanceSim
@@ -211,6 +211,7 @@ public static class BalanceSim
                             SceneManager.LoadScene(0);
                             yield return null;
                             yield return null;
+                            if (Arg("-simInterval") is { } interval) FindFirstObjectByType<SweetSpawner>().throwInterval = float.Parse(interval, CultureInfo.InvariantCulture);
                             yield return Game(true, -1f, new List<float[]>());
                             scores.Add(GameManager.Instance.Score);
                             throws.Add(StageFlow.Instance.Used);
@@ -312,7 +313,7 @@ public static class BalanceSim
 
                 if (input.spawner.Current == null) { wait = 0f; continue; }
                 wait += Time.deltaTime;
-                if (wait < pace) continue;
+                if (wait < pace || !input.spawner.Ready) continue;
                 if (expert) ShotOracle.Aim(input);
                 else if (smart && (skill >= 1f || UnityEngine.Random.value < skill)) Aim(input); else input.SetAim(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.value);
                 input.PlaceLauncher();
