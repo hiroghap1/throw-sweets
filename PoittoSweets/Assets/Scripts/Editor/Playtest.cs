@@ -9,7 +9,7 @@ using UnityEngine;
 /// <summary>
 /// 自動テストプレイ。Play モードで実際に投げ、途中経過の画面と、画面外・壁抜けの有無を記録する。
 ///   Unity -batchmode -projectPath PoittoSweets -executeMethod Playtest.Run -playtestOut /path/dir （-quit は付けない）
-///   -playtestOnly title を足すと、タイトル・あそびかた・ステージ 1 のお手本だけを確かめる（ほかに zukan / result / finale / toys）
+///   -playtestOnly title を足すと、タイトル・あそびかた・ステージ 1 のお手本だけを確かめる（ほかに zukan / result / finale / toys / timed など）
 /// </summary>
 public static class Playtest
 {
@@ -200,6 +200,13 @@ public static class Playtest
                 EditorApplication.Exit(0);
                 yield break;
             }
+            if (Arg("-playtestOnly") == "timed")
+            {
+                DontDestroyOnLoad(gameObject);
+                yield return CheckTimeAttack(dir);
+                EditorApplication.Exit(0);
+                yield break;
+            }
             yield return CheckPause(dir);
             yield return CheckEffect(dir);
             yield return CheckThrows(dir, input, spawner);
@@ -276,6 +283,7 @@ public static class Playtest
             yield return CheckPlate(dir);
             yield return CheckToys(dir);
             yield return CheckScore(dir);
+            yield return CheckTimeAttack(dir);
             yield return CheckFinale(dir);
             yield return CheckTouch(dir);
             yield return CheckResults(dir);
@@ -717,6 +725,138 @@ public static class Playtest
         }
 
         // 得点は 1 つずつ数え上がる。途中でまた増えても、戻らずに続きから
+        // タイムアタック: 入口 → 最初の 1 投で時計が動く → ポーズで止まり、お菓子が隠れる → 残り 10 秒 → 時間切れ → メダル
+        private static IEnumerator CheckTimeAttack(string dir)
+        {
+            void Must(string what, bool ok)
+            {
+                Debug.Log($"[Playtest] タイムアタック: {what}={ok}");
+                if (!ok) Debug.LogError($"[Playtest] タイムアタックがおかしい: {what}");
+            }
+            static int Shown() => SweetController.All.Count(s => s.GetComponentsInChildren<Renderer>().Any(r => r.enabled));
+            var left = typeof(TimeAttack).GetProperty("Left");
+            int endless = Progress.Best;
+            Items.Give(Items.Kind.Rainbow);
+            Items.Give(Items.Kind.Paw);
+            Items.Give(Items.Kind.Swap);
+            StageFlow.Instance.ToSelect();
+            yield return Frames(30);
+            yield return Shot(Path.Combine(dir, "timed_select.png"), 1080, 1920);
+            yield return Click("FreePlay");
+            yield return Frames(30);
+            yield return Shot(Path.Combine(dir, "timed_modes.png"), 1080, 1920);
+            FindFirstObjectByType<PauseMenu>().Back();
+            Must("「戻る」で選択画面に戻る", !StageFlow.Instance.modes.panel.activeSelf && StageFlow.Current == StageFlow.Select);
+            yield return Click("FreePlay");
+            yield return Frames(30);
+            yield return Click("ModeClose");
+            Must("× で閉じる", !StageFlow.Instance.modes.panel.activeSelf);
+            yield return Click("FreePlay");
+            yield return Frames(30);
+            yield return Click("TimeAttack");
+            yield return Frames(60);
+            Must("始まった", StageFlow.Current == StageFlow.Timed && !StageFlow.Instance.modes.panel.activeSelf);
+            var timed = TimeAttack.Instance;
+            var gm = GameManager.Instance;
+            var input = FindFirstObjectByType<InputHandler>();
+            var spawner = input.spawner;
+            Must("投げるまで時計は動かない", timed.Left == TimeAttack.Seconds && StageFlow.Instance.throwsText.text == "3:00");
+            Must("アイテムは出ない", StageFlow.Instance.items.buttons.All(b => !b.root.activeSelf) && spawner.swapText.text == "×3");
+            yield return Shot(Path.Combine(dir, "timed_start.png"), 1080, 1920);
+            float began = -1f;
+            IEnumerator Throw(int count)
+            {
+                for (int i = 0; i < count && !gm.IsGameOver && !timed.Closed; i++)
+                {
+                    while (spawner.Current == null && !gm.IsGameOver && !timed.Closed) yield return null;
+                    if (spawner.Current == null) yield break;
+                    ShotOracle.Aim(input);
+                    input.PlaceLauncher();
+                    spawner.Throw(input.ThrowVelocity(spawner.Current.data.radius));
+                    if (began < 0f) began = Time.time;
+                    yield return Frames(30);
+                }
+            }
+            yield return Throw(1);
+            yield return Shot(Path.Combine(dir, "timed_go.png"), 1080, 1920);
+            yield return Throw(17);
+            Must($"時計が合っている（{Time.time - began:0.00} 秒 / {timed.Elapsed:0.00} 秒）", Mathf.Abs(Time.time - began - timed.Elapsed) < 0.1f);
+            yield return Shot(Path.Combine(dir, "timed_play.png"), 1080, 1920);
+
+            int sweets = Shown();
+            yield return Click("PauseButton");
+            yield return null;
+            float before = timed.Left;
+            yield return Frames(30);
+            Must($"ポーズで止まり、お菓子が隠れる（{sweets} → {Shown()} 個）", timed.Left == before && Shown() == 0 && sweets > 1 && !spawner.nextCard.gameObject.activeSelf);
+            yield return Shot(Path.Combine(dir, "timed_pause.png"), 1080, 1920);
+            yield return Click("ResumeButton");
+            yield return Frames(2);
+            Must($"再開で戻る（{Shown()} 個）", Shown() >= sweets && spawner.nextCard.gameObject.activeSelf);
+
+            gm.AddScore(Mathf.Max(0, TimeAttack.Goals[0] - gm.Score));
+            yield return Frames(70);
+            Must("銅メダルに色がつく", StageFlow.Instance.liveStars[0].sprite == timed.medalOn[0] && StageFlow.Instance.liveStars[1].sprite == timed.medalOff);
+            foreach (var (at, name) in new[] { (61f, "evening"), (31f, "night") })
+            {
+                left.SetValue(timed, at);
+                yield return Throw(4);
+                yield return Shot(Path.Combine(dir, $"timed_{name}.png"), 1080, 1920);
+            }
+
+            int ticks = SoundPlayer.TickCount, bells = SoundPlayer.TimeUpCount, sad = SoundPlayer.GameOverCount;
+            left.SetValue(timed, 11f);
+            for (int f = 0; f < 900 && timed.Left > 0f; f++)
+            {
+                if (f % 70 == 0 && spawner.Current != null)
+                {
+                    ShotOracle.Aim(input);
+                    input.PlaceLauncher();
+                    spawner.Throw(input.ThrowVelocity(spawner.Current.data.radius));
+                }
+                if (Mathf.Abs(timed.Left - 8.7f) < 0.009f) yield return Shot(Path.Combine(dir, "timed_count9.png"), 1080, 1920);
+                if (Mathf.Abs(timed.Left - 2.7f) < 0.009f)
+                {
+                    Debug.Log($"[Playtest] タイムアタック: 残り 3 秒 {Music.State}");
+                    yield return Shot(Path.Combine(dir, "timed_count3.png"), 1080, 1920);
+                }
+                yield return null;
+            }
+            yield return Frames(5);
+            Must($"時計の音 {SoundPlayer.TickCount - ticks} 回、ベル {SoundPlayer.TimeUpCount - bells} 回", SoundPlayer.TickCount - ticks == 10 && SoundPlayer.TimeUpCount - bells == 1);
+            Must("時間が来たら、手元のお菓子がなくなる", timed.Closed && !gm.IsGameOver && spawner.Current == null);
+            yield return Shot(Path.Combine(dir, "timed_stop.png"), 1080, 1920);
+            float closed = Time.time;
+            while (!gm.IsGameOver) yield return null;
+            Must($"落ち着いてから終わる（{Time.time - closed:0.0} 秒）、残念な音は鳴らない", spawner.Current == null && Time.time - closed is > 1f and < 7.5f && SoundPlayer.GameOverCount == sad);
+            int score = gm.Score;
+            yield return Frames(260);
+            Must($"記録 {TimeAttack.Best:N0}", TimeAttack.Best == score && StageFlow.Instance.resultScore.text == score.ToString("N0") && StageFlow.Instance.resultInfo.text == "新記録！");
+            yield return Shot(Path.Combine(dir, "timed_result.png"), 1080, 1920);
+
+            yield return Click("ResultRetryButton");
+            yield return Frames(40);
+            Must("もう一度で 3 分に戻る", StageFlow.Current == StageFlow.Timed && TimeAttack.Instance.Left == TimeAttack.Seconds && GameManager.Instance.Score == 0);
+            foreach (var (points, name) in new[] { (30, "low"), (TimeAttack.Goals[2] + 500, "gold") })
+            {
+                GameManager.Instance.AddScore(points);
+                GameManager.Instance.End(false, Words.Overflow);
+                yield return Frames(300);
+                yield return Shot(Path.Combine(dir, $"timed_{name}.png"), 1080, 1920);
+                if (points == 30) StageFlow.Instance.Retry();
+                yield return Frames(30);
+            }
+            Must("ベストは下がらない", TimeAttack.Best == Mathf.Max(score, TimeAttack.Goals[2] + 500) && Progress.Best == endless);
+            yield return Click("ResultStagesButton");
+            yield return Frames(30);
+            yield return Click("FreePlay");
+            yield return Frames(30);
+            yield return Shot(Path.Combine(dir, "timed_modes_best.png"), 1080, 1920);
+            yield return Click("Endless");
+            yield return Frames(30);
+            Must("エンドレスも始まる", StageFlow.Current == StageFlow.Endless && GameManager.Instance.scoreText.gameObject.activeSelf && !StageFlow.Instance.throwsCard.activeSelf && !StageFlow.Instance.cat.gameObject.activeSelf);
+        }
+
         private static IEnumerator CheckScore(string dir)
         {
             StageFlow.Instance.Play(StageFlow.Endless);

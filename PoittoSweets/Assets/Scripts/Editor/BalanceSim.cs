@@ -23,6 +23,8 @@ using UnityEngine.SceneManagement;
 /// 29〜35 はバレンタインの週（2027 年 2 月 8 日〜）、36 は猫の日。
 /// どの測り方でも、チョコのお菓子ができた数を「[Choco]」の行に出す（チョコの箱の量を決めるため）。
 /// -simPartner を付けると、パートナーモードを猫ごとに -simGames 回ずつ遊ぶ（-simSkill 0,0.5,1 = ねらって投げる割合、-simOnly 0,1 = 猫）。
+/// -simTimed を付けると、タイムアタックを -simGames 回ずつ遊び、3 分の得点を出す（メダルの点を決めるため）。
+/// -simWait 1.2,0.7 = お菓子が手元に出てから投げるまでの秒数、-simSkill 0.5,1 = ねらって投げる割合、-simKinds 1,2 = ボット。
 /// 傾き・摩擦を負の値にする（大きさと壁は省く）と、いまのゲームの設定のまま測る。
 /// </summary>
 public static class BalanceSim
@@ -35,6 +37,7 @@ public static class BalanceSim
     }
 
     private static bool HasPartner => Array.IndexOf(Environment.GetCommandLineArgs(), "-simPartner") >= 0;
+    private static bool HasTimed => Array.IndexOf(Environment.GetCommandLineArgs(), "-simTimed") >= 0;
     private static bool HasDaily => Array.IndexOf(Environment.GetCommandLineArgs(), "-simDaily") >= 0;
     private static bool HasStages => HasDaily || Array.IndexOf(Environment.GetCommandLineArgs(), "-simStages") >= 0;
 
@@ -47,7 +50,7 @@ public static class BalanceSim
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
     {
-        if (!Application.isBatchMode || (Arg("-sim") == null && !HasStages && !HasPartner)) return;
+        if (!Application.isBatchMode || (Arg("-sim") == null && !HasStages && !HasPartner && !HasTimed)) return;
         StageFlow.Current = StageFlow.Endless;
         UnityEngine.Object.DontDestroyOnLoad(new GameObject("__BalanceSim").AddComponent<Runner>());
     }
@@ -98,9 +101,9 @@ public static class BalanceSim
         {
             Time.captureDeltaTime = 1f / 60f;
             int games = int.Parse(Arg("-simGames") ?? "4");
-            if (HasPartner || HasStages)
+            if (HasPartner || HasStages || HasTimed)
             {
-                yield return HasPartner ? RunPartner(games) : RunStages(games);
+                yield return HasTimed ? RunTimed(games) : HasPartner ? RunPartner(games) : RunStages(games);
                 EditorApplication.Exit(0);
                 yield break;
             }
@@ -143,6 +146,7 @@ public static class BalanceSim
             EditorApplication.Exit(0);
         }
 
+        private float pace = 0.6f; // 手元に出てから投げるまでの秒数
         private float skill = 1f; // ねらって投げる割合（残りは、でたらめ）
 
         private IEnumerator RunPartner(int games)
@@ -184,6 +188,39 @@ public static class BalanceSim
                               $"間に合った割合 1〜5つめ={Rate(log.Where(l => l.nth < 5))} 6〜10={Rate(log.Where(l => l.nth is >= 5 and < 10))} 11〜20={Rate(log.Where(l => l.nth is >= 10 and < 20))} 21〜={Rate(log.Where(l => l.nth >= 20))} / " +
                               string.Join(" ", Enumerable.Range(3, 7).Select(t => $"T{t}={Rate(log.Where(l => l.tier == t))}")));
                 }
+        }
+
+        // タイムアタックの得点。人の速さに近づけるため、投げるまでの秒数を変えて測る
+        private IEnumerator RunTimed(int games)
+        {
+            static float[] Numbers(string name, string fallback) => (Arg(name) ?? fallback).Split(',').Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+            foreach (float kind in Numbers("-simKinds", "1,2"))
+                foreach (float s in kind == 2 ? new[] { 1f } : Numbers("-simSkill", "0.5,1"))
+                    foreach (float w in Numbers("-simWait", "1.4,0.8"))
+                    {
+                        expert = kind == 2;
+                        skill = s;
+                        pace = w;
+                        var scores = new List<int>();
+                        var throws = new List<int>();
+                        int line = 0, parties = 0;
+                        for (int g = 0; g < games; g++)
+                        {
+                            UnityEngine.Random.InitState(1300 + g + int.Parse(Arg("-simFrom") ?? "0"));
+                            StageFlow.Current = StageFlow.Timed;
+                            SceneManager.LoadScene(0);
+                            yield return null;
+                            yield return null;
+                            yield return Game(true, -1f, new List<float[]>());
+                            scores.Add(GameManager.Instance.Score);
+                            throws.Add(StageFlow.Instance.Used);
+                            parties += MergeSystem.Instance.Parties;
+                            if (!TimeAttack.Instance.Closed) line++;
+                        }
+                        Debug.Log($"[Raw] timed {kind} {s} {w} {string.Join(",", scores)}");
+                        scores.Sort();
+                        Debug.Log($"[Sim] タイムアタック {KindNames[(int)kind]} ねらう割合={s:0.0} 待ち={w:0.0}秒: 得点 最低={scores[0]} 25%={scores[games / 4]} 中央={scores[games / 2]} 75%={scores[games * 3 / 4]} 最高={scores[^1]} 投げ={throws.Average():0} ライン越え={line}/{games} パーティー={parties}");
+                    }
         }
 
         private IEnumerator RunStages(int games)
@@ -275,7 +312,7 @@ public static class BalanceSim
 
                 if (input.spawner.Current == null) { wait = 0f; continue; }
                 wait += Time.deltaTime;
-                if (wait < 0.6f) continue;
+                if (wait < pace) continue;
                 if (expert) ShotOracle.Aim(input);
                 else if (smart && (skill >= 1f || UnityEngine.Random.value < skill)) Aim(input); else input.SetAim(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.value);
                 input.PlaceLauncher();

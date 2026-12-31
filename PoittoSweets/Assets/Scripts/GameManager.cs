@@ -79,7 +79,7 @@ public class GameManager : MonoBehaviour
         float mult = Mathf.Min(1f + comboStep * (comboCount - 1), comboMax);
         AddScore(Mathf.RoundToInt(baseScore * mult));
 
-        if (comboCount >= 2 && StageFlow.Current == StageFlow.Endless) // ほかの遊びでは得点を出さないので、倍率も出さない
+        if (comboCount >= 2 && StageFlow.Scoring) // ほかの遊びでは得点を出さないので、倍率も出さない
         {
             comboText.text = $"×{mult:0.0}";
             comboText.gameObject.SetActive(true);
@@ -104,7 +104,7 @@ public class GameManager : MonoBehaviour
 
     private void CheckGameOver()
     {
-        if (MergeSystem.Instance.Leaving || StageFlow.Instance.encore.Busy)
+        if (MergeSystem.Instance.Leaving || StageFlow.Instance.encore.Busy || (TimeAttack.On && TimeAttack.Instance.Closed)) // 時間が来たあとは、もう線は見ない
         {
             if (StageFlow.Instance.encore.Busy) overTimer = 0f; // 続けるときは、はじめから数え直す
             ShowDanger(0f);
@@ -128,8 +128,8 @@ public class GameManager : MonoBehaviour
         if (overTimer >= overDuration && !StageFlow.Instance.encore.Offer(true)) End(false, Words.Overflow);
     }
 
-    /// <summary>遊びを終え、結果を出す。クリア・ライン越え・投げる数切れのどれでも、先に来た 1 回だけ</summary>
-    public void End(bool cleared, string title)
+    /// <summary>遊びを終え、結果を出す。クリア・ライン越え・投げる数切れ・時間切れのどれでも、先に来た 1 回だけ。sad = 残念な音を鳴らす</summary>
+    public void End(bool cleared, string title, bool sad = true)
     {
         if (IsGameOver) return;
         IsGameOver = true;
@@ -137,7 +137,7 @@ public class GameManager : MonoBehaviour
         ShowScore(score);
         scoreText.transform.localScale = Vector3.one;
         ShowDanger(0f);
-        if (!cleared) SoundPlayer.GameOver();
+        if (!cleared && sad) SoundPlayer.GameOver();
         if (StageFlow.Instance != null) StageFlow.Instance.ShowResult(cleared, title, score);
     }
 

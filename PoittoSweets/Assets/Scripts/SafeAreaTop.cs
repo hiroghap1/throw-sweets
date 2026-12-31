@@ -14,6 +14,13 @@ public class SafeAreaTop : MonoBehaviour
         for (int i = 0; i < targets.Length; i++) baseY[i] = targets[i].anchoredPosition.y;
     }
 
+    /// <summary>表示の場所を変える。下げる分は、あとから足される</summary>
+    public void Move(RectTransform target, Vector2 by)
+    {
+        target.anchoredPosition += by;
+        baseY[System.Array.IndexOf(targets, target)] += by.y;
+    }
+
     private void Update()
     {
         // もともと上端に余白があるので、その分は差し引く

@@ -161,7 +161,7 @@ public class UiFx : MonoBehaviour
         int level = Mathf.Min(combo - 2, Praises.Length - 1);
         Vector2 half = back.rect.size * 0.5f;
         at.x = Mathf.Clamp(at.x, -half.x + 280f, half.x - 280f); // 画面の外へはみ出さず、上のカードにも重ねない
-        at.y = Mathf.Min(at.y, half.y - 430f);
+        at.y = Mathf.Min(at.y, half.y - (TimeAttack.Talking ? 700f : 430f));
         if (praising != null) StopCoroutine(praising);
         praising = StartCoroutine(ShowPraise(Praises[level], level, at));
         Burst(at, 8 + level * 5, 420f + level * 90f, 52f + level * 8f);

@@ -80,6 +80,7 @@ public class ShopTime : MonoBehaviour
         if (StageFlow.Stage != null && StageFlow.Current != StageFlow.Daily) return Stages.Page(StageFlow.Current) % looks.Length;
         if (StageFlow.Current == StageFlow.Partner) return PartnerMode.Instance.Served / ServedPerTime % looks.Length;
         if (StageFlow.Current == StageFlow.Endless) return StageFlow.Instance.Used / ThrowsPerTime % looks.Length;
+        if (TimeAttack.On) return Mathf.Min((int)TimeAttack.Instance.Elapsed / 60, looks.Length - 1); // 1 分ごとに、昼 → 夕方 → 夜
         return Forced >= 0 ? Forced : Application.isBatchMode ? 0 : ByClock(DateTime.Now.Hour);
     }
 

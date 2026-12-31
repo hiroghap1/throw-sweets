@@ -26,6 +26,8 @@ public class SoundPlayer : MonoBehaviour
     public AudioClip honeyClip;
     public AudioClip spinClip;
     public AudioClip stampClip;
+    [Tooltip("タイムアタック: 残り 10 秒の時計の音と、時間が来たときのベル")]
+    public AudioClip tickClip, timeUpClip;
     [Tooltip("バレンタイン: ハートのチョコがたまる / 箱に 1 粒入る")]
     public AudioClip chocoClip, chocoInClip;
     [Tooltip("のどを鳴らす音。つなぎ目なくくり返す")]
@@ -42,7 +44,7 @@ public class SoundPlayer : MonoBehaviour
     public float landInterval = 0.07f;
 
     /// <summary>鳴らした回数（自動テスト用）</summary>
-    public static int ThrowCount, LandCount, BumpCount, MergeCount, GameOverCount, DeliverCount, ClearCount, SwapCount, OpenBoxCount, EatCount, PunchCount, JellyCount, SqueakCount;
+    public static int ThrowCount, LandCount, BumpCount, MergeCount, GameOverCount, DeliverCount, ClearCount, SwapCount, OpenBoxCount, EatCount, PunchCount, JellyCount, SqueakCount, TickCount, TimeUpCount;
 
     private AudioSource main;    // 音程を変えない音
     private AudioSource varied;  // 毎回少し音程を変える音
@@ -296,6 +298,26 @@ public class SoundPlayer : MonoBehaviour
         AudioSource source = instance.bumps[instance.bumpTurn++ % instance.bumps.Length];
         source.pitch = Mathf.Pow(2f, new[] { 0, 4, 7 }[place % 3] / 12f);
         source.PlayOneShot(instance.chocoInClip, 0.85f);
+    }
+
+    /// <summary>残り 10 秒の、時計の音。step = 何回めか。終わりに近づくほど高くなる</summary>
+    public static void Tick(int step)
+    {
+        if (instance == null) return;
+        TickCount++;
+        Haptics.Impact(0.25f + 0.05f * step);
+        AudioSource source = instance.bumps[instance.bumpTurn++ % instance.bumps.Length];
+        source.pitch = Mathf.Pow(2f, (step < 5 ? 0 : step < 7 ? 2 : new[] { 4, 5, 7 }[Mathf.Min(step - 7, 2)]) / 12f);
+        source.PlayOneShot(instance.tickClip, 0.9f);
+    }
+
+    public static void TimeUp()
+    {
+        if (instance == null) return;
+        TimeUpCount++;
+        Haptics.Success();
+        instance.main.PlayOneShot(instance.timeUpClip, 0.9f);
+        Music.Duck(instance.timeUpClip.length);
     }
 
     /// <summary>星がメーターに入る</summary>

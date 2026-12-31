@@ -19,7 +19,7 @@ public class Music : MonoBehaviour
     /// <summary>一時的に止める（AudioCheck 用）</summary>
     public static bool Hold;
     /// <summary>いまの状態（調査とテスト用）</summary>
-    public static string State => instance == null ? "BGM なし" : $"BGM 曲={instance.Now.clip.name} 音量={instance.Now.volume:0.00} 再生={instance.Now.isPlaying} 位置={instance.Now.time:0.0}秒 もう一方={instance.Other.volume:0.00} ほかのアプリの音楽={instance.otherApp}";
+    public static string State => instance == null ? "BGM なし" : $"BGM 曲={instance.Now.clip.name} 音量={instance.Now.volume:0.00} 再生={instance.Now.isPlaying} 位置={instance.Now.time:0.0}秒 速さ={instance.Now.pitch:0.00} もう一方={instance.Other.volume:0.00} ほかのアプリの音楽={instance.otherApp}";
     public static float Volume => instance == null || !instance.Now.isPlaying ? 0f : instance.Now.volume;
     /// <summary>いま流れている曲の名前（テスト用）。2 曲が重なっている間は "+" でつなぐ</summary>
     public static string Playing => instance == null ? "" : string.Join("+", new[] { instance.menu, instance.play }.Where(s => s.isPlaying && s.volume > 0f).Select(s => s.clip.name));
@@ -93,6 +93,7 @@ public class Music : MonoBehaviour
         }
         // 前の曲が小さくなってから入る。曲の頭は聞かせたいので、早めに上げる
         if (other.isPlaying && other.volume > volume * 0.35f) target = 0f;
+        play.pitch = Mathf.MoveTowards(play.pitch, TimeAttack.Rushing ? 1.16f : 1f, dt * 0.4f); // タイムアタックの残り 10 秒は、曲が速くなる
         now.volume = Mathf.MoveTowards(now.volume, target, dt * (target < now.volume ? 0.9f : now.isPlaying && now.time > 1.5f ? 0.3f : 0.9f));
         if (now.volume <= 0f && now.isPlaying) now.Pause();
         else if (now.volume > 0f && !now.isPlaying) now.Play();

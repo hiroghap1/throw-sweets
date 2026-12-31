@@ -13,16 +13,18 @@ using UnityEngine.UI;
 [DefaultExecutionOrder(-50)]
 public class StageFlow : MonoBehaviour
 {
-    public const int Title = -2, Select = -1, Endless = 0, Partner = 1000, Daily = 2000;
+    public const int Title = -2, Select = -1, Endless = 0, Partner = 1000, Daily = 2000, Timed = 3000;
 
-    /// <summary>1〜 = ステージ番号、0 = エンドレス、-1 = 選択画面、-2 = タイトル、1000 = パートナーモード、2000 = 日替わりの「今日のおやつ」</summary>
+    /// <summary>1〜 = ステージ番号、0 = エンドレス、-1 = 選択画面、-2 = タイトル、1000 = パートナーモード、2000 = 日替わりの「今日のおやつ」、3000 = タイムアタック</summary>
     public static int Current = Title;
     /// <summary>お菓子を投げて遊ぶ画面（タイトルと選択画面ではない）</summary>
     public static bool Playing => Current >= Endless;
     public static StageFlow Instance { get; private set; }
     public static Stages.Stage Stage => Current is > 0 and < Partner ? Stages.All[Current - 1] : Current == Daily ? DailyMenu.Stage(DailyMenu.Playing) : null;
-    /// <summary>終わりの決まっていない遊び（エンドレスとパートナーモード）</summary>
-    public static bool Freeplay => Current is Endless or Partner;
+    /// <summary>注文の決まっていない遊び（エンドレス・パートナーモード・タイムアタック）</summary>
+    public static bool Freeplay => Current is Endless or Partner or Timed;
+    /// <summary>得点を競う遊び（エンドレスとタイムアタック）</summary>
+    public static bool Scoring => Current is Endless or Timed;
 
     /// <summary>ポーズと結果の画面から、ひとつ前の画面へ戻るボタンの文字</summary>
     public static string MenuLabel => Current switch { Partner => PartnerMode.Again, Daily => DailyMenu.Again, _ => Words.ToStages };
@@ -108,7 +110,8 @@ public class StageFlow : MonoBehaviour
     public Tile[] tiles;
     public Tab[] tabs;
     public Sprite tabOn, tabOff, tabLocked;
-    public TextMeshProUGUI bestText;
+    [Tooltip("エンドレスか、タイムアタックか")]
+    public ModePicker modes;
 
     [Header("結果")]
     public GameObject resultPanel;
@@ -142,11 +145,13 @@ public class StageFlow : MonoBehaviour
     private bool refunded; // お皿で投げる数がもどった（実際に投げた数は Used より多い）
     /// <summary>合成した回数</summary>
     public int Merges { get; private set; }
-    public bool CanSpawn => Playing && ThrowsLeft > 0 && !encore.Busy && !introPanel.activeSelf && (Current != Partner || PartnerMode.Instance.CanThrow);
+    public bool CanSpawn => Playing && ThrowsLeft > 0 && !encore.Busy && !introPanel.activeSelf && (Current != Partner || PartnerMode.Instance.CanThrow) && !(Current == Timed && TimeAttack.Instance.Closed);
 
     private int[] left;  // まだ作っていない数
     private int[] shown; // カードに出ている数（届いてから減らす）
     private float lastAction;
+    /// <summary>最後に投げたか、合成した時刻</summary>
+    public float LastAction => lastAction;
     private int liveCount = 3;
     private static bool showIntro; // 選んだとき・次へ進んだときだけ説明を出す（やり直しでは出さない）
 
@@ -161,21 +166,20 @@ public class StageFlow : MonoBehaviour
 
     private void Start()
     {
-        bool stage = Stage != null, partner = Current == Partner; // パートナーモードの中身は PartnerMode が入れる
+        bool stage = Stage != null, partner = Current == Partner, timed = Current == Timed; // パートナーモードの中身は PartnerMode、時計とメダルは TimeAttack が入れる
         foreach (var go in playOnly) go.SetActive(Playing);
         foreach (var c in finaleCats) c.gameObject.SetActive(false);
-        GameManager.Instance.scoreText.gameObject.SetActive(Current == Endless);
+        GameManager.Instance.scoreText.gameObject.SetActive(Scoring);
         orderCard.SetActive(stage || partner);
-        throwsCard.SetActive(stage || partner);
+        throwsCard.SetActive(stage || partner || timed);
         resultPanel.SetActive(false);
         selectPanel.SetActive(Current == Select);
         introPanel.SetActive(stage && showIntro);
-        cat.gameObject.SetActive(partner || (stage && !showIntro)); // 説明と結果の画面には大きな猫がいるので、同じ猫を 2 ひき見せない
+        cat.gameObject.SetActive(partner || timed || (stage && !showIntro)); // 説明と結果の画面には大きな猫がいるので、同じ猫を 2 ひき見せない
         showIntro = false;
         if (Current == Select)
         {
             OpenSelect();
-            bestText.text = Progress.Best > 0 ? $"{Words.Best} {Progress.Best:N0}" : "";
             StartCoroutine(items.Fill(selectGauge, 0));
         }
         if (!stage) return;
@@ -257,6 +261,7 @@ public class StageFlow : MonoBehaviour
         Used++;
         lastAction = Time.time;
         if (Current == Partner) PartnerMode.Instance.OnThrown();
+        if (Current == Timed) TimeAttack.Instance.OnThrown();
         if (Stage == null) return;
         ThrowsLeft--;
         ShowThrows();
@@ -267,7 +272,7 @@ public class StageFlow : MonoBehaviour
     {
         Merges++;
         if (Current == Endless || GameManager.Instance.IsGameOver) return;
-        bool near = Stage != null ? Stage.orders.Any(o => o.tier == made.tier + 1) : PartnerMode.Instance.Want == made.tier + 1;
+        bool near = Stage != null ? Stage.orders.Any(o => o.tier == made.tier + 1) : Current == Partner && PartnerMode.Instance.Want == made.tier + 1;
         if (combo >= 2) cat.Show(CatView.Mood.Happy, 1.0f);
         else if (near) cat.Show(CatView.Mood.Want, 1.8f);
         else return;
@@ -412,6 +417,12 @@ public class StageFlow : MonoBehaviour
             PartnerMode.Instance.FillResult();
             return;
         }
+        if (Current == Timed)
+        {
+            foreach (var s in resultSlots) s.root.gameObject.SetActive(false);
+            TimeAttack.Instance.FillResult(GameManager.Instance.Score);
+            return;
+        }
         bool tomorrow = GameManager.Instance.Cleared; // 日替わりをクリアした: あしたの予告
         int next = DailyMenu.Playing + 1;
         resultBoxTitle.text = tomorrow ? $"{DailyMenu.Tomorrow}{DailyMenu.Name(next)}！" : Stage == null ? "いちばん大きなお菓子" : "あとこれだけ！";
@@ -485,7 +496,8 @@ public class StageFlow : MonoBehaviour
         bool gift = daily && cleared && !DailyMenu.Cleared(DailyMenu.Playing); // 日替わりは、星のかわりに 1 日 1 つのプレゼント
         if (gift) DailyMenu.SetCleared(DailyMenu.Playing);
         bool partner = Current == Partner;
-        int best = partner ? PartnerMode.Instance.BestBefore : Progress.Best;
+        bool timed = Current == Timed;
+        int best = partner ? PartnerMode.Instance.BestBefore : timed ? TimeAttack.Best : Progress.Best;
         if (partner)
         {
             score = PartnerMode.Instance.Served;
@@ -493,6 +505,7 @@ public class StageFlow : MonoBehaviour
         }
         bool record = Freeplay && score > best;
         if (Current == Endless) Progress.SaveBest(score);
+        if (timed) TimeAttack.SaveBest(score);
 
         bool review = cleared && !daily && stars == 3 && ReviewAsk.Due && !ChocoBox.Calling;
         if (review) ReviewAsk.Prepare();
@@ -507,7 +520,7 @@ public class StageFlow : MonoBehaviour
         for (int i = 0; i < resultCats.Length; i++)
         {
             resultCats[i].gameObject.SetActive(party || i == 1);
-            resultCats[i].Set(party ? i : Stage != null ? Stage.cat : partner ? PartnerMode.Cat : 0, cleared || record ? CatView.Mood.Happy : Freeplay ? CatView.Mood.Wait : CatView.Mood.Sad);
+            resultCats[i].Set(party ? i : Stage != null ? Stage.cat : partner ? PartnerMode.Cat : timed ? TimeAttack.Instance.Cat : 0, cleared || record || (timed && TimeAttack.Medals(score) > 0) ? CatView.Mood.Happy : Freeplay ? CatView.Mood.Wait : CatView.Mood.Sad);
             if (cleared || record) resultCats[i].Hop();
         }
         SoundPlayer.Meow();
@@ -530,6 +543,7 @@ public class StageFlow : MonoBehaviour
         resultRays.gameObject.SetActive(cleared);
         StartCoroutine(PopIn(resultCard));
         if (Freeplay) yield return CountScore(score, record);
+        if (timed) yield return TimeAttack.Instance.PresentMedals(score);
         if (partner) yield return PartnerMode.Instance.GrowBond(items);
         if (!cleared) yield break;
         StartCoroutine(SpinRays());

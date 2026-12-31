@@ -31,6 +31,7 @@ CARDS = {
     "HowTo": (860, 1500, 30, (0, 176, 768, 1280)),
     "Shop": (860, 1446, 30, (0, 176, 768, 1226)),
     "Story": (860, 1330, 30, (0, 176, 768, 1110)),
+    "Mode": (860, 1090, 30, (0, 176, 768, 870)),
     "Strip": (900, 178, 15, (0, 20, 856, 138)),
     "Order": (520, 210, 15, (0, 62, 478, 130)),
     "Next": (200, 245, 14, (0, 70, 162, 157)),
@@ -360,6 +361,84 @@ def movie():
     c.save("Movie")
 
 
+def medal(name, colors, edge, ribbon, gloss=.9):
+    """タイムアタックのメダル。クッキーのようにふちが波打つ丸に肉球、下にリボン"""
+    c = Canvas(192, 192, 1.4, 0)
+
+    def soft(points, round_=3.):
+        img = np.zeros(c.x.shape, np.uint8)
+        cv2.fillPoly(img, [np.int32([((x + 96) * c.k, (y + 96) * c.k) for x, y in points])], 255, cv2.LINE_AA)
+        return np.clip((c.blur(img.astype(np.float32) / 255, round_) - .5) * 9 + .5, 0, 1)
+    for side in (-1, 1):
+        tail = soft([(side * x, y) for x, y in ((4, 30), (54, 16), (72, 84), (47, 74), (32, 93))])
+        c.shadow(tail, 2, 2, .3)
+        c.puff(tail, ribbon, 14, gloss * .7)
+    x, y = c.x, c.y + 17
+    rad, n = np.hypot(x, y), 13
+
+    def cookie(grow):
+        """丸いクリームの粒が並んだ、ふちのふっくらした丸"""
+        sdf = rad - 62
+        for i in range(n):
+            a = 2 * np.pi * (i + .5) / n
+            sdf = np.minimum(sdf, np.hypot(x - 59 * np.cos(a), y - 59 * np.sin(a)) - 17)
+        return np.clip((c.blur(c.cut(sdf - grow), 1.6) - .5) * 5 + .5, 0, 1)
+    rim = cookie(0)
+    c.shadow(rim, 4, 4, .34)
+    c.over(edge, rim)
+    c.puff(cookie(-5), colors, 20, gloss)
+    dish = c.cut(rad - 50)
+    c.over(tuple(v * .86 for v in colors[1]), dish * .55)                          # まん中の、浅いくぼみ
+    c.puff(c.cut(rad - 47), colors, 12, gloss * .4, .7)
+    px, py = x / .44, (y + 3) / .44
+    pad = np.minimum.reduce([np.hypot(px / 1.10, py - 26) - 31, np.hypot(px + 21, py - 42) - 20, np.hypot(px - 21, py - 42) - 20])
+    toes = np.minimum.reduce([np.hypot((px - i) / .82, py - j) - r for i, j, r in ((-52, -6, 18), (-21, -39, 20), (21, -39, 20), (52, -6, 18))])
+    paw = np.clip((c.blur((np.minimum(pad, toes) < 0).astype(np.float32), 1.6) - .5) * 7 + .5, 0, 1)
+    c.over((255, 255, 255), np.roll(paw, round(2 * c.k), 0) * .6 * gloss)
+    c.over(edge, paw * .82)
+    if gloss > .5:
+        c.shine(np.hypot((x + 34) / 1.6, y + 43) - 6, .85, 1.5)
+    c.save(name)
+
+
+def timer():
+    """タイムアタックの、猫の耳がついた置き時計"""
+    c = Canvas(192, 192, 1.4, 0)
+
+    def soft(points, round_):
+        img = np.zeros(c.x.shape, np.uint8)
+        cv2.fillPoly(img, [np.int32([((x + 96) * c.k, (y + 96) * c.k) for x, y in points])], 255, cv2.LINE_AA)
+        return np.clip((c.blur(img.astype(np.float32) / 255, round_) - .5) * 9 + .5, 0, 1)
+    x, y = c.x, c.y - 8
+    ears = np.maximum(soft(((-75, -14), (-64, -86), (-8, -54)), 5), soft(((75, -14), (64, -86), (8, -54)), 5))
+    feet = np.maximum(c.cut(np.hypot((x + 42) / 1.25, y - 70) - 12), c.cut(np.hypot((x - 42) / 1.25, y - 70) - 12))
+    c.puff(feet, CARAMEL, 10, .5)
+    shell = np.maximum(ears, c.cut(np.hypot(x, y) - 76))
+    c.shadow(shell, 4, 4, .32)
+    c.puff(shell, STRAWBERRY, 24, .9)
+    inner = np.maximum(soft(((-63, -34), (-58, -70), (-32, -54)), 4), soft(((63, -34), (58, -70), (32, -54)), 4))
+    c.over((255, 206, 206), inner * .9)
+    face = c.cut(np.hypot(x, y) - 57)
+    c.shadow(face, -2, 2, .25, (150, 30, 60))
+    c.puff(face, CREAM, 12, .4)
+    part = np.clip(1 - np.maximum(np.maximum(-x, y), np.hypot(x, y) - 47), 0, 1)     # 12 時から 3 時まで。3 分ぶんのケーキのひと切れ
+    c.over((255, 190, 178), part * .8)
+    for i in range(12):
+        a = np.pi / 6 * i
+        c.over(BROWN, c.cut(np.hypot(x - 46 * np.sin(a), y + 46 * np.cos(a)) - (4.2 if i % 3 == 0 else 2.2)) * .8)
+
+    def hand(angle, long, wide):
+        a = np.radians(angle)
+        along = np.clip(x * np.sin(a) - y * np.cos(a), 0, long)
+        return c.cut(np.hypot(x - along * np.sin(a), y + along * np.cos(a)) - wide)
+    hands = np.maximum(hand(0, 36, 4.6), hand(90, 27, 4.6))
+    c.shadow(hands, 2, 1.5, .3)
+    c.over(BROWN, hands)
+    c.puff(c.cut(np.hypot(x, y) - 9), GOLD, 7, .7)
+    c.shine(np.hypot((x + 36) / 1.7, y + 62) - 4.5, .8, 1.5)
+    c.save("Timer")
+
+
 def lock():
     """まだ開いていないタブにつける、ぷっくりした錠前"""
     c = Canvas(128, 128, 1., 0)
@@ -448,6 +527,11 @@ OTHERS = {
     "HeartOff": lambda: heart("HeartOff", MILK, (196, 168, 148), .3),
     "HelpOn": lambda: heart("HelpOn", ((255, 146, 160), (238, 66, 100)), (150, 46, 66), .9, (255, 248, 238)),
     "HelpOff": lambda: heart("HelpOff", MILK, (196, 168, 148), .3, (206, 182, 164)),
+    "MedalGold": lambda: medal("MedalGold", GOLD, (168, 96, 26), STRAWBERRY),
+    "MedalSilver": lambda: medal("MedalSilver", ((250, 252, 255), (184, 198, 218)), (104, 116, 142), BLUE),
+    "MedalBronze": lambda: medal("MedalBronze", ((250, 196, 150), (204, 124, 76)), (122, 62, 34), GREEN),
+    "MedalOff": lambda: medal("MedalOff", MILK, (196, 168, 148), MILK, .3),
+    "Timer": timer,
     "Check": check,
     "Lock": lock,
     "Movie": movie,

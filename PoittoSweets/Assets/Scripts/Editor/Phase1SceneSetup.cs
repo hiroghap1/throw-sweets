@@ -1180,6 +1180,7 @@ public static class Phase1SceneSetup
         partner.heartOff = LoadPanel("HeartOff");
         BuildResultPanel(hud, flow, partner, scoreFont, labelFont);
         BuildSelectPanel(hud, flow, tiers, scoreFont, labelFont);
+        BuildModePicker(hud, flow, tiers, scoreFont, labelFont);
         BuildIntroPanel(hud, flow, scoreFont, labelFont);
         Zukan zukan = hud.AddComponent<Zukan>();
         TitleView title = BuildTitle(hud, flow, zukan);
@@ -1200,6 +1201,7 @@ public static class Phase1SceneSetup
         partner.talk = tutorial;
         partner.rainbow = items.rainbow;
         BuildZukanToast(hud, zukan, tutorial, labelFont);
+        BuildTimeAttack(hud, flow, spawner, tutorial, scoreFont, labelFont);
         BuildUiFx(hud, flow, scoreFont);
         foreach (Image x in hud.GetComponentsInChildren<Image>(true).Where(i => i.name.EndsWith("Close"))) x.transform.SetAsLastSibling(); // カードに座る猫より手前
         foreach (Squish button in hud.GetComponentsInChildren<Squish>(true)) button.sound = ButtonSound(button.name);
@@ -2054,7 +2056,8 @@ public static class Phase1SceneSetup
         flow.throwsCard = throws.gameObject;
         CreateText(throws.transform, "Label", Words.Throws, 30, top, new Vector2(0, -15), new Vector2(166, 42), HudCream, labelFont);
         RectTransform throwsInner = CreateRect(throws.transform, "Inner", top, new Vector2(0, -56), new Vector2(162, 138));
-        flow.throwsText = CreateText(throwsInner, "Count", "12", 74, mid, new Vector2(0, 24), new Vector2(160, 90), HudBrown, labelFont);
+        flow.throwsText = CreateText(throwsInner, "Count", "12", 74, mid, new Vector2(0, 24), new Vector2(152, 90), HudBrown, labelFont);
+        FitText(flow.throwsText, 40, 74); // タイムアタックでは「3:00」
         flow.liveStars = Enumerable.Range(0, 3)
             .Select(i => CreateImage(throwsInner, $"Star{i}", PanelPath("StarOn"), mid, new Vector2((i - 1) * 47, -38), Vector2.one * 50, Image.Type.Simple)).ToArray();
     }
@@ -2346,7 +2349,7 @@ public static class Phase1SceneSetup
 
     // 画面に出す日本語。ここに無い文字は表示できないので、文言を増やしたら足す
     private static string JapaneseText => FixedText + string.Concat(UiFx.Praises) + About.AllWords + string.Concat(Items.Info.Select(i => i.name + i.text)).Replace("\n", "") + string.Concat(Stages.CatNames) + string.Concat(Stages.All.Select(s => s.wish + Stages.TipText(s.tip))).Replace("\n", "")
-        + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + Zukan.Title + Zukan.Unknown + Zukan.Found + Zukan.Complete + Zukan.New + (PartnerMode.AllWords + DailyMenu.AllWords + StampCard.AllWords + Shops.AllWords + Stories.AllWords + Words.All + Encore.AllWords + HelpHearts.AllWords + Valentine.AllWords).Replace("\n", "") + string.Concat(LoadTiers().Select(t => t.displayName)) + Ascii;
+        + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + Zukan.Title + Zukan.Unknown + Zukan.Found + Zukan.Complete + Zukan.New + (PartnerMode.AllWords + DailyMenu.AllWords + StampCard.AllWords + Shops.AllWords + Stories.AllWords + Words.All + Encore.AllWords + HelpHearts.AllWords + Valentine.AllWords + TimeAttack.AllWords + ModePicker.Title).Replace("\n", "") + string.Concat(LoadTiers().Select(t => t.displayName)) + Ascii;
     private static readonly string Ascii = string.Concat(Enumerable.Range(0x20, 0x5F).Select(c => (char)c)) + "×＋→";
     private const string EndlessGoal = "大きなケーキで\nパーティー！";
     private const string FixedText = "いちばん大きなお菓子あとこれだけ！新記録！パーティー回！大きなケーキでおなかすいたにゃ…少ない数でクリアすると星アップ！投以内投分でクリア！パーフェクト！あと投減らすと星つあとつでプレゼント！プレゼントだにゃ！個";
@@ -2371,7 +2374,7 @@ public static class Phase1SceneSetup
         return font;
     }
 
-    // 見出し 3 つと、3 列 × 4 段の升目（1 ページ分。中身は StageFlow.ShowPage が入れる）。最後の 2 マスはエンドレス
+    // 見出し 3 つと、3 列 × 4 段の升目（1 ページ分。中身は StageFlow.ShowPage が入れる）。最後の 2 マスは「自由に遊ぶ」（エンドレスかタイムアタック）
     private static void BuildSelectPanel(GameObject hud, StageFlow flow, SweetData[] tiers, Material scoreFont, Material labelFont)
     {
         var (veil, inner, title) = CreatePanel(hud, "SelectPanel", "Select", Words.Stages, new Vector2(900, 1500), scoreFont);
@@ -2407,16 +2410,17 @@ public static class Phase1SceneSetup
         flow.tiles = new StageFlow.Tile[Stages.PerPage];
         for (int i = 0; i <= Stages.PerPage; i++)
         {
-            bool endless = i == Stages.PerPage;
-            Image tile = CreatePuff(inner, endless ? "Endless" : $"Stage{i + 1}", endless ? "TileHoney" : "TileRose", mid,
-                new Vector2(endless ? 130 : (i % 3 - 1) * 260, 360 - i / 3 * 282), new Vector2(endless ? 504 : 244, 268));
-            var label = CreateText(tile.transform, "Label", endless ? Words.Endless : (i + 1).ToString(), endless ? 50 : 60, top, new Vector2(0, -6), new Vector2(endless ? 480 : 240, 72), HudBrown, labelFont);
-            if (endless)
+            bool free = i == Stages.PerPage;
+            Image tile = CreatePuff(inner, free ? "FreePlay" : $"Stage{i + 1}", free ? "TileHoney" : "TileRose", mid,
+                new Vector2(free ? 130 : (i % 3 - 1) * 260, 360 - i / 3 * 282), new Vector2(free ? 504 : 244, 268));
+            var label = CreateText(tile.transform, "Label", free ? ModePicker.Title : (i + 1).ToString(), free ? 50 : 60, top, new Vector2(0, -6), new Vector2(free ? 480 : 240, 72), HudBrown, labelFont);
+            if (free)
             {
-                StageFlow.SetIcon(CreateRaw(tile.transform, "Icon", new Vector2(-150, 0), 140), tiers[^1]);
-                CreateText(tile.transform, "Goal", EndlessGoal, 38, mid, new Vector2(76, 2), new Vector2(320, 110), HudBrown).textWrappingMode = TextWrappingModes.NoWrap;
-                flow.bestText = CreateText(tile.transform, "Best", $"{Words.Best} 12,345", 36, bottom, new Vector2(0, 10), new Vector2(460, 52), HudBrown, labelFont);
-                AddButton(tile, flow.Play, StageFlow.Endless);
+                StageFlow.SetIcon(CreateRaw(tile.transform, "Icon", new Vector2(-168, -14), 140), tiers[^1]);
+                CreateImage(tile.transform, "Timer", PanelPath("Timer"), mid, new Vector2(-94, -58), Vector2.one * 96, Image.Type.Simple);
+                CreateText(tile.transform, "Goal", $"{Words.Endless}\n{TimeAttack.Title}", 38, mid, new Vector2(96, -26), new Vector2(310, 120), HudBrown).textWrappingMode = TextWrappingModes.NoWrap;
+                flow.modes = hud.AddComponent<ModePicker>();
+                AddButton(tile, flow.modes.Open);
                 continue;
             }
             RawImage[] icons = Enumerable.Range(0, 2).Select(k => CreateRaw(tile.transform, $"Icon{k}", Vector2.zero, 128)).ToArray();
@@ -2429,6 +2433,56 @@ public static class Phase1SceneSetup
             AddButton(tile, flow.PlayTile, i);
         }
         veil.gameObject.SetActive(false);
+    }
+
+    // 「自由に遊ぶ」: エンドレスか、タイムアタックかを選ぶ
+    private static void BuildModePicker(GameObject hud, StageFlow flow, SweetData[] tiers, Material scoreFont, Material labelFont)
+    {
+        Vector2 top = new(0.5f, 1f), mid = new(0.5f, 0.5f);
+        ModePicker picker = flow.modes;
+        var (veil, inner, _) = CreatePanel(hud, "ModePanel", "Mode", ModePicker.Title, new Vector2(860, 1090), scoreFont);
+        picker.panel = veil.gameObject;
+        picker.card = (RectTransform)inner.parent;
+        (Image tile, TextMeshProUGUI best) Row(string name, string art, string label, string goal, float y, int mode)
+        {
+            Image tile = CreatePuff(inner, name, art, mid, new Vector2(0, y), new Vector2(706, 390));
+            CreateText(tile.transform, "Label", label, 58, top, new Vector2(0, -14), new Vector2(660, 84), HudBrown, labelFont);
+            CreateText(tile.transform, "Goal", goal, 46, mid, new Vector2(130, 0), new Vector2(400, 140), HudBrown).textWrappingMode = TextWrappingModes.NoWrap;
+            AddButton(tile, flow.Play, mode);
+            return (tile, CreateText(tile.transform, "Best", $"{Words.Best} 12,345", 44, mid, new Vector2(130, -130), new Vector2(400, 64), HudBrown, labelFont));
+        }
+        var (endless, endlessBest) = Row("Endless", "TileHoney", Words.Endless, EndlessGoal, 212, StageFlow.Endless);
+        StageFlow.SetIcon(CreateRaw(endless.transform, "Icon", new Vector2(-212, -34), 246), tiers[^1]);
+        var (timed, timedBest) = Row("TimeAttack", "TileRose", TimeAttack.Title, TimeAttack.Rule, -208, StageFlow.Timed);
+        CreateImage(timed.transform, "Icon", PanelPath("Timer"), mid, new Vector2(-212, -30), Vector2.one * 232, Image.Type.Simple);
+        picker.medal = CreateImage(timed.transform, "Medal", PanelPath("MedalGold"), mid, new Vector2(-118, -108), Vector2.one * 128, Image.Type.Simple);
+        picker.endlessBest = endlessBest;
+        picker.timedBest = timedBest;
+        veil.gameObject.SetActive(false);
+    }
+
+    // タイムアタック: 残り 10 秒の大きな数字、ポーズ中のお知らせ、結果のメダル。時計は「残り」のカードに出す
+    private static void BuildTimeAttack(GameObject hud, StageFlow flow, SweetSpawner spawner, Tutorial tutorial, Material scoreFont, Material labelFont)
+    {
+        var mid = new Vector2(0.5f, 0.5f);
+        var timed = hud.AddComponent<TimeAttack>();
+        flow.modes.timed = timed;
+        timed.flow = flow;
+        timed.spawner = spawner;
+        timed.talk = tutorial;
+        timed.medalOn = new[] { "MedalBronze", "MedalSilver", "MedalGold" }.Select(LoadPanel).ToArray();
+        timed.medalOff = LoadPanel("MedalOff");
+        timed.count = CreateText(hud.transform, "Countdown", "10", 420, mid, new Vector2(0, 40), new Vector2(900, 520), HudCream, scoreFont);
+        timed.count.transform.SetSiblingIndex(flow.throwsCard.transform.GetSiblingIndex()); // カードやパネルの後ろ
+        timed.count.gameObject.SetActive(false);
+        Transform pause = hud.GetComponent<PauseMenu>().panel.transform;
+        timed.hiddenNote = CreateText(pause, "HiddenNote", TimeAttack.Hidden, 40, mid, new Vector2(0, -650), new Vector2(900, 130), HudCream).gameObject;
+        timed.hiddenNote.SetActive(false);
+        RectTransform row = CreateRect(flow.resultBox.transform, "Medals", mid, new Vector2(0, -34), new Vector2(580, 230));
+        timed.resultRow = row.gameObject;
+        timed.resultMedals = Enumerable.Range(0, 3).Select(i => CreateImage(row, $"Medal{i}", PanelPath("MedalOff"), mid, new Vector2((i - 1) * 188, 24), Vector2.one * 170, Image.Type.Simple)).ToArray();
+        timed.resultGoals = Enumerable.Range(0, 3).Select(i => CreateText(row, $"Goal{i}", "10,000", 38, mid, new Vector2((i - 1) * 188, -86), new Vector2(184, 56), HudBrown, labelFont)).ToArray();
+        row.gameObject.SetActive(false);
     }
 
     private static RawImage CreateRaw(Transform parent, string name, Vector2 pos, float size)
@@ -2472,7 +2526,7 @@ public static class Phase1SceneSetup
     {
         "NextCard" or "RainbowButton" or "PawButton" or "Tab0" or "Tab1" or "Tab2" or "Tab3" or "Tab4" or "Shop0" or "Shop1" or "Shop2" or "Shop3" or "Shop4" or "Shop5" or "Shop6" or "Prize0" or "Prize1" or "Prize2" or "Prize3" => UiSound.Kind.None,
         _ when name.StartsWith("Story") && char.IsDigit(name[^1]) => UiSound.Kind.None, // 使えたかどうかで音が変わる
-        "TitleStartButton" or "StartButton" or "NextStageButton" or "TryButton" or "Endless" or "EncoreButton" or "EncoreAdButton" => UiSound.Kind.Go,
+        "TitleStartButton" or "StartButton" or "NextStageButton" or "TryButton" or "Endless" or "TimeAttack" or "EncoreButton" or "EncoreAdButton" => UiSound.Kind.Go,
         _ when name.EndsWith("Close") => UiSound.Kind.Back,
         _ when (name.StartsWith("Stage") || name.StartsWith("Partner")) && char.IsDigit(name[^1]) => UiSound.Kind.Go, // ステージの升目と、相方の猫
         _ => UiSound.Kind.Tap,
@@ -2502,6 +2556,8 @@ public static class Phase1SceneSetup
         sound.spinClip = LoadSound("Spin");
         sound.purrClip = LoadSound("Purr");
         sound.stampClip = LoadSound("Stamp");
+        sound.tickClip = LoadSound("Tick");
+        sound.timeUpClip = LoadSound("TimeUp");
         sound.chocoClip = LoadSound("Choco");
         sound.chocoInClip = LoadSound("ChocoIn");
         sound.storyClips = Enum.GetNames(typeof(SoundPlayer.StorySound)).Select(n => LoadSound(n)).ToArray();

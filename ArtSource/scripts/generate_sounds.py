@@ -412,6 +412,21 @@ def rain(sec=4.):
     return x[:n]
 
 
+def tick():
+    """残り 10 秒の、時計の「コッ」。Unity の側で、終わりに近づくほど高くする"""
+    t = t_(.05)
+    click = band(rng.standard_normal(len(t)), 1800, 6000) * np.exp(-t * 160)
+    return room(mix([(0, marimba(note(84), .22, .9)), (0, marimba(note(91), .16, .35)), (0, .22 * click / np.abs(click).max())]), .08)
+
+
+def time_up():
+    """キッチンタイマーの「チリリリリン」。最後は、できあがりの和音"""
+    parts = [(i * .058, bell(note(91 if i % 2 else 88), .5, .55 + .03 * i)) for i in range(12)]
+    parts += [(.74, bell(note(n), 1.6, .5)) for n in (84, 88, 91)]
+    parts += [(.74, marimba(note(n), 1.4, .55)) for n in (60, 67, 72, 76)]
+    return room(mix(parts), .2)
+
+
 if __name__ == "__main__":
     save("Throw", throw(), .55)
     save("Land", land(), .55)
@@ -446,3 +461,5 @@ if __name__ == "__main__":
     save("Spin", spin(), .46)
     save("Choco", choco(), .44)
     save("ChocoIn", choco_in(), .60)
+    save("Tick", tick(), .42)
+    save("TimeUp", time_up(), .66)

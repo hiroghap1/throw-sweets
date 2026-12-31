@@ -26,7 +26,7 @@ public class SweetSpawner : MonoBehaviour
 
     /// <summary>最後の 1 投では次のお菓子が無いので、入れ替えられない</summary>
     public bool CanSwap => SwapsLeft > 0 && Current != null && !PauseMenu.IsPaused && !GameManager.Instance.IsGameOver && HasNext;
-    private int SwapsLeft => swaps + Items.Count(Items.Kind.Swap);
+    private int SwapsLeft => swaps + (TimeAttack.On ? 0 : Items.Count(Items.Kind.Swap)); // タイムアタックでは、アイテムは使えない
     private static bool HasNext => StageFlow.Instance == null || StageFlow.Instance.ThrowsLeft > 1;
 
     private readonly List<int> bag = new(); // ステージで、まだ出していないお菓子
@@ -145,6 +145,16 @@ public class SweetSpawner : MonoBehaviour
         if (Current != null) GameManager.Instance.ShowNext(HasNext ? NextData : null, nextVariant);
         else if (StageFlow.Instance.ThrowsLeft == 1) StartCoroutine(Respawn());
         ShowSwaps();
+    }
+
+    /// <summary>手元のお菓子をしまう（タイムアタックの時間切れ）。次はもう出ない</summary>
+    public void PutAway()
+    {
+        if (Current == null) return;
+        var fx = UiFx.Instance;
+        fx.Burst(fx.FromWorld(Current.transform.position, Camera.main), 10, 420f, 44f);
+        Destroy(Current.gameObject);
+        Current = null;
     }
 
     /// <summary>手元のお菓子を、アイテムに取り替える</summary>
