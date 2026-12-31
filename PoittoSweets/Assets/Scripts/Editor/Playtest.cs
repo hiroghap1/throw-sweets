@@ -80,6 +80,13 @@ public static class Playtest
                 EditorApplication.Exit(0);
                 yield break;
             }
+            if (Arg("-playtestOnly") == "store")
+            {
+                DontDestroyOnLoad(gameObject);
+                yield return ShootStore(dir);
+                EditorApplication.Exit(0);
+                yield break;
+            }
             if (Arg("-playtestOnly") == "encore")
             {
                 DontDestroyOnLoad(gameObject);
@@ -279,6 +286,146 @@ public static class Playtest
             yield return CheckZukan(dir); // 記録を書きかえるので最後に
             yield return CheckReview();   // これも記録を書きかえる
             EditorApplication.Exit(0);
+        }
+
+        // ストアの画像（generate_store.py -- valentine）に使う場面。ふだんの全体テストでは撮らない。
+        // お菓子は、その場面で本当に出るものだけを並べる
+        private static IEnumerator ShootStore(string dir)
+        {
+            static void Place(int tier, float x, float z)
+            {
+                SweetData d = MergeSystem.Instance.tiers[tier - 1];
+                Instantiate(d.prefab, new Vector3(x, InputHandler.SurfaceY(z) + d.radius, z), Quaternion.identity).GetComponent<SweetController>().OnLaunched();
+            }
+            static void InHand(int tier) // 手元のお菓子を決める
+            {
+                var spawner = FindFirstObjectByType<InputHandler>().spawner;
+                if (spawner.Current != null) DestroyImmediate(spawner.Current.gameObject);
+                typeof(SweetSpawner).GetMethod("Hold", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                    .Invoke(spawner, new object[] { MergeSystem.Instance.tiers[tier - 1], 0 });
+            }
+            static void Clear()
+            {
+                foreach (var s in SweetController.All.Where(s => s.Launched).ToArray()) DestroyImmediate(s.gameObject);
+            }
+            for (int i = 1; i <= Stages.All.Length; i++) Progress.Save($"stars_{i}", 3);
+            Progress.Save("star_total", 9999); // プレゼントは開かない
+            Progress.Save("gifts", 9999 / Items.StarsPerGift);
+            Progress.Save("howto_done", 1);
+            Progress.Save("shop_seen", Shops.Newest);
+            for (int t = 0; t <= 11; t++) Progress.Save($"zukan_{t}", 2); // 「新しいお菓子！」の札は出さない
+            int valentine = DailyMenu.WeekFirst + 6; // 2 月 14 日
+            DailyMenu.Forced = valentine;
+            Progress.Save("stamp_day", valentine);
+            Valentine.Points = Valentine.Cells * Valentine.PerCell;
+            Valentine.Shown = Valentine.Cells;
+            Valentine.Seen = 2;
+
+            // ショコラ工房で、バレンタインの注文。手元のチョコカップケーキで、奥の同じお菓子をねらう
+            Shops.Current = 6;
+            ShopTime.Forced = 0;
+            StageFlow.Instance.PlayDaily();
+            yield return Frames(40);
+            yield return Shot(Path.Combine(dir, "store_menu.png"), 1080, 1920);
+            yield return Click("StartButton");
+            yield return Frames(20);
+            Clear();
+            Place(7, -.95f, 3.9f);
+            Place(5, .75f, 3.5f);
+            Place(3, 1.75f, 4.2f);
+            Place(6, 1.6f, 5.9f);
+            Place(4, -1.75f, 5.6f);
+            Place(3, -1.75f, 2.5f);
+            yield return Frames(120);
+            InHand(5);
+            yield return Frames(20);
+            foreach (int aim in new[] { 10, 16, 22, 28, 34 })
+            {
+                FindFirstObjectByType<InputHandler>().SetAim(aim / 100f, .35f);
+                yield return Frames(2);
+                yield return Shot(Path.Combine(dir, $"store_play{aim}.png"), 1080, 1920);
+            }
+
+            // 夜のショコラ工房と、森のはちみつカフェ
+            foreach (var (shop, time, stage, name) in new[] { (6, 2, 25, "night"), (4, 0, 34, "honey") })
+            {
+                Shops.Current = shop;
+                ShopTime.Forced = time;
+                StageFlow.Instance.Play(stage);
+                yield return Frames(40);
+                yield return Click("StartButton");
+                yield return Frames(20);
+                Clear();
+                if (name == "night")
+                {
+                    Place(7, .95f, 3.1f);
+                    Place(5, -.35f, 4.1f);
+                    Place(6, -1.75f, 3.9f);
+                    Place(3, -1.6f, 2.5f);
+                }
+                else
+                {
+                    Place(5, -1.35f, 2.9f);
+                    Place(3, .15f, 2.3f);
+                    Place(4, -.2f, 5.2f);
+                }
+                yield return Frames(120);
+                InHand(name == "night" ? 4 : 3);
+                FindFirstObjectByType<InputHandler>().SetAim(name == "night" ? -.3f : .08f, name == "night" ? .3f : .15f);
+                for (int n = 0; n < 4; n++) // はち・ねずみが動くので、何枚か
+                {
+                    yield return Frames(30);
+                    yield return Shot(Path.Combine(dir, $"store_{name}{n}.png"), 1080, 1920);
+                }
+            }
+            Shops.Current = 0;
+            ShopTime.Forced = 0;
+
+            // 作ると、ハートのチョコが飛んでいく
+            foreach (int made in new[] { 5, 7 })
+            {
+                Valentine.Points = 7 * Valentine.PerCell + Valentine.PerCell * 6 / 10;
+                Valentine.Shown = 7;
+                StageFlow.Instance.PlayDaily();
+                yield return Frames(40);
+                yield return Click("StartButton");
+                yield return Frames(20);
+                Clear();
+                Place(3, -1.75f, 4.4f);
+                Place(6, 1.65f, 5.4f);
+                Place(4, -1.2f, 6.1f);
+                yield return Frames(100);
+                InHand(3);
+                FindFirstObjectByType<InputHandler>().SetAim(-.45f, .35f);
+                yield return Frames(20);
+                yield return Pair(made - 1, .2f, 1.7f);
+                for (int n = 0; n < 16; n++)
+                {
+                    yield return Frames(n == 0 ? 8 : 1); // 写真 1 枚で 2 コマ進む
+                    yield return Shot(Path.Combine(dir, $"store_make{made}_{n:00}.png"), 1080, 1920);
+                }
+                yield return Frames(200);
+            }
+
+            // 箱がいっぱい → お店が開く
+            Valentine.Points = Valentine.Cells * Valentine.PerCell;
+            Valentine.Shown = Valentine.Cells - 1;
+            Progress.Save("shop_seen_Choco", 0);
+            ChocoBox.Announce = Shops.Announce = true;
+            StageFlow.Instance.ToTitle();
+            for (int f = 0; f < 900 && !(ChocoBox.Instance != null && ChocoBox.Instance.panel.activeSelf); f++) yield return null;
+            for (int f = 0; f < 1500 && !ChocoBox.Instance.ok.activeSelf; f++) yield return null;
+            for (int n = 0; n < 3; n++)
+            {
+                yield return Frames(24);
+                yield return Shot(Path.Combine(dir, $"store_box{n}.png"), 1080, 1920);
+            }
+            yield return Click("ChocoOkButton");
+            for (int n = 0; n < 6; n++)
+            {
+                yield return Frames(30);
+                yield return Shot(Path.Combine(dir, $"store_open{n}.png"), 1080, 1920);
+            }
         }
 
         // チョコの箱（バレンタイン）: お知らせ → はじまる → 遊ぶとたまる → 箱に入れる → ごほうび → いっぱいになるとお店 → 期間のあと

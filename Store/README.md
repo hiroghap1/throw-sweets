@@ -7,3 +7,6 @@
 - `Google_Playの答え方.md` … Play Console の質問の答え
 - `google/` … 画面写真 8 枚、フィーチャー グラフィック（1024x500）、アイコン（512x512）。作り直しは
   `python3 ArtSource/scripts/generate_store.py 自動テストの画面写真のフォルダ`
+- `掲載文_バレンタイン.md` と `google_valentine/` … 2027年2月1日〜22日だけ使う文章と画像。替える日と戻す日も書いてある。作り直しは
+  自動テストの写真（`-playtestOnly store`、`choco`、`partner`）をそろえて
+  `python3 ArtSource/scripts/generate_store_valentine.py 自動テストの画面写真のフォルダ`

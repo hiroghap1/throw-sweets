@@ -33,7 +33,7 @@ def tex(name, face=0):
             if os.path.basename(name) + '.png' in fs:
                 base = os.path.join(d, os.path.basename(name) + '.png')
     im = Image.open(base).convert('RGBA')
-    if name != 'Backdrop':
+    if name != 'Backdrop' and not name.startswith('../'):  # ../UI/… は 1 枚だけの絵
         cols, rows = (3, 2) if 'Cats' in name else (2, 2)
         w, h = im.width // cols, im.height // rows
         x, y = face % cols * w, face // cols * h
@@ -98,9 +98,9 @@ def words(im, text, cy, size, fill=BROWN, edge=12):
     return put(im, layer, (0, 0), 8, 6, 0.25)
 
 
-def shot(src, i, name, text, colors, corner):
+def shot(src, i, name, text, colors, corner, pattern=dots, out=OUT):
     W, H = 1080, 1920
-    im = dots(gradient((W, H), *colors))
+    im = pattern(gradient((W, H), *colors))
     screen = Image.open(os.path.join(src, name + '.png')).convert('RGBA')
     assert screen.size == (W, H), (name, screen.size)
     w = 844
@@ -113,10 +113,10 @@ def shot(src, i, name, text, colors, corner):
     y = H - card.height - 40
     im = put(im, card, ((W - card.width) // 2, y), 26, 16)
     im = words(im, text, y // 2 + 6, 74)
-    c = tex(corner)
-    c = fit(c, h=230) if 'Cats' in corner else fit(c, w=210)
+    c = tex(*corner) if isinstance(corner, tuple) else tex(corner)  # 表情も選ぶときは (名前, 番号)
+    c = fit(c, h=230) if 'Cats' in str(corner) else fit(c, w=210)
     im = put(im, c, (W - c.width - 14, H - c.height - 26) if i % 2 else (14, H - c.height - 26), 12, 8)
-    im.convert('RGB').save(os.path.join(OUT, f'{i + 1:02d}_{name}.png'))
+    im.convert('RGB').save(os.path.join(out, f'{i + 1:02d}_{name}.png'))
 
 
 def feature():
