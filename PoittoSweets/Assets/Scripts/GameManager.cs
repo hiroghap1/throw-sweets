@@ -30,7 +30,11 @@ public class GameManager : MonoBehaviour
     public bool IsGameOver { get; private set; }
     public bool Cleared { get; private set; }
 
-    private int score;
+    /// <summary>いまの得点。画面の数字は、ここへ向かって数え上がっていく途中のことがある</summary>
+    public int Score => score;
+
+    private int score, shown;
+    private float rollFrom, rollStart, rollTime; // 数え上げ: どの数から、いつ、何秒で
     private float overTimer;
     private float shownDanger = -1f;
     private Vector3 lineScale;
@@ -43,8 +47,28 @@ public class GameManager : MonoBehaviour
 
     public void AddScore(int amount)
     {
+        if (amount == 0) return;
+        rollFrom = shown; // 数え上げている途中でまた増えたら、いま見えている数から続ける
         score += amount;
-        scoreText.text = score.ToString("N0");
+        rollStart = Time.time;
+        rollTime = Mathf.Clamp(0.2f + 0.2f * Mathf.Log10(score - rollFrom), 0.3f, 1f); // たくさん増えるほど、長く回る
+    }
+
+    // 得点を 1 つずつ数え上げる。はじめは速く、終わりはゆっくり。増えている間は、数字が少しふくらむ
+    private void RollScore()
+    {
+        if (rollTime <= 0f) return;
+        float k = 1f - Mathf.Clamp01((Time.time - rollStart) / rollTime);
+        ShowScore(k <= 0f ? score : Mathf.RoundToInt(Mathf.Lerp(rollFrom, score, 1f - k * k)));
+        scoreText.transform.localScale = Vector3.one * (k <= 0f ? 1f : 1f + 0.09f * Mathf.Sin(k * Mathf.PI));
+        if (k <= 0f) rollTime = 0f;
+    }
+
+    private void ShowScore(int value)
+    {
+        if (value == shown) return;
+        shown = value;
+        scoreText.text = value.ToString("N0");
     }
 
     /// <summary>得点を足し、何回続けて合成したかを返す</summary>
@@ -71,6 +95,7 @@ public class GameManager : MonoBehaviour
     private void Update()
     {
         if (IsGameOver) return;
+        RollScore();
         if (comboText.gameObject.activeSelf && Time.time - lastMergeTime > comboWindow)
             comboText.gameObject.SetActive(false);
 
@@ -109,6 +134,8 @@ public class GameManager : MonoBehaviour
         if (IsGameOver) return;
         IsGameOver = true;
         Cleared = cleared;
+        ShowScore(score);
+        scoreText.transform.localScale = Vector3.one;
         ShowDanger(0f);
         if (!cleared) SoundPlayer.GameOver();
         if (StageFlow.Instance != null) StageFlow.Instance.ShowResult(cleared, title, score);

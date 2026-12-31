@@ -97,7 +97,7 @@ public class AutoPlay : MonoBehaviour
             yield return new WaitForSecondsRealtime(15f);
             var gm = GameManager.Instance;
             Debug.Log($"[AutoPlay] {Time.realtimeSinceStartup:0}秒 投げ={thrown} 合成={SoundPlayer.MergeCount} 終了={games} 個数={SweetController.All.Count}(最大{maxSweets}) " +
-                      $"スコア={(gm != null ? gm.scoreText.text : "-")} メモリ={Profiler.GetTotalAllocatedMemoryLong() / 1048576f:0.0}MB 確保={Profiler.GetTotalReservedMemoryLong() / 1048576f:0.0}MB " +
+                      $"スコア={(gm != null ? gm.Score : 0)} メモリ={Profiler.GetTotalAllocatedMemoryLong() / 1048576f:0.0}MB 確保={Profiler.GetTotalReservedMemoryLong() / 1048576f:0.0}MB " +
                       $"C#={Profiler.GetMonoUsedSizeLong() / 1048576f:0.0}MB 物={Resources.FindObjectsOfTypeAll<Object>().Length} 最長コマ={worstFrame * 1000f:0}ms");
             worstFrame = 0f;
         }

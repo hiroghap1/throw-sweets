@@ -193,6 +193,13 @@ public static class Playtest
                 EditorApplication.Exit(0);
                 yield break;
             }
+            if (Arg("-playtestOnly") == "score")
+            {
+                DontDestroyOnLoad(gameObject);
+                yield return CheckScore(dir);
+                EditorApplication.Exit(0);
+                yield break;
+            }
             yield return CheckPause(dir);
             yield return CheckEffect(dir);
             yield return CheckThrows(dir, input, spawner);
@@ -234,7 +241,7 @@ public static class Playtest
                 yield return Shot(Path.Combine(dir, $"guide_{name}.png"), 1080, 1920);
             }
             yield return Shot(Path.Combine(dir, "play_end_iphone.png"), 1179, 2556);
-            string summary = $"[Playtest] 投げた数={thrown} 残り={SweetController.All.Count} 最大ティア={merges} スコア={GameManager.Instance.scoreText.text} 画面外={offscreen} 落下={fell} 最奥z={maxZ:0.00} ゲームオーバー={GameManager.Instance.IsGameOver}";
+            string summary = $"[Playtest] 投げた数={thrown} 残り={SweetController.All.Count} 最大ティア={merges} スコア={GameManager.Instance.Score} 画面外={offscreen} 落下={fell} 最奥z={maxZ:0.00} ゲームオーバー={GameManager.Instance.IsGameOver}";
             Debug.Log(summary);
 
             Debug.Log($"[Playtest] 音 投げ={SoundPlayer.ThrowCount} 着地={SoundPlayer.LandCount} ぶつかる={SoundPlayer.BumpCount} 合成={SoundPlayer.MergeCount}");
@@ -268,6 +275,7 @@ public static class Playtest
             yield return CheckHoney(dir);
             yield return CheckPlate(dir);
             yield return CheckToys(dir);
+            yield return CheckScore(dir);
             yield return CheckFinale(dir);
             yield return CheckTouch(dir);
             yield return CheckResults(dir);
@@ -708,13 +716,49 @@ public static class Playtest
             }
         }
 
+        // 得点は 1 つずつ数え上がる。途中でまた増えても、戻らずに続きから
+        private static IEnumerator CheckScore(string dir)
+        {
+            StageFlow.Instance.Play(StageFlow.Endless);
+            yield return Frames(40);
+            var gm = GameManager.Instance;
+            static int Seen() => int.Parse(GameManager.Instance.scoreText.text, System.Globalization.NumberStyles.Any);
+            foreach (int add in new[] { 5, 70, 2500 })
+            {
+                int from = Seen(), last = from, steps = 0, frames = 0, jump = 0;
+                bool back = false;
+                gm.AddScore(add);
+                while (Seen() != gm.Score && frames < 300)
+                {
+                    yield return null;
+                    frames++;
+                    if (add == 2500 && frames is 6 or 14 or 26) yield return Shot(Path.Combine(dir, $"score_{frames:00}.png"), 1080, 1920);
+                    if (add == 2500 && frames == 20) gm.AddScore(300);
+                    int now = Seen();
+                    if (now != last) steps++;
+                    back |= now < last;
+                    jump = Mathf.Max(jump, now - last);
+                    last = now;
+                }
+                yield return Frames(20); // 数が届いてから、大きさが戻りきるまで
+                if (back || Seen() != gm.Score || gm.scoreText.transform.localScale != Vector3.one) Debug.LogError($"[Playtest] 得点の数え上げがおかしい: {from} → {Seen()}（{gm.Score}） 戻った={back} 大きさ={gm.scoreText.transform.localScale.x}");
+                Debug.Log($"[Playtest] 得点の数え上げ: {from:N0} → {Seen():N0} {frames / 60f:0.00}秒 {steps}段階 一度に増えた最大={jump}");
+            }
+            gm.AddScore(1000); // 数え上げの途中で終わっても、結果は正しい
+            yield return Frames(3);
+            int half = Seen();
+            gm.End(false, Words.Overflow);
+            Debug.Log($"[Playtest] 得点の数え上げ: 途中で終わる {half:N0} → {Seen():N0}（{gm.Score:N0}）");
+            yield return Frames(200);
+        }
+
         // エンドレス: 一番大きいケーキができると、奥のケーキへ飛んでいってパーティーになる
         private static IEnumerator CheckFinale(string dir)
         {
             StageFlow.Instance.Play(StageFlow.Endless);
             yield return Frames(40);
             int last = MergeSystem.Instance.tiers.Length;
-            static int Score() => int.Parse(GameManager.Instance.scoreText.text, System.Globalization.NumberStyles.Any);
+            static int Score() => GameManager.Instance.Score;
             foreach (float z in new[] { 4.4f, 1.4f }) // 奥でできたときと、手前でできたとき
             {
                 yield return Pair(3, 1.7f, z - 2.6f);
@@ -760,7 +804,7 @@ public static class Playtest
                 yield return Shot(Path.Combine(dir, $"result_{name}.png"), 1080, 1920);
                 yield return Shot(Path.Combine(dir, $"result_{name}_iphone.png"), 1179, 2556);
                 var flow = StageFlow.Instance;
-                Debug.Log($"[Playtest] 結果の画面 {name}: 得点={flow.resultScore.text}（{GameManager.Instance.scoreText.text}） {flow.resultInfo.text} / {flow.resultBoxTitle.text} {flow.resultBoxName.text} {string.Join(" ", flow.resultSlots.Where(s => s.count.isActiveAndEnabled).Select(s => s.count.text))} ファンファーレ={SoundPlayer.ClearCount - fanfare}");
+                Debug.Log($"[Playtest] 結果の画面 {name}: 得点={flow.resultScore.text}（{GameManager.Instance.Score:N0}） {flow.resultInfo.text} / {flow.resultBoxTitle.text} {flow.resultBoxName.text} {string.Join(" ", flow.resultSlots.Where(s => s.count.isActiveAndEnabled).Select(s => s.count.text))} ファンファーレ={SoundPlayer.ClearCount - fanfare}");
             }
         }
 
@@ -2010,7 +2054,7 @@ public static class Playtest
                     if (tier == 10 && stage == 0) yield return Shot(Path.Combine(dir, $"touch{n}.png"), 1080, 1920);
                 }
                 yield return Frames(120);
-                Debug.Log($"[Playtest] 奥のケーキに触れる: {name} → パーティー={MergeSystem.Finales - before}回 得点={GameManager.Instance.scoreText.text}");
+                Debug.Log($"[Playtest] 奥のケーキに触れる: {name} → パーティー={MergeSystem.Finales - before}回 得点={GameManager.Instance.Score}");
             }
         }
 

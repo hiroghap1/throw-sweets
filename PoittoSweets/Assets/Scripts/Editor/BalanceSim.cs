@@ -287,7 +287,7 @@ public static class BalanceSim
             }
             if (since.Count > 0) final = Time.time - since.Values.Min();
             var all = SweetController.All.Where(s => s.Launched).ToArray();
-            rows.Add(new[] { thrown, float.Parse(gm.scoreText.text, NumberStyles.Any, CultureInfo.InvariantCulture), all.Length == 0 ? 0 : all.Max(s => s.data.tier), all.Length,
+            rows.Add(new[] { thrown, gm.Score, all.Length == 0 ? 0 : all.Max(s => s.data.tier), all.Length,
                 Fill(all, -1.8f, 1.4f), Fill(all, 1.4f, 4.7f), Fill(all, 4.7f, 8f), missed, longest, final });
 
             void Close(float t0)
