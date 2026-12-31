@@ -5,6 +5,8 @@ public class SweetData : ScriptableObject
 {
     [Header("識別")]
     public int tier;
+    [Tooltip("お菓子のセット（SweetSets.All の番号）。0 = 基本セット")]
+    public int set;
     public string displayName;
 
     [Header("見た目・物理")]

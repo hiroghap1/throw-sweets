@@ -16,7 +16,11 @@ public class MergeSystem : MonoBehaviour
     /// <summary>ティアごとの、合成で作った数（計測用）</summary>
     public static readonly int[] Made = new int[12];
 
-    private void Awake() => Instance = this;
+    private void Awake()
+    {
+        Instance = this;
+        tiers = SweetSets.Dress(tiers);
+    }
 
     public void Merge(SweetController a, SweetController b)
     {

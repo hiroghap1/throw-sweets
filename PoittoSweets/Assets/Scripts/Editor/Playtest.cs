@@ -59,6 +59,13 @@ public static class Playtest
                 EditorApplication.Exit(0);
                 yield break;
             }
+            if (Arg("-playtestOnly") == "sets")
+            {
+                DontDestroyOnLoad(gameObject);
+                yield return CheckSets(dir);
+                EditorApplication.Exit(0);
+                yield break;
+            }
             if (Arg("-playtestOnly") == "zukan")
             {
                 DontDestroyOnLoad(gameObject);
@@ -300,6 +307,7 @@ public static class Playtest
             yield return CheckAbout(dir);
             yield return CheckChoco(dir);
             yield return CheckZukan(dir); // 記録を書きかえるので最後に
+            yield return CheckSets(dir);
             yield return CheckReview();   // これも記録を書きかえる
             EditorApplication.Exit(0);
         }
@@ -792,7 +800,7 @@ public static class Playtest
             yield return Shot(Path.Combine(dir, "timed_pause.png"), 1080, 1920);
             yield return Click("ResumeButton");
             yield return Frames(2);
-            Must($"再開で戻る（{Shown()} 個）", Shown() >= sweets && spawner.nextCard.gameObject.activeSelf);
+            Must($"再開で戻る（{Shown()} 個）", Shown() == SweetController.All.Count && Shown() > 1 && spawner.nextCard.gameObject.activeSelf);
 
             // 本物の指の動き: 早く離しても、間が来るまで飛ばない。出る前から触り始めても、ねらえる
             // 裏で動く Unity は画面が手前に無いので、そのままだと入力が捨てられる
@@ -2333,6 +2341,150 @@ public static class Playtest
             zukan.Close();
 
             static int Known() => Enumerable.Range(0, 12).Count(t => Progress.Load($"zukan_{t}") > 0);
+        }
+
+        // お菓子のセット: 開く条件、選び方、エンドレスとタイムアタックだけで使うこと、図鑑のページ
+        private static IEnumerator CheckSets(string dir)
+        {
+            void Must(string what, bool ok)
+            {
+                Debug.Log($"[Playtest] セット: {what}={ok}");
+                if (!ok) Debug.LogError($"[Playtest] お菓子のセットがおかしい: {what}");
+            }
+            const int wagashi = 1;
+            SweetSets.Set set = SweetSets.All[wagashi];
+            Progress.Save("howto_done", 1);
+            Progress.Save("sweet_set", 0);
+            Progress.Save($"set_seen_{set.id}", 0);
+            for (int i = 1; i <= Stages.All.Length; i++) Progress.Save($"stars_{i}", i <= 10 ? 3 : 0); // 星 30: 桜の茶屋の手前
+            Progress.Save("star_total", Progress.Load("gifts") * Items.StarsPerGift);
+            for (int t = 0; t <= 11; t++) Progress.Save($"zukan_{set.id}_{t}", 0);
+            StageFlow.Instance.ToSelect();
+            yield return Frames(30);
+            var modes = StageFlow.Instance.modes;
+            Must("開く前は NEW が付かない", !modes.mark.activeSelf);
+            yield return Click("FreePlay");
+            yield return Frames(30);
+            yield return Click("Set1");
+            yield return Frames(30);
+            yield return Shot(Path.Combine(dir, "sets_locked.png"), 1080, 1920);
+            Must($"開く前は選べない（あと{modes.sets[1].need.text}、{modes.note.text}）", SweetSets.Current == 0 && modes.sets[1].locked.activeSelf && modes.sets[1].need.text == "5");
+            StageFlow.Instance.ToTitle();
+            yield return Frames(60);
+            yield return Click("TitleZukanButton");
+            yield return Frames(20);
+            yield return Click("ZukanTab1");
+            yield return Frames(30);
+            var zukan = FindFirstObjectByType<Zukan>();
+            yield return Shot(Path.Combine(dir, "sets_zukan_locked.png"), 1080, 1920);
+            Must($"図鑑は影だけ見える（{zukan.count.text}）", zukan.cells.All(c => c.label.text == Zukan.Unknown) && zukan.count.text.Contains(Shops.All[set.shop].name));
+
+            Progress.Save("stars_11", 3);
+            Progress.Save("stars_12", 3); // 星 36: 桜の茶屋が開く
+            Shops.Seen = 1;
+            StageFlow.Instance.ToTitle();
+            yield return Frames(60);
+            var shops = FindFirstObjectByType<ShopPicker>(FindObjectsInactive.Include);
+            shops.Open();
+            for (int f = 0; f < 420 && !shops.note.text.Contains(set.name); f++) yield return null;
+            yield return Frames(20);
+            yield return Shot(Path.Combine(dir, "sets_shop.png"), 1080, 1920);
+            Must($"お店が開くとお知らせする（{shops.note.text.Replace("\n", "")}）", shops.note.text.Contains(set.name));
+
+            StageFlow.Instance.ToSelect();
+            yield return Frames(30);
+            modes = StageFlow.Instance.modes;
+            Must("開くと NEW が付く", modes.mark.activeSelf);
+            yield return Shot(Path.Combine(dir, "sets_select.png"), 1080, 1920);
+            yield return Click("FreePlay");
+            yield return Frames(30);
+            yield return Shot(Path.Combine(dir, "sets_modes.png"), 1080, 1920);
+            Must("セットにも NEW が付く", modes.sets[1].fresh.activeSelf && !modes.sets[1].locked.activeSelf && !modes.mark.activeSelf);
+            yield return Click("Set1");
+            yield return Frames(40);
+            yield return Shot(Path.Combine(dir, "sets_picked.png"), 1179, 2556);
+            Must($"選べる（{modes.note.text}）", SweetSets.Current == wagashi && modes.sets[1].check.activeSelf && !modes.sets[0].check.activeSelf);
+
+            var basic = FindFirstObjectByType<Zukan>().basic;
+            yield return Click("Endless");
+            yield return Frames(40);
+            var tiers = MergeSystem.Instance.tiers;
+            var spawner = FindFirstObjectByType<SweetSpawner>();
+            Must("エンドレスが和菓子になる", StageFlow.Current == StageFlow.Endless && tiers.All(t => t.set == wagashi) && spawner.Current.data.set == wagashi && spawner.NextData.set == wagashi);
+            Must("大きさ・重さ・点数は基本セットと同じ", tiers.Zip(basic, (a, b) => a.tier == b.tier && a.radius == b.radius && a.mass == b.mass && a.scoreOnMerge == b.scoreOnMerge && a.dropWeight == b.dropWeight).All(x => x));
+            Must("当たり判定の大きさも同じ", tiers.Zip(basic, (a, b) => a.prefab.transform.localScale == b.prefab.transform.localScale && a.prefab.GetComponent<SphereCollider>().radius == b.prefab.GetComponent<SphereCollider>().radius).All(x => x));
+            yield return Shot(Path.Combine(dir, "sets_start.png"), 1179, 2556);
+
+            // 全種類を並べた見た目（大きいものは、2 回に分ける）
+            foreach (var (name, places) in new[]
+            {
+                ("sets_small", new[] { (1, -1.5f, -0.6f), (2, -0.7f, -0.5f), (3, 0.3f, -0.4f), (4, 1.4f, -0.2f), (5, -1.4f, 1.0f), (6, 0.1f, 1.2f), (7, 1.6f, 1.6f), (8, -1.2f, 3.4f), (9, 1.3f, 4.6f) }),
+                ("sets_large", new[] { (10, -0.7f, 1.4f), (9, 1.2f, 4.2f), (8, -1.5f, 4.6f), (5, 1.5f, 1.2f), (3, 1.3f, -0.4f), (1, 0.6f, -0.7f) }),
+            })
+            {
+                foreach (SweetController sweet in SweetController.All.Where(x => x.Launched).ToArray()) Destroy(sweet.gameObject);
+                yield return null;
+                foreach (var (tier, x, z) in places)
+                    Instantiate(tiers[tier - 1].prefab, new Vector3(x, InputHandler.SurfaceY(z) + tiers[tier - 1].radius, z), Quaternion.identity).GetComponent<SweetController>().OnLaunched();
+                yield return Frames(50);
+                yield return Shot(Path.Combine(dir, name + ".png"), 1179, 2556);
+            }
+            foreach (SweetController sweet in SweetController.All.Where(x => x.Launched).ToArray()) Destroy(sweet.gameObject);
+            yield return Frames(4);
+
+            zukan = FindFirstObjectByType<Zukan>();
+            Must("手元に出たものは図鑑に載る", Progress.Load($"zukan_{set.id}_{spawner.Current.data.tier}") > 0);
+            for (int tier = 1; tier <= 10; tier++)
+            {
+                bool first = Progress.Load($"zukan_{set.id}_{tier + 1}") == 0;
+                yield return Pair(tier, 0f, 4f);
+                yield return Frames(10);
+                for (int f = 0; f < 120 && first && !zukan.toast.gameObject.activeSelf; f++) yield return null;
+                yield return Frames(20);
+                if (tier == 6) yield return Shot(Path.Combine(dir, "sets_toast.png"), 1080, 1920);
+                if (first && !zukan.toast.gameObject.activeSelf) Must($"{tier + 1} 番のお知らせが出る", false);
+                yield return Frames(tier == 10 ? 330 : 150);
+                foreach (SweetController sweet in SweetController.All.Where(x => x.Launched).ToArray()) Destroy(sweet.gameObject);
+                yield return Frames(4);
+            }
+            Must($"いちばん大きなお菓子でパーティー（{MergeSystem.Instance.Parties} 回）", MergeSystem.Instance.Parties == 1);
+            for (int t = 1; t <= 4; t++) Zukan.OnMet(tiers[t - 1], false); // はじめから出てくる小さいもの
+            Must("11 種類そろうと、おまけに会える", Progress.Load($"zukan_{set.id}_0") == 1);
+            yield return Click("PauseButton");
+            yield return Click("PauseZukanButton");
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Shot(Path.Combine(dir, "sets_zukan.png"), 1080, 1920);
+            yield return Shot(Path.Combine(dir, "sets_zukan_iphone.png"), 1179, 2556);
+            Must($"図鑑は遊んでいるセットのページから（{zukan.count.text}）", zukan.cells[0].label.text == set.sweets[1] && zukan.cells[^1].label.text == set.sweets[0] && zukan.count.text == Zukan.Complete);
+            yield return Click("ZukanTab0");
+            yield return new WaitForSecondsRealtime(0.4f);
+            Must("見出しで基本のページへ", zukan.cells[^1].label.text != set.sweets[0] && zukan.tabs[0].art.sprite == zukan.tabOn);
+            yield return Shot(Path.Combine(dir, "sets_zukan_basic.png"), 1080, 1920);
+            yield return Click("ZukanClose");
+            yield return Click("ResumeButton");
+            GameManager.Instance.End(false, Words.Overflow);
+            yield return Frames(200);
+            yield return Shot(Path.Combine(dir, "sets_result.png"), 1080, 1920);
+
+            StageFlow.Instance.Play(StageFlow.Timed);
+            yield return Frames(40);
+            Must("タイムアタックも和菓子になる", MergeSystem.Instance.tiers.All(t => t.set == wagashi));
+            foreach (int mode in new[] { StageFlow.Partner, StageFlow.Daily, 1 }) // 日替わりからはタイトルへ戻るので、ステージを最後に
+            {
+                StageFlow.Instance.Play(mode);
+                yield return Frames(40);
+                Must($"ほかの遊び（{mode}）は基本セットのまま", MergeSystem.Instance.tiers.All(t => t.set == 0) && FindFirstObjectByType<SweetSpawner>().tiers.All(t => t.set == 0));
+            }
+            StageFlow.Instance.ToSelect();
+            yield return Frames(30);
+            yield return Click("FreePlay");
+            yield return Frames(20);
+            Must("選んだセットを覚えている", StageFlow.Instance.modes.sets[1].check.activeSelf);
+            yield return Click("Set0");
+            yield return Frames(20);
+            yield return Click("Endless");
+            yield return Frames(40);
+            Must("基本セットに戻せる", MergeSystem.Instance.tiers.All(t => t.set == 0));
         }
 
         private static IEnumerator CheckPages(string dir)

@@ -310,6 +310,12 @@ Phase 0        Phase 1          Phase 2           Phase 3           Phase 4
   - 時計は「残り」のカードに出し、その下の 3 つのメダルは、点が届くと色がつく。店の時間は 1 分ごとに昼 → 夕方 → 夜。残り 10 秒は大きな数字・時計の音・速い曲（`Music` の `pitch`）
   - メダルの点（`TimeAttack.Goals`）は `BalanceSim -simTimed -simGames 16`（`-simKinds 1,2` / `-simSkill 0,0.5,1` / `-simWait 1.6,1.0`）で測って決める。金は連打（`-simSkill 0 -simWait 0`）では届かない点、銅はゆっくり（`-simSkill 0.5 -simWait 2.4`）でもだいたい届く点。複製で測るときは、コードだけでなくシーンも写す（秒数はシーンに入っている）。お菓子の大きさ・点数・次が出るまでの秒数を変えたら測り直す
   - 絵は `generate_panels.py` の `Mode` / `MedalGold` など / `Timer`、音は `generate_sounds.py` の `Tick` / `TimeUp`。確認は `-playtestOnly timed`
+- [x] お菓子のセット（`SweetSets.cs`。1.2.0 から）: 基本セットと、和菓子セット（桜の茶屋＝星 35 といっしょに開く）。変わるのは見た目と名前だけで、大きさ・重さ・点数は基本セットと同じ（組み立てのときに `LoadSets` が写す）。だから難しさは測り直さなくてよく、記録も共通
+  - 使うのはエンドレスとタイムアタックだけ（`SweetSets.Playing`）。ステージ・日替わり・おねだりは、猫のことばがお菓子の名前を言うので、いつも基本セット
+  - 選ぶのは「自由に遊ぶ」の上の段（`ModePicker.cs`）。図鑑はセットごとにページがあり（`Zukan.cs`、記録は `zukan_Wagashi_3` など）、12 番めは「11 種類そろうと会えるおまけ」（お抹茶）
+  - お菓子の設定は `Resources/Sets/<id>/T00〜T11.asset`（組み立てのときに作る）。遊ぶときと図鑑を開いたときにだけ読みこむ
+  - 絵は `Blender -b -P ArtSource/scripts/render_wagashi.py -- [名前] [標本] [大きさ%]`（全部で約 4 分。下見は `"" 32 50` で 1 分）→ `python3 ArtSource/scripts/generate_wagashi_sprites.py`（顔を描き、色を基本セットに寄せる。最後に出る quad と top を `Phase1SceneSetup.SetSprites` に書く）
+  - セットを増やすとき: `SweetSets.All`、`SetSprites`、`UI/Sets/Set_<id>.png`（`card`）、`ButtonSound` の `Set2`。「自由に遊ぶ」の段は 2 つまでの幅なので、3 つめからは小さくする。確認は `-playtestOnly sets`。実機のお試し（`-valentine`）では、星が足りなくても開いている
 - [x] 猫をなでる（`CatPet.cs`）: タイトル・ステージ選択・説明・相方選び・結果・プレゼントの大きな猫は、なでると頭を寄せてのどを鳴らし、ハートが飛ぶ。`CreateCat(..., pet: true)` で付く。遊んでいる間の猫には付けない（投げる指のじゃまになる）。確認は `-playtestOnly pet`
 - [x] 日替わりの「今日のおやつ」（`DailyMenu.cs`、タイトルの札は `DailyBanner.cs`）: 曜日ごとのテーマ（月 いちご / 火 プレゼント箱 / 水 プリン / 木 チョコ / 金 ねずみ / 土 虹色 / 日 パーティー）で、4 週間 = 28 日で一巡する。その日にはじめてクリアすると、プレゼントが 1 つ開く。結果の画面で、あしたの予告を見せる
   - `StageFlow.Daily`（= 2000）。中身は `Stages.Stage` なので、箱・プリン・ねずみ・星はステージと同じ仕組み。bag の 0 は虹色マカロン

@@ -42,3 +42,6 @@ mono_crash.*
 *.unitypackage
 *.app
 __pycache__/
+
+# 描き出しの途中の絵（render_wagashi.py で作り直せる）
+ArtSource/Wagashi/

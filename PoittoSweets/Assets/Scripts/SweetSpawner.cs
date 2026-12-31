@@ -36,6 +36,8 @@ public class SweetSpawner : MonoBehaviour
 
     private readonly List<int> bag = new(); // ステージで、まだ出していないお菓子
 
+    private void Awake() => tiers = SweetSets.Dress(tiers);
+
     private void Start()
     {
         PickNext();

@@ -61,6 +61,17 @@ public static class Phase1SceneSetup
         { 10, (new[] { "T10_WholeCake" }, 1.12f, 0.47f, 1f) },
         { 11, (new[] { "T11_GrandCake" }, 1.08f, 0.47f, 1f) },
     };
+    // 基本セットのほかのお菓子（SweetSets.All の id ごと。0 番 = 図鑑のおまけ、1〜11 = 育つ順）。quad と top は生成スクリプト（generate_wagashi_sprites.py）が最後に出す値
+    private static readonly System.Collections.Generic.Dictionary<string, (string name, float quad, float top, float shadow)[]> SetSprites = new()
+    {
+        ["Wagashi"] = new[]
+        {
+            ("T00_Matcha", 1.04f, 0.39f, 0.8f), ("T01_Konpeito", 1.08f, 0.50f, 0.85f), ("T02_Sakuramochi", 1.04f, 0.44f, 0.95f), ("T03_Uguisumochi", 1.04f, 0.31f, 0.95f),
+            ("T04_Daifuku", 1.04f, 0.39f, 1f), ("T05_Dorayaki", 1.04f, 0.49f, 0.95f), ("T06_Mizumanju", 1.04f, 0.43f, 0.95f), ("T07_Taiyaki", 1.16f, 0.34f, 1f),
+            ("T08_Dango", 1.20f, 0.56f, 0.9f), ("T09_Nerikiri", 1.04f, 0.47f, 0.95f), ("T10_Anmitsu", 1.12f, 0.53f, 0.8f), ("T11_Kohaku", 1.08f, 0.51f, 1f),
+        },
+    };
+    private static string SetPicture(SweetSets.Set set) => $"Assets/UI/Sets/Set_{(set.id == "" ? "Basic" : set.id)}.png";
     private static readonly string[] CatNames = { "Milk", "Caramel", "Cookie", "Cocoa" }; // Stages の cat の番号順。4 匹め（ココア）は、お話にだけ出る
     private static string CatPath(string name) => $"Assets/Textures/Cats/Cat_{name}.png";
 
@@ -217,6 +228,7 @@ public static class Phase1SceneSetup
             if (System.IO.File.Exists(ShopPath("Awning" + shop.id))) ConfigureSprite(ShopPath("Awning" + shop.id), Vector4.zero);
         }
         foreach (Shops.Shop shop in Shops.All) ConfigureSprite(ShopPicture(shop), Vector4.zero);
+        foreach (SweetSets.Set set in SweetSets.All) ConfigureSprite(SetPicture(set), Vector4.zero);
         foreach (string scene in Stories.All.Select(s => s.scene).Distinct()) // お話の場面。読むときだけ読みこむ
             ConfigureTexture($"Assets/Resources/Stories/{scene}.png", ti =>
             {
@@ -273,7 +285,7 @@ public static class Phase1SceneSetup
             ti.wrapMode = TextureWrapMode.Clamp;
             ti.maxTextureSize = 1024;
         });
-        foreach (string path in SweetSprites.Values.SelectMany(v => v.names).Select(SweetSpritePath))
+        foreach (string path in SweetSprites.Values.SelectMany(v => v.names).Concat(SetSprites.SelectMany(s => s.Value.Select(a => $"{s.Key}/{a.name}"))).Select(SweetSpritePath))
             ConfigureTexture(path, ti =>
             {
                 ti.textureType = TextureImporterType.Default;
@@ -418,15 +430,27 @@ public static class Phase1SceneSetup
         shadowMat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Environment/SoftShadow.png");
         MakeTransparentUnlit(shadowMat, -50); // 影は必ずお菓子とガイドの下
 
-        SweetData[] all = tiers.Append(LoadRainbow()).ToArray();
+        SweetData[] all = tiers.Append(LoadRainbow()).Concat(LoadSets(tiers)).ToArray();
         for (int i = 0; i < all.Length; i++)
         {
             SweetData data = all[i];
-            Texture2D[] sprites = SweetSprites.TryGetValue(data.tier, out var art)
+            string folder = data.set == 0 ? "" : SweetSets.All[data.set].id + "/";
+            (string[] names, float quad, float top, float shadow) art = default;
+            if (data.set > 0)
+            {
+                var look = SetSprites[SweetSets.All[data.set].id][data.tier];
+                art = (new[] { folder + look.name }, look.quad, look.top, look.shadow);
+            }
+            Texture2D[] sprites = data.set > 0 || SweetSprites.TryGetValue(data.tier, out art)
                 ? art.names.Select(SweetSpritePath).Select(AssetDatabase.LoadAssetAtPath<Texture2D>).Where(t => t != null).ToArray()
                 : Array.Empty<Texture2D>();
-            Material mat = GetOrCreateMaterial($"Assets/Materials/Sweets/{data.name}.mat", "Universal Render Pipeline/Lit", TierColors[i % TierColors.Length]);
-            mat.SetFloat("_Smoothness", 0.55f);
+            if (data.set > 0 && sprites.Length == 0) Debug.LogError($"[Phase1] お菓子の絵がありません: {art.names[0]}");
+            Material mat = null; // 絵が無いときの、色分けの球に使う
+            if (data.set == 0)
+            {
+                mat = GetOrCreateMaterial($"Assets/Materials/Sweets/{data.name}.mat", "Universal Render Pipeline/Lit", TierColors[i % TierColors.Length]);
+                mat.SetFloat("_Smoothness", 0.55f);
+            }
 
             // Blender モデル（直径 1m・原点中心）があればそれを使い、なければ色分け球
             var model = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Models/Sweets/{data.name}.fbx");
@@ -493,7 +517,7 @@ public static class Phase1SceneSetup
             shadowRend.receiveShadows = false;
             shadowGo.AddComponent<SweetShadow>();
 
-            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(temp, $"Assets/Prefabs/Sweets/{data.name}.prefab");
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(temp, $"Assets/Prefabs/Sweets/{folder}{data.name}.prefab");
             UnityEngine.Object.DestroyImmediate(temp);
 
             data.prefab = prefab;
@@ -504,6 +528,32 @@ public static class Phase1SceneSetup
         CreateToyPrefab<ToyMouse>(MousePrefabPath, "Mouse", 2.0f, 0.9f, physMat, spriteMat, shadowMat);
         CreateHoneyPrefab(spriteMat);
         CreatePlatePrefab(spriteMat);
+    }
+
+    // 基本セットのほかのお菓子。大きさ・重さ・点数は基本セットから写す。遊ぶときに SweetSets が Resources から読みこむ
+    private static System.Collections.Generic.IEnumerable<SweetData> LoadSets(SweetData[] tiers)
+    {
+        static void Folder(string parent, string name)
+        {
+            if (!AssetDatabase.IsValidFolder($"{parent}/{name}")) AssetDatabase.CreateFolder(parent, name);
+        }
+        Folder("Assets/Resources", "Sets");
+        for (int s = 1; s < SweetSets.All.Length; s++)
+        {
+            SweetSets.Set set = SweetSets.All[s];
+            Folder("Assets/Resources/Sets", set.id);
+            Folder("Assets/Prefabs/Sweets", set.id);
+            for (int tier = 0; tier < set.sweets.Length; tier++)
+            {
+                string path = $"Assets/Resources/Sets/{set.id}/T{tier:00}.asset";
+                var data = AssetDatabase.LoadAssetAtPath<SweetData>(path);
+                if (data == null) AssetDatabase.CreateAsset(data = ScriptableObject.CreateInstance<SweetData>(), path);
+                SweetData same = tiers[Mathf.Max(tier, 1) - 1];
+                (data.set, data.tier, data.displayName) = (s, tier, set.sweets[tier]);
+                (data.radius, data.mass, data.scoreOnMerge, data.dropWeight) = (same.radius, same.mass, same.scoreOnMerge, same.dropWeight);
+                yield return data;
+            }
+        }
     }
 
     // ティア 0 = 虹色マカロン。大きさと重さはピンクのマカロンと同じ。合成の順番には入らないので、別のフォルダに置く
@@ -1196,7 +1246,7 @@ public static class Phase1SceneSetup
         BuildShopPicker(hud, title.shops, scoreFont);
         BuildStories(hud, title.picker, partner, scoreFont);
         title.choco.book = partner.book;
-        BuildZukan(hud, zukan, scoreFont, labelFont);
+        BuildZukan(hud, zukan, tiers, scoreFont, labelFont);
         Tutorial tutorial = BuildTutorial(hud, flow);
         partner.talk = tutorial;
         partner.rainbow = items.rainbow;
@@ -1833,21 +1883,30 @@ public static class Phase1SceneSetup
         return label;
     }
 
-    // お菓子図鑑: 育つ順に 11 種類と、虹色マカロン。中身は開くたびに Zukan が書き込む
-    private static void BuildZukan(GameObject hud, Zukan zukan, Material scoreFont, Material labelFont)
+    // お菓子図鑑: セットごとに、育つ順の 11 種類と、虹色マカロン（ほかのセットでは、おまけ）。中身は開くたびに Zukan が書き込む
+    private static void BuildZukan(GameObject hud, Zukan zukan, SweetData[] tiers, Material scoreFont, Material labelFont)
     {
         var mid = new Vector2(0.5f, 0.5f);
-        var (veil, inner, _) = CreatePanel(hud, "ZukanPanel", "HowTo", Zukan.Title, new Vector2(860, 1500), scoreFont);
+        var (veil, inner, _) = CreatePanel(hud, "ZukanPanel", "Zukan", Zukan.Title, new Vector2(860, 1600), scoreFont);
         zukan.panel = veil.gameObject;
         zukan.card = (RectTransform)inner.parent;
         zukan.silhouette = LoadSilhouette();
-        zukan.count = CreateText(inner, "Count", "", 44, mid, new Vector2(0, 590), new Vector2(660, 60), HudBrown);
-        FitText(zukan.count, 28, 44);
+        zukan.basic = tiers;
+        zukan.tabOn = LoadPanel("ButtonPink");
+        zukan.tabOff = LoadPanel("ButtonCaramel");
+        zukan.tabs = SweetSets.All.Select((s, i) =>
+        {
+            Image tab = CreateSmallButton(inner, $"ZukanTab{i}", s.tab, "Caramel", new Vector2((i - (SweetSets.All.Length - 1) * 0.5f) * 262, 624), new Vector2(246, 92), 44, labelFont);
+            AddButton(tab, zukan.ShowSet, i);
+            return new Zukan.Tab { art = Picture(tab), fresh = CreateNew(tab.transform, new Vector2(92, 38)) };
+        }).ToArray();
+        zukan.count = CreateText(inner, "Count", "", 42, mid, new Vector2(0, 540), new Vector2(680, 56), HudBrown);
+        FitText(zukan.count, 26, 42);
         zukan.cells = new Zukan.Cell[12];
         for (int i = 0; i < zukan.cells.Length; i++)
         {
             bool rainbow = i == zukan.cells.Length - 1;
-            Image tile = CreatePuff(inner, $"Zukan{i + 1}", rainbow ? "TileHoney" : "TileRose", mid, new Vector2((i % 3 - 1) * 236, 424 - i / 3 * 250), new Vector2(216, 236));
+            Image tile = CreatePuff(inner, $"Zukan{i + 1}", rainbow ? "TileHoney" : "TileRose", mid, new Vector2((i % 3 - 1) * 236, 386 - i / 3 * 246), new Vector2(216, 234));
             var cell = new Zukan.Cell { root = tile.rectTransform, icon = CreateRaw(tile.transform, "Icon", new Vector2(0, 28), 138) };
             if (!rainbow) CreateText(tile.transform, "Number", $"{i + 1}", 30, mid, new Vector2(-81, 90), new Vector2(50, 40), HudPink);
             cell.label = CreateText(tile.transform, "Name", "", 28, mid, new Vector2(0, -74), new Vector2(204, 76), HudBrown);
@@ -1857,8 +1916,8 @@ public static class Phase1SceneSetup
             zukan.cells[i] = cell;
         }
         for (int i = 0; i < 10; i++) // となりへ育つ矢印。段の終わりは、番号でつながりがわかる
-            if (i % 3 < 2) CreateText(inner, $"Arrow{i}", "→", 40, mid, new Vector2((i % 3 - 0.5f) * 236, 452 - i / 3 * 250), new Vector2(60, 60), HudPink);
-        AddButton(CreateMenuButton(inner, "ZukanOkButton", "OK", -546, "Pink", labelFont), zukan.Close);
+            if (i % 3 < 2) CreateText(inner, $"Arrow{i}", "→", 40, mid, new Vector2((i % 3 - 0.5f) * 236, 414 - i / 3 * 246), new Vector2(60, 60), HudPink);
+        AddButton(CreateMenuButton(inner, "ZukanOkButton", "OK", -592, "Pink", labelFont), zukan.Close);
         veil.gameObject.SetActive(false);
     }
 
@@ -2349,9 +2408,9 @@ public static class Phase1SceneSetup
 
     // 画面に出す日本語。ここに無い文字は表示できないので、文言を増やしたら足す
     private static string JapaneseText => FixedText + string.Concat(UiFx.Praises) + About.AllWords + string.Concat(Items.Info.Select(i => i.name + i.text)).Replace("\n", "") + string.Concat(Stages.CatNames) + string.Concat(Stages.All.Select(s => s.wish + Stages.TipText(s.tip))).Replace("\n", "")
-        + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + Zukan.Title + Zukan.Unknown + Zukan.Found + Zukan.Complete + Zukan.New + (PartnerMode.AllWords + DailyMenu.AllWords + StampCard.AllWords + Shops.AllWords + Stories.AllWords + Words.All + Encore.AllWords + HelpHearts.AllWords + Valentine.AllWords + TimeAttack.AllWords + ModePicker.Title).Replace("\n", "") + string.Concat(LoadTiers().Select(t => t.displayName)) + Ascii;
+        + (string.Concat(TitleView.HowTo) + string.Concat(Tutorial.Lines)).Replace("\n", "") + TitleView.HowToTitle + TitleView.TryLabel + Zukan.Title + Zukan.Unknown + Zukan.Found + Zukan.Complete + Zukan.New + (PartnerMode.AllWords + DailyMenu.AllWords + StampCard.AllWords + Shops.AllWords + Stories.AllWords + Words.All + Encore.AllWords + HelpHearts.AllWords + Valentine.AllWords + TimeAttack.AllWords + ModePicker.Title + SweetSets.AllWords).Replace("\n", "") + string.Concat(LoadTiers().Select(t => t.displayName)) + Ascii;
     private static readonly string Ascii = string.Concat(Enumerable.Range(0x20, 0x5F).Select(c => (char)c)) + "×＋→";
-    private const string EndlessGoal = "大きなケーキで\nパーティー！";
+    private const string EndlessGoal = "大きなお菓子で\nパーティー！";
     private const string FixedText = "いちばん大きなお菓子あとこれだけ！新記録！パーティー回！大きなケーキでおなかすいたにゃ…少ない数でクリアすると星アップ！投以内投分でクリア！パーフェクト！あと投減らすと星つあとつでプレゼント！プレゼントだにゃ！個";
 
     // M PLUS Rounded 1c（SIL Open Font License。Assets/UI/Fonts/README.txt）から、使う文字だけの字形を作る
@@ -2420,6 +2479,7 @@ public static class Phase1SceneSetup
                 CreateImage(tile.transform, "Timer", PanelPath("Timer"), mid, new Vector2(-94, -58), Vector2.one * 96, Image.Type.Simple);
                 CreateText(tile.transform, "Goal", $"{Words.Endless}\n{TimeAttack.Title}", 38, mid, new Vector2(96, -26), new Vector2(310, 120), HudBrown).textWrappingMode = TextWrappingModes.NoWrap;
                 flow.modes = hud.AddComponent<ModePicker>();
+                flow.modes.mark = CreateNew(tile.transform, new Vector2(204, 108));
                 AddButton(tile, flow.modes.Open);
                 continue;
             }
@@ -2435,27 +2495,52 @@ public static class Phase1SceneSetup
         veil.gameObject.SetActive(false);
     }
 
-    // 「自由に遊ぶ」: エンドレスか、タイムアタックかを選ぶ
+    // 「自由に遊ぶ」: お菓子のセットを選び、エンドレスかタイムアタックを始める
     private static void BuildModePicker(GameObject hud, StageFlow flow, SweetData[] tiers, Material scoreFont, Material labelFont)
     {
         Vector2 top = new(0.5f, 1f), mid = new(0.5f, 0.5f);
         ModePicker picker = flow.modes;
-        var (veil, inner, _) = CreatePanel(hud, "ModePanel", "Mode", ModePicker.Title, new Vector2(860, 1090), scoreFont);
+        var (veil, inner, _) = CreatePanel(hud, "ModePanel", "Mode", ModePicker.Title, new Vector2(860, 1430), scoreFont);
         picker.panel = veil.gameObject;
         picker.card = (RectTransform)inner.parent;
         (Image tile, TextMeshProUGUI best) Row(string name, string art, string label, string goal, float y, int mode)
         {
-            Image tile = CreatePuff(inner, name, art, mid, new Vector2(0, y), new Vector2(706, 390));
+            Image tile = CreatePuff(inner, name, art, mid, new Vector2(0, y), new Vector2(706, 384));
             CreateText(tile.transform, "Label", label, 58, top, new Vector2(0, -14), new Vector2(660, 84), HudBrown, labelFont);
             CreateText(tile.transform, "Goal", goal, 46, mid, new Vector2(130, 0), new Vector2(400, 140), HudBrown).textWrappingMode = TextWrappingModes.NoWrap;
             AddButton(tile, flow.Play, mode);
             return (tile, CreateText(tile.transform, "Best", $"{Words.Best} 12,345", 44, mid, new Vector2(130, -130), new Vector2(400, 64), HudBrown, labelFont));
         }
-        var (endless, endlessBest) = Row("Endless", "TileHoney", Words.Endless, EndlessGoal, 212, StageFlow.Endless);
-        StageFlow.SetIcon(CreateRaw(endless.transform, "Icon", new Vector2(-212, -34), 246), tiers[^1]);
-        var (timed, timedBest) = Row("TimeAttack", "TileRose", TimeAttack.Title, TimeAttack.Rule, -208, StageFlow.Timed);
+        var (endless, endlessBest) = Row("Endless", "TileHoney", Words.Endless, EndlessGoal, 48, StageFlow.Endless);
+        picker.endlessIcon = CreateRaw(endless.transform, "Icon", new Vector2(-212, -34), 246);
+        StageFlow.SetIcon(picker.endlessIcon, tiers[^1]);
+        var (timed, timedBest) = Row("TimeAttack", "TileRose", TimeAttack.Title, TimeAttack.Rule, -360, StageFlow.Timed);
         CreateImage(timed.transform, "Icon", PanelPath("Timer"), mid, new Vector2(-212, -30), Vector2.one * 232, Image.Type.Simple);
         picker.medal = CreateImage(timed.transform, "Medal", PanelPath("MedalGold"), mid, new Vector2(-118, -108), Vector2.one * 128, Image.Type.Simple);
+        picker.tileHere = LoadPanel("TileHoney");
+        picker.tileOther = LoadPanel("TileRose");
+        picker.sets = SweetSets.All.Select((s, i) =>
+        {
+            Image set = CreatePuff(inner, $"Set{i}", "TileRose", mid, new Vector2((i - (SweetSets.All.Length - 1) * 0.5f) * 360, 460), new Vector2(346, 232));
+            Image picture = CreateImage(set.transform, "Picture", SetPicture(s), mid, new Vector2(0, 28), new Vector2(300, 150), Image.Type.Simple);
+            CreateText(set.transform, "Name", s.name, 40, mid, new Vector2(0, -80), new Vector2(330, 56), HudBrown).textWrappingMode = TextWrappingModes.NoWrap;
+            RectTransform locked = CreateRect(set.transform, "Locked", mid, Vector2.zero, new Vector2(330, 220));
+            CreateImage(locked, "Lock", PanelPath("Lock"), mid, new Vector2(0, 54), Vector2.one * 96, Image.Type.Simple);
+            Image pill = CreatePuff(locked, "Pill", "ButtonGray", mid, new Vector2(0, -26), new Vector2(210, 54));
+            CreateText(pill.transform, "Left", Shops.Left, 34, mid, new Vector2(-62, 2), new Vector2(90, 54), HudCream).textWrappingMode = TextWrappingModes.NoWrap;
+            CreateImage(pill.transform, "Star", PanelPath("StarOn"), mid, new Vector2(4, 3), Vector2.one * 48, Image.Type.Simple);
+            var card = new ModePicker.SetCard
+            {
+                root = set.rectTransform, art = Picture(set), picture = picture, locked = locked.gameObject,
+                need = CreateText(pill.transform, "Need", "35", 38, mid, new Vector2(62, 2), new Vector2(80, 54), HudCream),
+                check = CreateImage(set.transform, "Check", PanelPath("Check"), mid, new Vector2(-146, 90), Vector2.one * 84, Image.Type.Simple).gameObject,
+                fresh = CreateNew(set.transform, new Vector2(132, 100)),
+            };
+            AddButton(set, picker.ChooseSet, i);
+            return card;
+        }).ToArray();
+        picker.note = CreateText(inner, "Note", SweetSets.Pick, 40, mid, new Vector2(0, 292), new Vector2(700, 60), HudBrown);
+        FitText(picker.note, 28, 40);
         picker.endlessBest = endlessBest;
         picker.timedBest = timedBest;
         veil.gameObject.SetActive(false);
@@ -2524,7 +2609,7 @@ public static class Phase1SceneSetup
     // ボタンの名前ごとの、押したときの音
     private static UiSound.Kind ButtonSound(string name) => name switch
     {
-        "NextCard" or "RainbowButton" or "PawButton" or "Tab0" or "Tab1" or "Tab2" or "Tab3" or "Tab4" or "Shop0" or "Shop1" or "Shop2" or "Shop3" or "Shop4" or "Shop5" or "Shop6" or "Prize0" or "Prize1" or "Prize2" or "Prize3" => UiSound.Kind.None,
+        "NextCard" or "RainbowButton" or "PawButton" or "Tab0" or "Tab1" or "Tab2" or "Tab3" or "Tab4" or "Shop0" or "Shop1" or "Shop2" or "Shop3" or "Shop4" or "Shop5" or "Shop6" or "Prize0" or "Prize1" or "Prize2" or "Prize3" or "Set0" or "Set1" => UiSound.Kind.None,
         _ when name.StartsWith("Story") && char.IsDigit(name[^1]) => UiSound.Kind.None, // 使えたかどうかで音が変わる
         "TitleStartButton" or "StartButton" or "NextStageButton" or "TryButton" or "Endless" or "TimeAttack" or "EncoreButton" or "EncoreAdButton" => UiSound.Kind.Go,
         _ when name.EndsWith("Close") => UiSound.Kind.Back,

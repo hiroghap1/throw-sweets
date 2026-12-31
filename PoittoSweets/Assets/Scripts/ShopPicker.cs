@@ -129,6 +129,14 @@ public class ShopPicker : MonoBehaviour
         }
         SoundPlayer.Meow();
         StartCoroutine(fx.Confetti(2.4f));
+        for (int s = 1; s < SweetSets.All.Length; s++) // お店といっしょに開く、お菓子のセット
+        {
+            if (!news.Contains(SweetSets.All[s].shop)) continue;
+            yield return new WaitForSeconds(1.6f);
+            note.text = string.Format(SweetSets.Opened, SweetSets.All[s].name);
+            cat.Hop();
+            SoundPlayer.Star();
+        }
     }
 
     /// <summary>お店のカードを押した</summary>

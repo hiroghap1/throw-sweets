@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b0cd5b82336ff4bc596b2602b0e01324, type: 3}
+  m_Name: T05
+  m_EditorClassIdentifier: Assembly-CSharp::SweetData
+  tier: 5
+  set: 1
+  displayName: "\u3069\u3089\u713C\u304D"
+  prefab: {fileID: 5670183038252965154, guid: 34a5b2f29cf6344ff9d750a933c91308, type: 3}
+  radius: 0.575
+  mass: 2.8
+  scoreOnMerge: 30
+  dropWeight: 1.5
